@@ -1,31 +1,55 @@
 /**
- * Giao dịch xu → một dòng danh sách dùng chung (RecentListRow): chấm icon
- * xanh / đỏ theo nhận / dùng, nhãn theo loại (mô tả BE khi loại lạ), giờ ·
- * ngày, số xu có dấu. Dùng ở "Giao dịch gần đây" (tab ví) và ví xu đầy đủ.
+ * Giao dịch xu → một dòng danh sách dùng chung (RecentListRow): icon theo
+ * nguồn (đơn hàng, thẻ quà, đơn mua thẻ, khuyến mãi), nhãn theo loại (mô tả BE
+ * khi loại lạ), giờ · ngày, số xu có dấu — chỉ tiền vào màu xanh, tiền ra màu
+ * chữ thường (kiểu ví / ngân hàng; đỏ để dành cho lỗi). Dùng ở "Giao dịch gần
+ * đây" (Trang chủ, tab ví), ví xu đầy đủ và sheet chi tiết.
  */
 import dayjs from 'dayjs'
-import { TrendingDown, TrendingUp } from 'lucide-react-native'
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  Coffee,
+  Gift,
+  Sparkles,
+  Wallet,
+} from 'lucide-react-native'
 
 import type { RecentListRow } from '@/components/ui/recent-list-section'
 import { colors } from '@/constants'
-import { PointTransactionType } from '@/constants/transaction.constant'
+import {
+  PointTransactionObjectType,
+  PointTransactionType,
+} from '@/constants/transaction.constant'
 import type { IPointTransaction } from '@/types'
 import { coinTxLabelKey } from '@/utils/coin-transaction-label'
 import { formatPoints } from '@/utils/format'
 
-/** Icon, dấu, màu theo nhận / dùng xu — dòng danh sách và sheet chi tiết. */
-export function coinTxLook(type: string, isDark: boolean) {
-  const isIn = type === PointTransactionType.IN
+const SOURCE_ICON: Record<string, RecentListRow['Icon']> = {
+  [PointTransactionObjectType.ORDER]: Coffee,
+  [PointTransactionObjectType.GIFT_CARD]: Gift,
+  [PointTransactionObjectType.CARD_ORDER]: Wallet,
+  [PointTransactionObjectType.CAMPAIGN]: Sparkles,
+}
+
+/** Icon (theo nguồn), dấu, màu số — dòng danh sách và sheet chi tiết. */
+export function coinTxLook(
+  tx: { type: string; objectType?: string },
+  isDark: boolean,
+) {
+  const isIn = tx.type === PointTransactionType.IN
   return {
-    Icon: isIn ? TrendingUp : TrendingDown,
+    Icon:
+      (tx.objectType && SOURCE_ICON[tx.objectType]) ||
+      (isIn ? ArrowDownLeft : ArrowUpRight),
     sign: isIn ? '+' : '−',
     color: isIn
       ? isDark
         ? colors.success.dark
         : colors.success.solid
       : isDark
-        ? colors.destructive.dark
-        : colors.destructive.light,
+        ? colors.foreground.dark
+        : colors.foreground.light,
   }
 }
 
@@ -38,13 +62,12 @@ export function coinTxToRow(
     onPress: (item: IPointTransaction) => void
   },
 ): RecentListRow {
-  const { Icon, sign, color } = coinTxLook(item.type, opts.isDark)
+  const { Icon, sign, color } = coinTxLook(item, opts.isDark)
   const key = coinTxLabelKey(item)
   const when = item.createdAt ? dayjs(item.createdAt) : null
   return {
     key: item.slug,
     Icon,
-    iconColor: color,
     title: key ? opts.t(key) : item.desc,
     subtitle: when?.isValid() ? when.format('HH:mm · DD/MM/YYYY') : undefined,
     value: `${sign}${formatPoints(Math.abs(item.points))}`,

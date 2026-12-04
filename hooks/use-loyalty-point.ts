@@ -11,7 +11,7 @@ import {
   getLoyaltyPointHistory,
   getLoyaltyPoints,
 } from '@/api'
-import { QUERYKEY } from '@/constants'
+import { LoyaltyPointHistoryType, QUERYKEY } from '@/constants'
 import { IApiResponse, ILoyaltyPoint, ILoyaltyPointHistoryQuery } from '@/types'
 
 /**
@@ -105,3 +105,25 @@ export const useLoyaltyPointHistoryInfinite = (
     enabled: !!params.slug,
   })
 }
+
+/**
+ * 3 giao dịch điểm mới nhất cho Trang chủ (gạt sang "Điểm"). Key dưới
+ * QUERYKEY.loyaltyPoints — làm mới điểm ở đâu thì khối này mới theo.
+ */
+export const useRecentLoyaltyHistory = (
+  slug: string | undefined,
+  enabled: boolean,
+) =>
+  useQuery({
+    queryKey: [QUERYKEY.loyaltyPoints, 'recent', slug],
+    queryFn: () =>
+      getLoyaltyPointHistory({
+        slug: slug!,
+        page: 1,
+        size: 3,
+        // BE bắt buộc `types` (thiếu là 400) — lấy mọi loại như màn lịch sử
+        types: Object.values(LoyaltyPointHistoryType),
+      }),
+    select: (data) => data.result.items,
+    enabled: !!slug && enabled,
+  })

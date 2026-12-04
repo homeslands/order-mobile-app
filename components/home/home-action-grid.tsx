@@ -2,10 +2,10 @@
  * HomeActionGrid — các lối tắt một-chạm trên Home, theo ngôn ngữ ZaloPay:
  *
  * 1. Tấm QR bốn ô: ba chức năng QR dùng ở quầy (qua useQrActions — cổng
- *    auth, đóng sheet, chặn chạm trùng đều nằm trong hook) và Thẻ quà (sang
- *    tab Gift Card, mang đúng tên của tab). Nhãn QR dùng đúng chữ của sheet
- *    chọn QR ở Profile — một chức năng không mang hai tên.
- * 2. Mục "Tiện ích" bốn ô: Đặt món, Đổi thẻ quà tặng, Lịch sử đơn, Liên hệ.
+ *    auth, đóng sheet, chặn chạm trùng đều nằm trong hook) và Nạp xu (màn
+ *    mua theo ý định — Trang chủ gộp ví, tab Thẻ quà sẽ bỏ). Nhãn QR dùng
+ *    đúng chữ của sheet chọn QR ở Profile — một chức năng không mang hai tên.
+ * 2. Mục "Tiện ích" năm ô: Đặt món, Tặng xu, Nhập mã, Lịch sử đơn, Liên hệ.
  *
  * Icon vẽ riêng (home-icons.tsx), hiện một màu chữ (foreground) — xem `tone`.
  *
@@ -44,6 +44,7 @@ import {
   OrderIcon,
   RedeemGiftIcon,
   ScanPayIcon,
+  TopUpCoinIcon,
   type HomeIconProps,
 } from './home-icons'
 
@@ -137,12 +138,21 @@ const UtilityItem = memo(function UtilityItem({
 export const HomeActionGrid = memo(function HomeActionGrid() {
   const { t } = useTranslation('home')
   const { t: tProfile } = useTranslation('profile')
-  const { t: tTabs } = useTranslation('tabs')
+  const { t: tGift } = useTranslation('giftCard')
   const isDark = useColorScheme() === 'dark'
   const { openMemberId, openScanPay, openCoinPayment } = useQrActions()
 
-  const openGiftCardTab = useCallback(() => {
-    navigateNative.navigate('/(tabs)/gift-card')
+  // Nạp xu / Tặng xu vào thẳng màn mua theo ý định (spec home-wallet-merge);
+  // chưa đăng nhập thì đi đăng nhập như Nhập mã / Lịch sử đơn
+  const openTopUp = useCallback(() => {
+    navigateNative.push(
+      hasUsableSession() ? '/gift-card/buy?intent=self' : '/auth/login',
+    )
+  }, [])
+  const openGift = useCallback(() => {
+    navigateNative.push(
+      hasUsableSession() ? '/gift-card/buy?intent=gift' : '/auth/login',
+    )
   }, [])
   const openGiftCardRedeem = useCallback(() => {
     navigateNative.push(
@@ -195,20 +205,13 @@ export const HomeActionGrid = memo(function HomeActionGrid() {
         onPress: openCoinPayment,
       },
       {
-        key: 'giftCard',
-        label: tTabs('tabs.giftCard'),
-        Icon: GiftCardIcon,
-        onPress: openGiftCardTab,
+        key: 'topUp',
+        label: tGift('wallet.topUp'),
+        Icon: TopUpCoinIcon,
+        onPress: openTopUp,
       },
     ],
-    [
-      tProfile,
-      tTabs,
-      openMemberId,
-      openScanPay,
-      openCoinPayment,
-      openGiftCardTab,
-    ],
+    [tProfile, tGift, openMemberId, openScanPay, openCoinPayment, openTopUp],
   )
 
   const utilities = useMemo<Action[]>(() => {
@@ -218,6 +221,12 @@ export const HomeActionGrid = memo(function HomeActionGrid() {
         label: t('actions.order'),
         Icon: OrderIcon,
         onPress: openMenu,
+      },
+      {
+        key: 'gift',
+        label: tGift('wallet.gift'),
+        Icon: GiftCardIcon,
+        onPress: openGift,
       },
       {
         key: 'giftCardRedeem',
@@ -243,7 +252,15 @@ export const HomeActionGrid = memo(function HomeActionGrid() {
       })
     }
     return list
-  }, [t, openMenu, openGiftCardRedeem, openOrderHistory, callHotline])
+  }, [
+    t,
+    tGift,
+    openMenu,
+    openGift,
+    openGiftCardRedeem,
+    openOrderHistory,
+    callHotline,
+  ])
 
   const foreground = isDark ? colors.foreground.dark : colors.foreground.light
   const cardBg = isDark ? colors.card.dark : colors.card.light

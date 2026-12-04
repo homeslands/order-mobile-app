@@ -2,12 +2,13 @@
  * Mục "… gần đây" dùng chung — giao dịch xu ở tab ví, đơn hàng ở Home.
  *
  * Theo ngôn ngữ Home: tiêu đề 18 đậm + link màu chính, thẻ trắng phẳng (viền
- * ở chế độ tối, không đổ bóng). Mỗi dòng: chấm icon 36 tô nhạt, tiêu đề + dòng
+ * ở chế độ tối, không đổ bóng). Mỗi dòng: vòng icon 36 trung tính (kiểu ví /
+ * ngân hàng — icon nói nguồn, màu chỉ ở số tiền / chú thích), tiêu đề + dòng
  * phụ, giá trị (+ chú thích) bên phải; đường kẻ kiểu iOS thụt từ cột chữ.
  * Đủ ba trạng thái: đang tải (khung xám), lỗi + Thử lại, trống.
  */
 import { ChevronRight } from 'lucide-react-native'
-import { type ComponentType, memo } from 'react'
+import { type ComponentType, memo, type ReactNode } from 'react'
 import { Pressable, StyleSheet, TouchableOpacity, View } from 'react-native'
 
 import { Text } from '@/components/ui/text'
@@ -16,7 +17,6 @@ import { colors } from '@/constants'
 export interface RecentListRow {
   key: string
   Icon: ComponentType<{ size?: number; color?: string }>
-  iconColor: string
   title: string
   subtitle?: string
   value: string
@@ -29,8 +29,12 @@ export interface RecentListRow {
 
 interface RecentListSectionProps {
   title: string
-  seeAllLabel: string
-  onSeeAll: () => void
+  seeAllLabel?: string
+  onSeeAll?: () => void
+  /** Dòng dưới tiêu đề — ví dụ nút gạt Xu / Điểm ở Trang chủ. */
+  accessory?: ReactNode
+  /** Che số tiền mỗi dòng (nút mắt ở Trang chủ). */
+  masked?: boolean
   /** undefined = chưa tải xong / không tải được. */
   rows?: RecentListRow[]
   loading: boolean
@@ -48,10 +52,20 @@ const ROW_PAD = 16
 const DOT = 36
 const GAP = 12
 
+/** Vòng icon trung tính dùng chung — dòng danh sách và sheet chi tiết. */
+export function txIconTone(isDark: boolean) {
+  return {
+    bg: isDark ? `${colors.foreground.dark}14` : `${colors.foreground.light}0D`,
+    fg: isDark ? colors.gray[300] : colors.gray[700],
+  }
+}
+
 export const RecentListSection = memo(function RecentListSection({
   title,
   seeAllLabel,
   onSeeAll,
+  accessory,
+  masked = false,
   rows,
   loading,
   error,
@@ -100,6 +114,7 @@ export const RecentListSection = memo(function RecentListSection({
         row={r}
         separator={i > 0}
         isDark={isDark}
+        masked={masked}
         testID={`${testIDPrefix}-row-${i}`}
         dotTestID={`${testIDPrefix}-dot-${i}`}
       />
@@ -115,22 +130,29 @@ export const RecentListSection = memo(function RecentListSection({
         >
           {title}
         </Text>
-        <TouchableOpacity
-          onPress={onSeeAll}
-          activeOpacity={0.6}
-          hitSlop={8}
-          accessibilityRole="button"
-          style={s.seeAll}
-        >
-          <Text
-            className="font-sans-medium"
-            style={[s.seeAllText, { color: primary }]}
+        {onSeeAll && seeAllLabel ? (
+          <TouchableOpacity
+            onPress={onSeeAll}
+            activeOpacity={0.6}
+            hitSlop={8}
+            accessibilityRole="button"
+            style={s.seeAll}
           >
-            {seeAllLabel}
-          </Text>
-          <ChevronRight size={14} color={primary} />
-        </TouchableOpacity>
+            <Text
+              className="font-sans-medium"
+              style={[s.seeAllText, { color: primary }]}
+            >
+              {seeAllLabel}
+            </Text>
+            <ChevronRight size={14} color={primary} />
+          </TouchableOpacity>
+        ) : null}
       </View>
+      {!!accessory && (
+        <View testID={`${testIDPrefix}-accessory`} style={s.accessory}>
+          {accessory}
+        </View>
+      )}
       <View
         testID={`${testIDPrefix}-card`}
         style={[
@@ -153,6 +175,7 @@ const RecentRow = memo(function RecentRow({
   row: r,
   separator,
   isDark,
+  masked = false,
   testID,
   dotTestID,
   separatorTestID,
@@ -161,6 +184,7 @@ const RecentRow = memo(function RecentRow({
   /** Kẻ kiểu iOS phía trên dòng (không có ở dòng đầu nhóm). */
   separator: boolean
   isDark: boolean
+  masked?: boolean
   testID?: string
   dotTestID?: string
   separatorTestID?: string
@@ -168,6 +192,7 @@ const RecentRow = memo(function RecentRow({
   const foreground = isDark ? colors.foreground.dark : colors.foreground.light
   const subColor = isDark ? colors.gray[400] : colors.gray[500]
   const sepColor = isDark ? colors.separator.dark : colors.separator.light
+  const tone = txIconTone(isDark)
   return (
     <TouchableOpacity
       testID={testID}
@@ -182,11 +207,8 @@ const RecentRow = memo(function RecentRow({
           style={[s.separator, { backgroundColor: sepColor }]}
         />
       )}
-      <View
-        testID={dotTestID}
-        style={[s.dot, { backgroundColor: `${r.iconColor}1F` }]}
-      >
-        <r.Icon size={17} color={r.iconColor} />
+      <View testID={dotTestID} style={[s.dot, { backgroundColor: tone.bg }]}>
+        <r.Icon size={17} color={tone.fg} />
       </View>
       <View style={s.info}>
         <Text
@@ -207,7 +229,7 @@ const RecentRow = memo(function RecentRow({
           className="font-sans-semibold"
           style={[s.value, { color: r.valueColor }]}
         >
-          {r.value}
+          {masked ? MASKED_VALUE : r.value}
         </Text>
         {!!r.caption && (
           <Text style={[s.caption, { color: r.captionColor ?? subColor }]}>
@@ -363,6 +385,9 @@ export const ListTitle = memo(function ListTitle({
   )
 })
 
+/** Số tiền khi bị che (nút mắt). */
+export const MASKED_VALUE = '••••'
+
 /** Chiều cao một dòng (đệm 16 × 2 + hai dòng chữ) — cho FlashList. */
 export const INSET_ROW_HEIGHT = 72
 const RADIUS = 16
@@ -378,6 +403,11 @@ const s = StyleSheet.create({
     marginBottom: 12,
   },
   heading: { fontSize: 18 },
+  accessory: {
+    paddingHorizontal: 16,
+    marginBottom: 12,
+    alignItems: 'flex-start',
+  },
   listTitle: { paddingHorizontal: 16, marginBottom: 12 },
   seeAll: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   seeAllText: { fontSize: 14 },

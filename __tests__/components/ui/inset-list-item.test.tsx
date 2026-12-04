@@ -12,7 +12,6 @@ import {
 const row = {
   key: 'a',
   Icon: () => null,
-  iconColor: '#22c55e',
   title: 'Nạp thẻ quà tặng',
   subtitle: '09:12 · 02/08/2026',
   value: '+500.000',

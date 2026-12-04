@@ -3,6 +3,8 @@
 import { render, screen } from '@testing-library/react-native'
 import { StyleSheet, Text } from 'react-native'
 
+import { colors } from '@/constants'
+
 import {
   DetailGroup,
   DetailHero,
@@ -49,4 +51,20 @@ it('nhãn trạng thái: nền tô nhạt cùng màu chữ', () => {
   expect(
     StyleSheet.flatten(screen.getByTestId('p').props.style).backgroundColor,
   ).toBe('#b453091F')
+})
+
+it('phần đầu: vòng icon trung tính như dòng danh sách, chỉ số tiền mang màu', () => {
+  render(
+    <DetailHero
+      Icon={() => null}
+      color="#16a34a"
+      title="Tích lũy"
+      amount="+1.240 điểm"
+      testID="hero"
+    />,
+  )
+  expect(
+    StyleSheet.flatten(screen.getByTestId('hero-icon').props.style)
+      .backgroundColor,
+  ).toBe(`${colors.foreground.light}0D`)
 })

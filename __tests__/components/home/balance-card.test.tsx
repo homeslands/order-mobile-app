@@ -1,12 +1,17 @@
 // Thẻ số dư trên Home: hai thẻ (Xu to, Điểm nhỏ) khi đã đăng nhập, một thẻ mời
 // đăng nhập khi chưa. "Đã đăng nhập" quyết bằng userInfo (cùng tín hiệu với Profile), không
 // bằng isAuthenticated() — hàm đó trả false suốt lúc refresh token đang bay.
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
-
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native'
 import { StyleSheet } from 'react-native'
 
-import { BalanceCard } from '@/components/home/balance-card'
 import { colors } from '@/constants'
+import { BalanceCard } from '@/components/home/balance-card'
 import { formatPoints } from '@/utils'
 
 const mockUserState: { userInfo: { slug: string } | null } = { userInfo: null }
@@ -86,8 +91,15 @@ jest.mock('expo-linear-gradient', () => {
   const { createElement: h } = require('react')
   /* eslint-enable @typescript-eslint/no-require-imports */
   return {
-    LinearGradient: ({ children }: { children?: unknown }) =>
-      h(View, null, children),
+    LinearGradient: ({
+      children,
+      testID,
+      colors,
+    }: {
+      children?: unknown
+      testID?: string
+      colors?: string[]
+    }) => h(View, { testID, gradientColors: colors }, children),
   }
 })
 
@@ -106,6 +118,17 @@ jest.mock('react-i18next', () => ({
     i18n: { language: 'vi' },
   }),
 }))
+
+jest.mock('@/components/home/wallet-info-sheet', () => {
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  const { Text } = require('react-native')
+  const { createElement: h } = require('react')
+  /* eslint-enable @typescript-eslint/no-require-imports */
+  return {
+    WalletInfoSheet: ({ visible }: { visible: boolean }) =>
+      visible ? h(Text, null, '[INFO SHEET]') : null,
+  }
+})
 
 const LOGIN_CTA = 'Đăng nhập để xem Xu và điểm tích luỹ'
 
@@ -133,35 +156,99 @@ afterEach(() => {
   void g.structuredClone
 })
 
+// Trang chủ gộp (spec home-wallet-merge): một thẻ ví hai cột Xu | Điểm, mỗi
+// cột có dòng tỉ lệ và "Lịch sử ›"; một nút mắt ẩn cả hai số — trạng thái ẩn
+// do Trang chủ giữ (che luôn giao dịch gần đây), thẻ chỉ nhận props.
+const props = (over: object = {}) => ({
+  hidden: false,
+  onToggleHidden: jest.fn(),
+  ...over,
+})
+
 describe('BalanceCard', () => {
-  it('B1 đã đăng nhập: hiện nhãn và hai con số', () => {
+  it('B1 đã đăng nhập: một thẻ hai cột, nhãn, số, đơn vị, tỉ lệ', () => {
     mockUserState.userInfo = { slug: 'u1' }
-    render(<BalanceCard />)
+    render(<BalanceCard {...props()} />)
+    expect(screen.getByTestId('home-wallet-coin')).toBeTruthy()
+    expect(screen.getByTestId('home-wallet-points')).toBeTruthy()
     expect(screen.getByText('Xu của bạn')).toBeTruthy()
     expect(screen.getByText('Điểm tích luỹ')).toBeTruthy()
     expect(screen.getByText(formatPoints(390600))).toBeTruthy()
     expect(screen.getByText(formatPoints(1240))).toBeTruthy()
-    expect(screen.getByText('Xem ví xu')).toBeTruthy()
-    expect(screen.getByText('Xem')).toBeTruthy()
+    // Chạm cả cột đã mở lịch sử, dưới có "Xem tất cả" — bỏ "Lịch sử ›" trùng
+    expect(screen.queryByText('Lịch sử')).toBeNull()
   })
 
-  // Thẻ xu mở tab "Thẻ quà" = ví xu (spec 5.9) — trong cụm tab nên navigate
-  it('B2 chạm thẻ hoặc dải chân thẻ đều đi đúng màn', () => {
+  // Góp ý trên máy: cột chật — tỉ lệ gom một dòng ở chân thẻ, cột rộng đệm hơn
+  it('B14 chân thẻ là lối mở chú thích xu / điểm; cột đệm rộng', () => {
     mockUserState.userInfo = { slug: 'u1' }
-    render(<BalanceCard />)
+    render(<BalanceCard {...props()} />)
+    expect(screen.queryByText('[INFO SHEET]')).toBeNull()
+    fireEvent.press(screen.getByTestId('home-wallet-info'))
+    expect(screen.getByText('[INFO SHEET]')).toBeTruthy()
+    expect(screen.getByText('Xu và điểm là gì?')).toBeTruthy()
+    // Mở chú thích không kéo theo điều hướng của cột
+    expect(mockPush).not.toHaveBeenCalled()
+    const body = StyleSheet.flatten(
+      screen.getByTestId('home-wallet-coin-body').props.style,
+    )
+    expect(body.paddingHorizontal).toBe(20)
+    expect(body.paddingTop).toBe(20)
+    expect(body.paddingBottom).toBe(16)
+  })
+
+  // Góp ý trên máy: cam đậm không hợp tông app — giữ màu thương hiệu
+  it('B15 thẻ dùng tông màu app (primary)', () => {
+    mockUserState.userInfo = { slug: 'u1' }
+    render(<BalanceCard {...props()} />)
+    expect(screen.getByTestId('home-wallet-card').props.gradientColors).toEqual(
+      [colors.primary.light, colors.primary.dark],
+    )
+  })
+
+  // Nút mắt che cả thẻ (và giao dịch bên dưới) — đặt ở góc thẻ, không nằm
+  // trong cột Xu để khỏi hiểu nhầm là chỉ che xu
+  it('B16 nút mắt ở cấp thẻ, ngoài hai cột', () => {
+    mockUserState.userInfo = { slug: 'u1' }
+    const onToggleHidden = jest.fn()
+    render(<BalanceCard {...props({ onToggleHidden })} />)
+    const eye = screen.getByTestId('home-wallet-eye')
+    expect(
+      within(screen.getByTestId('home-wallet-coin')).queryByTestId(
+        'home-wallet-eye',
+      ),
+    ).toBeNull()
+    fireEvent.press(eye)
+    expect(onToggleHidden).toHaveBeenCalled()
+    expect(mockPush).not.toHaveBeenCalled()
+  })
+
+  // Số dài thu nhỏ thì cả hai số cùng cỡ — không để hai cột lệch nhau
+  it('B17 hai con số luôn cùng cỡ chữ', () => {
+    mockUserState.userInfo = { slug: 'u1' }
+    const size = (v: string) =>
+      StyleSheet.flatten(screen.getByText(v).props.style).fontSize
+    const { rerender } = render(<BalanceCard {...props()} />)
+    expect(size(formatPoints(390600))).toBe(24)
+    expect(size(formatPoints(1240))).toBe(24)
+    mockPoints.totalPoints = 12345678
+    rerender(<BalanceCard {...props()} />)
+    expect(size(formatPoints(12345678))).toBe(18)
+    expect(size(formatPoints(390600))).toBe(18)
+  })
+
+  it('B2 chạm cột mở lịch sử tương ứng', () => {
+    mockUserState.userInfo = { slug: 'u1' }
+    render(<BalanceCard {...props()} />)
     fireEvent.press(screen.getByText('Xu của bạn'))
-    expect(mockNavigate).toHaveBeenLastCalledWith('/(tabs)/gift-card')
-    fireEvent.press(screen.getByText('Xem ví xu'))
-    expect(mockNavigate).toHaveBeenCalledTimes(2)
-    expect(mockPush).not.toHaveBeenCalledWith('/profile/coin-hub')
+    expect(mockPush).toHaveBeenLastCalledWith('/profile/coin-hub')
     fireEvent.press(screen.getByText('Điểm tích luỹ'))
     expect(mockPush).toHaveBeenLastCalledWith('/profile/loyalty-point-hub')
-    fireEvent.press(screen.getByText('Xem'))
-    expect(mockPush).toHaveBeenLastCalledWith('/profile/loyalty-point-hub')
+    expect(mockNavigate).not.toHaveBeenCalled()
   })
 
   it('B3 chưa đăng nhập: chỉ dòng mời, chạm đi login', () => {
-    render(<BalanceCard />)
+    render(<BalanceCard {...props()} />)
     expect(screen.queryByText('Xu của bạn')).toBeNull()
     expect(screen.queryByText(formatPoints(0))).toBeNull()
     fireEvent.press(screen.getByText(LOGIN_CTA))
@@ -173,127 +260,110 @@ describe('BalanceCard', () => {
   it('B4 đang refresh token: vẫn hiện số, không nháy dòng mời', () => {
     mockUserState.userInfo = { slug: 'u1' }
     mockAuthed = false // isAuthenticated() trả false suốt lúc refresh
-    render(<BalanceCard />)
+    render(<BalanceCard {...props()} />)
     expect(screen.getByText(formatPoints(390600))).toBeTruthy()
     expect(screen.queryByText(LOGIN_CTA)).toBeNull()
   })
 
   it('B5 đang tải: skeleton thay chỗ con số, không hiện 0 giả', () => {
     mockUserState.userInfo = { slug: 'u1' }
-    // Hook thật trả `data ?? 0` khi chưa có dữ liệu.
     mockCoin.balance = 0
     mockCoin.hasData = false
     mockCoin.isLoading = true
     mockPoints.totalPoints = 0
     mockPoints.hasData = false
     mockPoints.isLoading = true
-    render(<BalanceCard />)
+    render(<BalanceCard {...props()} />)
     expect(screen.queryByText(formatPoints(0))).toBeNull()
     expect(screen.queryByText('—')).toBeNull()
     expect(screen.getAllByTestId('skeleton')).toHaveLength(2)
   })
 
-  it('B6 lỗi API: không hiện số 0 như thể là số dư thật', () => {
+  it('B6 lỗi một cột: cột đó "—" + Thử lại, cột kia vẫn có số', () => {
     mockUserState.userInfo = { slug: 'u1' }
-    mockCoin.balance = 0
-    mockCoin.hasData = false
-    mockCoin.isError = true
     mockPoints.totalPoints = 0
     mockPoints.hasData = false
     mockPoints.isError = true
-    render(<BalanceCard />)
-    expect(screen.queryByText(formatPoints(0))).toBeNull()
-    expect(screen.getAllByText('—')).toHaveLength(2)
+    render(<BalanceCard {...props()} />)
+    expect(screen.getByText(formatPoints(390600))).toBeTruthy()
+    expect(screen.getAllByText('—')).toHaveLength(1)
+    fireEvent.press(screen.getByText('Thử lại'))
+    expect(mockPoints.refetch).toHaveBeenCalled()
+    expect(mockCoin.refetch).not.toHaveBeenCalled()
   })
 
   it('B7 quay lại Home: làm mới cả Xu và Điểm (bỏ lần focus đầu)', () => {
-    // Khách trả bằng Xu ở quầy rồi quay về: số trên thẻ phải là số mới.
-    // refetchOnWindowFocus đang tắt toàn cục, và tab Home không unmount.
     mockUserState.userInfo = { slug: 'u1' }
-    render(<BalanceCard />)
+    render(<BalanceCard {...props()} />)
     const focus = mockFocusCallbacks[mockFocusCallbacks.length - 1]
-    act(() => focus()) // focus lần đầu — query đang tự tải
+    act(() => focus())
     expect(mockCoin.refetch).not.toHaveBeenCalled()
     expect(mockPoints.refetch).not.toHaveBeenCalled()
-    act(() => focus()) // quay lại màn
+    act(() => focus())
     expect(mockCoin.refetch).toHaveBeenCalledTimes(1)
     expect(mockPoints.refetch).toHaveBeenCalledTimes(1)
   })
 
   it('B8 làm mới nền bị lỗi: vẫn giữ số đã có, không đổi thành —', () => {
-    // isError của React Query vẫn true khi lần refetch sau cùng lỗi, kể cả
-    // đang có dữ liệu cũ. Giấu một con số hợp lệ đi là tệ hơn hiện số cũ.
     mockUserState.userInfo = { slug: 'u1' }
     mockCoin.isError = true
     mockPoints.isError = true
-    render(<BalanceCard />)
+    render(<BalanceCard {...props()} />)
     expect(screen.getByText(formatPoints(390600))).toBeTruthy()
     expect(screen.getByText(formatPoints(1240))).toBeTruthy()
     expect(screen.queryByText('—')).toBeNull()
   })
 
-  it('B9 nút mắt ẩn và hiện lại số Xu, không đụng số Điểm', () => {
+  it('B9 nút mắt gọi onToggleHidden; hidden thì che cả hai số', () => {
     mockUserState.userInfo = { slug: 'u1' }
-    render(<BalanceCard />)
+    const p = props()
+    const { rerender } = render(<BalanceCard {...p} />)
     fireEvent.press(screen.getByLabelText('Ẩn số dư'))
-    expect(screen.queryByText(formatPoints(390600))).toBeNull()
-    expect(screen.getByText('••••••')).toBeTruthy()
-    expect(screen.getByText(formatPoints(1240))).toBeTruthy()
-    // Chạm mắt không được kéo theo điều hướng của thẻ cha.
+    expect(p.onToggleHidden).toHaveBeenCalledTimes(1)
+    // Chạm mắt không kéo theo điều hướng của cột
     expect(mockPush).not.toHaveBeenCalled()
-    fireEvent.press(screen.getByLabelText('Hiện số dư'))
-    expect(screen.getByText(formatPoints(390600))).toBeTruthy()
-  })
-
-  it('B10 dải chân thẻ Điểm không trùng màu nền trang', () => {
-    // Dải chân từng dùng `background` — đúng màu nền trang — nên nửa dưới thẻ
-    // tan vào nền và thẻ trông như bị cắt cụt.
-    mockUserState.userInfo = { slug: 'u1' }
-    render(<BalanceCard />)
-    const footer = StyleSheet.flatten(
-      screen.getByTestId('balance-points-footer').props.style,
-    )
-    expect(footer.backgroundColor).not.toBe(colors.background.light)
+    rerender(<BalanceCard {...p} hidden />)
+    expect(screen.queryByText(formatPoints(390600))).toBeNull()
+    expect(screen.queryByText(formatPoints(1240))).toBeNull()
+    expect(screen.getAllByText('••••••')).toHaveLength(2)
+    expect(screen.getByLabelText('Hiện số dư')).toBeTruthy()
   })
 
   it('B11 nút mắt đủ vùng chạm 44pt dù icon chỉ 16pt', () => {
     mockUserState.userInfo = { slug: 'u1' }
-    render(<BalanceCard />)
-    const eye = screen.getByLabelText('Ẩn số dư')
-    // icon 16 + hitSlop mỗi phía ≥ 14 → ≥ 44
-    expect(eye.props.hitSlop).toBeGreaterThanOrEqual(14)
+    render(<BalanceCard {...props()} />)
+    expect(
+      screen.getByLabelText('Ẩn số dư').props.hitSlop,
+    ).toBeGreaterThanOrEqual(14)
   })
 
-  it('B12 trình đọc màn hình đọc được con số, không chỉ nhãn thẻ', () => {
-    // accessibilityLabel của thẻ ghi đè nội dung con: chỉ đặt "Xu của bạn"
-    // thì VoiceOver/TalkBack không bao giờ đọc ra khách có bao nhiêu Xu.
+  it('B12 trình đọc màn hình đọc được con số mỗi cột', () => {
     mockUserState.userInfo = { slug: 'u1' }
-    render(<BalanceCard />)
+    render(<BalanceCard {...props()} />)
     expect(
       screen.getByLabelText(`Xu của bạn, ${formatPoints(390600)} xu`),
     ).toBeTruthy()
     expect(
-      screen.getByLabelText(`Điểm tích luỹ, ${formatPoints(1240)}`),
+      screen.getByLabelText(`Điểm tích luỹ, ${formatPoints(1240)} điểm`),
     ).toBeTruthy()
   })
 
-  it('B13 ẩn số dư được bằng thao tác trợ năng, và khi ẩn thì không đọc số', () => {
-    // Thẻ cha `accessible` gộp cả cây con trên iOS, nên nút mắt lồng bên trong
-    // không focus được bằng VoiceOver — thao tác ẩn số phải nằm trên chính thẻ.
+  it('B13 ẩn số bằng thao tác trợ năng; khi ẩn thì không đọc số', () => {
     mockUserState.userInfo = { slug: 'u1' }
-    render(<BalanceCard />)
-    const tile = screen.getByLabelText(`Xu của bạn, ${formatPoints(390600)} xu`)
+    const p = props()
+    const { rerender } = render(<BalanceCard {...p} />)
+    const col = screen.getByLabelText(`Xu của bạn, ${formatPoints(390600)} xu`)
     expect(
-      (tile.props.accessibilityActions as { name: string }[]).map(
-        (a) => a.name,
-      ),
+      (col.props.accessibilityActions as { name: string }[]).map((a) => a.name),
     ).toContain('toggleBalance')
     act(() => {
-      fireEvent(tile, 'accessibilityAction', {
+      fireEvent(col, 'accessibilityAction', {
         nativeEvent: { actionName: 'toggleBalance' },
       })
     })
+    expect(p.onToggleHidden).toHaveBeenCalled()
+    rerender(<BalanceCard {...p} hidden />)
     expect(screen.getByLabelText('Xu của bạn, Đã ẩn số dư')).toBeTruthy()
-    expect(screen.queryByText(formatPoints(390600))).toBeNull()
+    expect(screen.getByLabelText('Điểm tích luỹ, Đã ẩn số dư')).toBeTruthy()
   })
 })
