@@ -64,7 +64,7 @@ export const MemberIdIcon = memo(function MemberIdIcon({
   )
 })
 
-/** Quét QR trả đơn — khung quét bao một mã. */
+/** Quét QR trả đơn — khung quét ScanLine: 4 góc + vạch quét ngang. */
 export const ScanPayIcon = memo(function ScanPayIcon({
   size,
   stroke,
@@ -73,25 +73,25 @@ export const ScanPayIcon = memo(function ScanPayIcon({
 }: HomeIconProps) {
   return (
     <Frame size={size}>
-      <Path
-        d="M3 8V6a3 3 0 0 1 3-3h2M16 3h2a3 3 0 0 1 3 3v2M21 16v2a3 3 0 0 1-3 3h-2M8 21H6a3 3 0 0 1-3-3v-2"
-        stroke={stroke}
-      />
       <Rect
-        x={7.5}
-        y={7.5}
-        width={9}
-        height={9}
+        x={6}
+        y={6}
+        width={12}
+        height={12}
         rx={2}
         fill={fill}
-        stroke={accent}
+        stroke="none"
       />
-      <Path d="M10.5 10.5h3v3h-3z" fill={accent} stroke="none" />
+      <Path d="M3 7V5a2 2 0 0 1 2-2h2" stroke={stroke} />
+      <Path d="M17 3h2a2 2 0 0 1 2 2v2" stroke={stroke} />
+      <Path d="M21 17v2a2 2 0 0 1-2 2h-2" stroke={stroke} />
+      <Path d="M7 21H5a2 2 0 0 1-2-2v-2" stroke={stroke} />
+      <Path d="M7 12h10" stroke={accent} />
     </Frame>
   )
 })
 
-/** Thanh toán Xu — mã QR có đồng xu ở góc. */
+/** Trả bằng xu — bàn tay đưa đồng xu. */
 export const CoinPaymentIcon = memo(function CoinPaymentIcon({
   size,
   stroke,
@@ -100,11 +100,17 @@ export const CoinPaymentIcon = memo(function CoinPaymentIcon({
 }: HomeIconProps) {
   return (
     <Frame size={size}>
-      <Rect x={3} y={3} width={7} height={7} rx={1.5} stroke={stroke} />
-      <Rect x={3} y={14} width={7} height={7} rx={1.5} stroke={stroke} />
-      <Rect x={14} y={3} width={7} height={7} rx={1.5} stroke={stroke} />
-      <Circle cx={17.5} cy={17.5} r={4} fill={fill} stroke={accent} />
-      <Path d="M17.5 15.8v3.4" stroke={accent} />
+      <Path
+        d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"
+        stroke={stroke}
+      />
+      <Path
+        d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"
+        stroke={stroke}
+      />
+      <Path d="m2 16 6 6" stroke={stroke} />
+      <Circle cx={16} cy={9} r={2.9} fill={fill} stroke={accent} />
+      <Circle cx={6} cy={5} r={3} fill={fill} stroke={accent} />
     </Frame>
   )
 })
@@ -245,7 +251,7 @@ export const HotlineIcon = memo(function HotlineIcon({
   )
 })
 
-/** Nạp xu — đồng xu có dấu cộng ở góc. */
+/** Nạp xu — ví có dấu cộng. */
 export const TopUpCoinIcon = memo(function TopUpCoinIcon({
   size,
   stroke,
@@ -254,10 +260,16 @@ export const TopUpCoinIcon = memo(function TopUpCoinIcon({
 }: HomeIconProps) {
   return (
     <Frame size={size}>
-      <Circle cx={10.5} cy={12.5} r={7.5} fill={fill} stroke={stroke} />
-      <Circle cx={10.5} cy={12.5} r={4} stroke={stroke} />
-      <Path d="M10.5 10.8v3.4" stroke={stroke} />
-      <Path d="M19.5 2.5v5M17 5h5" stroke={accent} />
+      <Path
+        d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"
+        fill={fill}
+        stroke={stroke}
+      />
+      <Path
+        d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2"
+        stroke={stroke}
+      />
+      <Path d="M9 11v5M6.5 13.5h5" stroke={accent} />
     </Frame>
   )
 })

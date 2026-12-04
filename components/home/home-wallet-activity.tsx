@@ -4,6 +4,9 @@
  * - "Giao dịch gần đây" gạt Xu / Điểm, 3 dòng; nút mắt ở thẻ ví che luôn số
  *   tiền ở đây (Trang chủ dùng ở quầy).
  *
+ * - Bấm một giao dịch mở sheet chi tiết của nó ngay trên Trang chủ; "Xem tất
+ *   cả" mới sang màn lịch sử.
+ *
  * Chỉ gọi API khi đã chuyển màn xong (`ready`) và đã đăng nhập; giao dịch
  * điểm chỉ tải khi khách gạt sang "Điểm" lần đầu.
  */
@@ -12,6 +15,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useColorScheme } from 'react-native'
 
+import { CoinTransactionDetailSheet } from '@/app/profile/coin-transaction-detail-sheet'
+import { LoyaltyPointDetailHistoryDialog } from '@/app/profile/loyalty-point-detail-dialog'
 import { coinTxToRow } from '@/components/coin/coin-tx-row'
 import { PendingOrderBanner } from '@/components/gift-card/wallet/pending-order-banner'
 import { loyaltyTxToRow } from '@/components/loyalty-point/loyalty-tx-row'
@@ -25,6 +30,7 @@ import { usePendingCardOrder } from '@/hooks/use-pending-card-order'
 import { useRecentCoinTransactions } from '@/hooks/use-point-transaction'
 import { navigateNative } from '@/lib/navigation'
 import { useUserStore } from '@/stores'
+import type { ILoyaltyPointHistory, IPointTransaction } from '@/types'
 
 type WalletTab = 'coin' | 'points'
 type Route = Parameters<typeof navigateNative.push>[0]
@@ -113,6 +119,15 @@ export const HomeWalletActivity = memo(function HomeWalletActivity({
     () => navigateNative.push('/profile/loyalty-point-hub' as Route),
     [],
   )
+  const [coinDetail, setCoinDetail] = useState<IPointTransaction | null>(null)
+  const [pointDetail, setPointDetail] = useState<ILoyaltyPointHistory | null>(
+    null,
+  )
+  const closeCoinDetail = useCallback(() => setCoinDetail(null), [])
+  const closePointDetail = useCallback(() => setPointDetail(null), [])
+  const onPointDetailOpenChange = useCallback((open: boolean) => {
+    if (!open) setPointDetail(null)
+  }, [])
   const retry = useCallback(() => {
     if (tab === 'coin') void refetchCoin()
     else void refetchPoints()
@@ -123,9 +138,9 @@ export const HomeWalletActivity = memo(function HomeWalletActivity({
       coinQ.data
         ?.slice(0, 3)
         .map((item) =>
-          coinTxToRow(item, { isDark, t: tProfile, onPress: openCoinHistory }),
+          coinTxToRow(item, { isDark, t: tProfile, onPress: setCoinDetail }),
         ),
-    [coinQ.data, isDark, tProfile, openCoinHistory],
+    [coinQ.data, isDark, tProfile],
   )
   const pointRows = useMemo<RecentListRow[] | undefined>(
     () =>
@@ -133,10 +148,10 @@ export const HomeWalletActivity = memo(function HomeWalletActivity({
         loyaltyTxToRow(item, {
           isDark,
           t: tProfile,
-          onPress: openPointsHistory,
+          onPress: setPointDetail,
         }),
       ),
-    [pointsQ.data, isDark, tProfile, openPointsHistory],
+    [pointsQ.data, isDark, tProfile],
   )
 
   const segOptions = useMemo(
@@ -189,6 +204,21 @@ export const HomeWalletActivity = memo(function HomeWalletActivity({
         isDark={isDark}
         testIDPrefix="home-tx"
       />
+      {coinDetail && (
+        <CoinTransactionDetailSheet
+          visible
+          transaction={coinDetail}
+          onClose={closeCoinDetail}
+        />
+      )}
+      {pointDetail && (
+        <LoyaltyPointDetailHistoryDialog
+          isOpen
+          onOpenChange={onPointDetailOpenChange}
+          history={pointDetail}
+          onCloseSheet={closePointDetail}
+        />
+      )}
     </>
   )
 })

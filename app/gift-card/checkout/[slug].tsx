@@ -8,7 +8,7 @@
  * - Clear QR memory cache khi blur
  */
 import { Image as ExpoImage } from 'expo-image'
-import { useLocalSearchParams } from 'expo-router'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useTranslation } from 'react-i18next'
 import {
   CircleX,
@@ -53,7 +53,6 @@ import {
   colors,
   NotificationMessageCode,
   QUERYKEY,
-  TAB_ROUTES,
 } from '@/constants'
 import { FOOTER_BOTTOM_EXTRA, STATIC_TOP_INSET } from '@/constants/status-bar'
 import { useInitiateCardOrderPayment } from '@/hooks/use-card-order'
@@ -428,9 +427,12 @@ const GiftCardPaymentSuccessScreen = memo(
     const { bottom } = useSafeAreaInsets()
     const screenBg = isDark ? colors.background.dark : colors.background.light
 
-    const handleGoGiftCard = useCallback(() => {
-      navigateNative.replace(TAB_ROUTES.GIFT_CARD)
-    }, [])
+    // Tab Thẻ quà đã bỏ — về Trang chủ (có ví xu vừa nạp). Màn ở root stack
+    // nên về tab bằng dismissTo (replace sang tab bị bỏ qua / dựng thêm bộ tab)
+    const router = useRouter()
+    const handleGoHome = useCallback(() => {
+      router.dismissTo('/(tabs)/home')
+    }, [router])
 
     return (
       <ScreenContainer
@@ -482,13 +484,13 @@ const GiftCardPaymentSuccessScreen = memo(
               </Text>
             </Pressable>
             <Pressable
-              onPress={handleGoGiftCard}
+              onPress={handleGoHome}
               style={[
                 suc.btnPrimary,
                 { backgroundColor: primaryColor, flex: 1 },
               ]}
             >
-              <Text style={suc.btnPrimaryText}>{t('payment.buyMore')}</Text>
+              <Text style={suc.btnPrimaryText}>{t('payment.goHome')}</Text>
             </Pressable>
           </View>
         </View>

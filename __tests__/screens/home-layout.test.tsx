@@ -24,10 +24,9 @@ jest.mock('@/lib/menu-queries', () => ({ prefetchMenu: jest.fn() }))
 
 jest.mock('@/components/home', () => {
   /* eslint-disable @typescript-eslint/no-require-imports */
-  const { Text } = require('react-native')
+  const { Pressable, Text } = require('react-native')
   const { createElement: h } = require('react')
   /* eslint-enable @typescript-eslint/no-require-imports */
-  const { Pressable } = require('react-native')
   const marker = (label: string) => () => h(Text, null, label)
   return {
     // Thẻ ví và hoạt động ví nhận chung trạng thái ẩn số từ Trang chủ

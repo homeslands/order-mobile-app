@@ -35,10 +35,10 @@ describe('shouldHideCartButton', () => {
     expect(shouldHideCartButton('/profile/edit', false)).toBe(true)
   })
 
-  it('hiện ở bốn tab chính khi đã đăng nhập', () => {
+  // Tab Thẻ quà đã bỏ — còn ba tab chính
+  it('hiện ở ba tab chính khi đã đăng nhập', () => {
     expect(shouldHideCartButton('/home', true)).toBe(false)
     expect(shouldHideCartButton('/menu', true)).toBe(false)
-    expect(shouldHideCartButton('/gift-card', true)).toBe(false)
     expect(shouldHideCartButton('/profile', true)).toBe(false)
   })
 

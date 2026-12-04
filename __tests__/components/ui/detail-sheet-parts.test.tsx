@@ -1,7 +1,9 @@
 // Khối dùng chung của sheet chi tiết giao dịch (điểm, xu): phần đầu căn giữa,
 // nhóm thông tin thẻ trắng, dòng thông tin kẻ thụt kiểu iOS, nhãn trạng thái.
 import { render, screen } from '@testing-library/react-native'
-import { StyleSheet, Text } from 'react-native'
+import { StyleSheet } from 'react-native'
+
+import { Text } from '@/components/ui/text'
 
 import { colors } from '@/constants'
 

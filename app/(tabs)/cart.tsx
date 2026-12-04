@@ -25,6 +25,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { colors } from '@/constants'
 import { TAB_ROUTES } from '@/constants/navigation.config'
+import { navigateNative } from '@/lib/navigation'
 import { TabScreenLayout } from '@/components/layout'
 import { FloatingHeader } from '@/components/navigation/floating-header'
 import { GlassHeaderButton } from '@/components/navigation/glass-header-button'
@@ -305,7 +306,8 @@ export default function CartScreen() {
 
   const handleBack = useCallback(() => {
     if (router.canGoBack()) router.back()
-    else router.replace(TAB_ROUTES.MENU)
+    // Chuyển tab bằng navigate — replace giữa hai tab bị bỏ qua
+    else navigateNative.navigate(TAB_ROUTES.MENU)
   }, [router])
 
   const handleOpenClearSheet = useCallback(() => setClearSheetVisible(true), [])

@@ -37,10 +37,7 @@ it('HB3 ô giữ chỗ / nút tự vẽ cùng cỡ 44', () => {
   expect(pd).toMatch(
     /circle: \{\s*width: 44,\s*height: 44,\s*borderRadius: 22,/,
   )
-  // verify-email dùng FloatingHeader (ô giữ chỗ 44 kiểm ở trên)
-  for (const f of ['app/profile/verify-phone-number.tsx']) {
-    expect(read(f)).toMatch(/rightPlaceholder: \{\s*width: 44,\s*height: 44,/)
-  }
+  // verify-email, verify-phone dùng FloatingHeader (ô giữ chỗ 44 kiểm ở trên)
   expect(read('app/(tabs)/cart.tsx')).toMatch(
     /placeholder: \{ width: 44, height: 44 \}/,
   )

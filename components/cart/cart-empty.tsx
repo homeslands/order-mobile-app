@@ -1,62 +1,103 @@
-import { colors } from '@/constants'
-import { ShoppingCart } from 'lucide-react-native'
-import { Pressable, StyleSheet, View } from 'react-native'
+/**
+ * Giỏ hàng trống — bản gọn: vòng icon trung tính 56 (cùng kiểu dòng giao dịch
+ * / xác minh email), tiêu đề 18, một dòng mô tả, nút màu chính cao 48 bo tròn
+ * như chân màn khác.
+ */
+import { ShoppingBag } from 'lucide-react-native'
+import { StyleSheet, TouchableOpacity, View } from 'react-native'
+
+import { txIconTone } from '@/components/ui/recent-list-section'
 import { Text } from '@/components/ui/text'
+import { colors } from '@/constants'
+import { navigateNative } from '@/lib/navigation'
+
+// Chuyển tab bằng navigate — replace giữa hai tab bị bộ điều hướng tab bỏ qua
+// (nút bấm không có gì xảy ra)
+const openMenu = () => navigateNative.navigate('/(tabs)/menu')
 
 export function CartEmpty({
   isDark,
-  onBrowse,
   browseLabel,
   emptyText,
+  hintText,
 }: {
   isDark: boolean
-  onBrowse: () => void
   browseLabel: string
   emptyText: string
+  hintText: string
 }) {
+  const tone = txIconTone(isDark)
   return (
-    <View style={emptyStyles.container}>
-      <ShoppingCart
-        size={48}
-        color={isDark ? colors.gray[600] : colors.gray[300]}
-      />
+    <View style={s.container}>
+      <View
+        testID="cart-empty-icon"
+        style={[s.dot, { backgroundColor: tone.bg }]}
+      >
+        <ShoppingBag size={26} color={tone.fg} />
+      </View>
       <Text
+        className="font-sans-bold"
         style={[
-          emptyStyles.text,
-          { color: isDark ? colors.gray[500] : colors.gray[400] },
+          s.title,
+          { color: isDark ? colors.foreground.dark : colors.foreground.light },
         ]}
       >
         {emptyText}
       </Text>
-      <Pressable onPress={onBrowse} style={emptyStyles.btn}>
-        <Text style={emptyStyles.btnText}>{browseLabel}</Text>
-      </Pressable>
+      <Text
+        style={[
+          s.hint,
+          { color: isDark ? colors.gray[400] : colors.gray[500] },
+        ]}
+      >
+        {hintText}
+      </Text>
+      <TouchableOpacity
+        testID="cart-empty-browse"
+        onPress={openMenu}
+        activeOpacity={0.8}
+        accessibilityRole="button"
+        style={[
+          s.btn,
+          {
+            backgroundColor: isDark
+              ? colors.primary.dark
+              : colors.primary.light,
+          },
+        ]}
+      >
+        <Text className="font-sans-semibold" style={s.btnText}>
+          {browseLabel}
+        </Text>
+      </TouchableOpacity>
     </View>
   )
 }
 
-const emptyStyles = StyleSheet.create({
+const s = StyleSheet.create({
   container: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
-    paddingBottom: 80,
+    paddingHorizontal: 32,
+    paddingBottom: 72,
   },
-  text: {
-    fontSize: 15,
-    fontWeight: '500',
+  dot: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
   },
+  title: { fontSize: 18, textAlign: 'center' },
+  hint: { fontSize: 14, textAlign: 'center', marginTop: 4, marginBottom: 20 },
   btn: {
-    marginTop: 8,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: colors.white.light,
+    minHeight: 48,
+    borderRadius: 9999,
+    paddingHorizontal: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  btnText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.gray[700],
-  },
+  btnText: { fontSize: 14, color: colors.white.light },
 })

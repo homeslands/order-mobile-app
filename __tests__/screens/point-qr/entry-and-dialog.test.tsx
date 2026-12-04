@@ -1,11 +1,9 @@
-// Use cases E1–E2 (lối vào "Quét QR trả đơn" trong components/profile/
-// qr-selection-sheet.tsx) và D1–D2 (app/payment/payment-point-confirm-dialog).
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
+// Use cases D1–D2 (app/payment/payment-point-confirm-dialog). Lối vào "Quét
+// QR trả đơn" (E1–E2) kiểm ở __tests__/hooks/use-qr-actions.test.tsx (C1, C2)
+// — sheet chọn QR đã bỏ.
+import { fireEvent, render, screen } from '@testing-library/react-native'
 
 import { PointConfirmDialog } from '@/app/payment/payment-point-confirm-dialog'
-import QRSelectionSheet from '@/components/profile/qr-selection-sheet'
-import { scheduleTransitionTask } from '@/lib/navigation'
-import { useQRSelectionSheetStore } from '@/stores/qr-selection-sheet.store'
 
 jest.mock('react-native-reanimated', () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -52,7 +50,7 @@ jest.mock('@/lib/navigation', () => ({
   scheduleTransitionTask: jest.fn(),
 }))
 
-let mockAuthed = true
+const mockAuthed = true
 jest.mock('@/stores', () => ({
   useAuthStore: {
     getState: () => ({
@@ -81,38 +79,6 @@ afterEach(() => {
   const g = globalThis as Record<string, unknown>
   void g.__ExpoImportMetaRegistry
   void g.structuredClone
-})
-
-describe('qr-selection-sheet entry', () => {
-  beforeEach(() => {
-    jest.clearAllMocks()
-    useQRSelectionSheetStore.setState({ visible: true })
-  })
-
-  function tapScanPayAndRunTask() {
-    render(<QRSelectionSheet />)
-    fireEvent.press(screen.getByText('profile.qr.scanPay'))
-    expect(scheduleTransitionTask).toHaveBeenCalledTimes(1)
-    // push chỉ chạy khi task được lên lịch chạy, không chạy ngay.
-    expect(mockPush).not.toHaveBeenCalled()
-    const task = jest.mocked(scheduleTransitionTask).mock.calls[0][0]
-    act(() => {
-      task()
-    })
-  }
-
-  it('E1 logged in: scanPay schedules push to /payment/scan-point', () => {
-    mockAuthed = true
-    tapScanPayAndRunTask()
-    expect(mockPush).toHaveBeenCalledWith('/payment/scan-point')
-    expect(useQRSelectionSheetStore.getState().visible).toBe(false)
-  })
-
-  it('E2 logged out: scanPay pushes /auth/login', () => {
-    mockAuthed = false
-    tapScanPayAndRunTask()
-    expect(mockPush).toHaveBeenCalledWith('/auth/login')
-  })
 })
 
 describe('PointConfirmDialog', () => {

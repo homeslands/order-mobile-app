@@ -38,3 +38,33 @@ describe('home-icons', () => {
     expect(json).toContain(argb(TONE.fill))
   })
 })
+
+// Góp ý trên máy (chọn phương án 1): Quét trả = khung quét ScanLine (4 góc +
+// vạch quét), Trả bằng xu = bàn tay đưa đồng xu, Nạp xu = ví có dấu cộng
+describe('icon tấm nút quầy — phương án 1', () => {
+  const shape = (name: keyof typeof Icons) => {
+    const Icon = Icons[name] as React.ComponentType<Icons.HomeIconProps>
+    return JSON.stringify(render(<Icon size={28} {...TONE} />).toJSON())
+  }
+
+  it('Quét trả: 4 góc khung + vạch quét ngang (ScanLine)', () => {
+    const json = shape('ScanPayIcon')
+    expect(json).toContain('M3 7V5a2 2 0 0 1 2-2h2')
+    expect(json).toContain('M7 12h10')
+  })
+
+  it('Trả bằng xu: bàn tay đưa đồng xu', () => {
+    const json = shape('CoinPaymentIcon')
+    expect(json).toContain('m2 16 6 6')
+    expect(json).toContain('M11 15h2a2 2 0 1 0 0-4h-3')
+  })
+
+  it('Nạp xu: ví có dấu cộng; dùng đủ ba màu', () => {
+    const json = shape('TopUpCoinIcon')
+    expect(json).toContain('M3 5v14a2 2 0 0 0 2 2h15')
+    expect(json).toContain('M9 11v5')
+    expect(json).toContain(argb(TONE.stroke))
+    expect(json).toContain(argb(TONE.accent))
+    expect(json).toContain(argb(TONE.fill))
+  })
+})

@@ -75,7 +75,6 @@ export default function TabsLayout() {
     const wasHome =
       !prev?.includes('/menu') &&
       !prev?.includes('/cart') &&
-      !prev?.includes('/gift-card') &&
       !prev?.includes('/profile')
     const isNowMenu = pathname?.includes('/menu')
     prevPathnameRef.current = pathname
@@ -160,10 +159,6 @@ export default function TabsLayout() {
           <NativeTabs.Trigger name="menu">
             <Icon sf="fork.knife" />
             <Label>{t('tabs.menu', 'Thực đơn')}</Label>
-          </NativeTabs.Trigger>
-          <NativeTabs.Trigger name="gift-card">
-            <Icon sf={{ default: 'gift', selected: 'gift.fill' }} />
-            <Label>{t('tabs.giftCard', 'Thẻ quà')}</Label>
           </NativeTabs.Trigger>
           <NativeTabs.Trigger name="profile">
             <Icon sf={{ default: 'person', selected: 'person.fill' }} />

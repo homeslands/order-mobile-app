@@ -36,7 +36,7 @@ import {
 } from '@/components/coin/coin-filter-sheet'
 import { coinTxToRow } from '@/components/coin/coin-tx-row'
 import { FloatingHeader } from '@/components/navigation/floating-header'
-import { BalanceHeroCard } from '@/components/ui/balance-hero-card'
+import { BalanceSummaryRow } from '@/components/ui/balance-summary-row'
 import {
   INSET_ROW_HEIGHT,
   InsetListItem,
@@ -139,7 +139,7 @@ const tf = StyleSheet.create({
 
 export default function CoinHubScreen() {
   const { t } = useTranslation('profile')
-  const { t: tGift } = useTranslation('giftCard')
+  const { t: tCommon } = useTranslation('common')
   const isDark = useColorScheme() === 'dark'
   const primaryColor = usePrimaryColor()
   const { bottom } = useSafeAreaInsets()
@@ -371,18 +371,17 @@ export default function CoinHubScreen() {
     <View style={[s.container, { backgroundColor: bg }]}>
       <FloatingHeader title={t('profile.coin.title')} />
 
-      {/* ── Số dư — cố định dưới header nổi, cùng thẻ gradient với tab Thẻ
-          quà (trước: khối cam cao 260) ─────────────────────────────────── */}
+      {/* ── Số dư một dòng — Trang chủ đã có thẻ ví to, không lặp lại ──── */}
       <View style={[s.top, { paddingTop: STATIC_TOP_INSET + 84 }]}>
-        <BalanceHeroCard
+        <BalanceSummaryRow
           label={t('profile.coin.balance')}
           value={currentBalance}
           unit={t('profile.coin.unit')}
-          hint={tGift('wallet.rateHint')}
-          toggleLabel={tGift('wallet.toggleBalance')}
           loading={loadingAnalysis && !analysisError}
           error={analysisError}
           onRetry={refetchAnalysis}
+          retryLabel={tCommon('common.loadError.retry')}
+          isDark={isDark}
         />
       </View>
 

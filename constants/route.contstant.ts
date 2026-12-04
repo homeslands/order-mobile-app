@@ -26,7 +26,6 @@ export const ROUTE = {
   CLIENT_PROFILE_VERIFY_PHONE_NUMBER: '/profile/verify-phone-number',
   CLIENT_PROFILE_CHANGE_PASSWORD: '/profile/change-password',
   CLIENT_PROFILE_HISTORY: '/profile/history',
-  CLIENT_PROFILE_LOYALTY_POINT: '/profile/loyalty-point',
   CLIENT_PROFILE_COIN: '/profile/coin',
   CLIENT_PROFILE_GIFT_CARD: '/profile/gift-card',
 

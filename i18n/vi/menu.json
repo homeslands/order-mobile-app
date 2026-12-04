@@ -2,6 +2,7 @@
   "menu": {
     "addMenuItem": "Thêm món",
     "emptyCart": "Giỏ hàng trống",
+    "emptyCartHint": "Thêm món từ thực đơn để đặt hàng",
     "addMenuItemDescription": "Vui lòng xác nhận thông tin trước khi thêm vào thực đơn",
     "addToCart": "Thêm vào giỏ",
     "all": "Tất cả",

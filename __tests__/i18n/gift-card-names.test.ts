@@ -20,14 +20,14 @@ const get = (o: unknown, p: string): unknown =>
 
 const ROWS: [file: string, key: string, vi: string, en: string][] = [
   ['gift-card', 'hub.buy', 'Mua thẻ', 'Buy card'],
-  ['gift-card', 'payment.buyMore', 'Mua thẻ', 'Buy card'],
+  // Tab Thẻ quà đã bỏ — nút chính màn thanh toán thành công về Trang chủ
+  ['gift-card', 'payment.goHome', 'Về trang chủ', 'Back to home'],
   // Đợt 3 (spec mục 10): "Nạp thẻ" dễ nhầm với "Nạp xu cho tôi" → "Nhập mã"
   ['gift-card', 'hub.redeem', 'Nhập mã', 'Enter code'],
   ['gift-card', 'redeem.title', 'Nhập mã', 'Enter code'],
   ['home', 'home.actions.giftCardRedeem', 'Nhập mã', 'Enter code'],
   ['gift-card', 'wallet.topUp', 'Nạp xu', 'Top up coins'],
   ['gift-card', 'wallet.gift', 'Tặng xu', 'Gift coins'],
-  ['gift-card', 'wallet.enterCode', 'Nhập mã', 'Enter code'],
   ['gift-card', 'typeSelector.self.label', 'Nạp xu cho tôi', 'Top up my coins'],
   [
     'gift-card',
@@ -64,8 +64,6 @@ const ROWS: [file: string, key: string, vi: string, en: string][] = [
   ['gift-card', 'type.self', 'Cho tôi', 'For me'],
   ['gift-card', 'type.gift', 'Tặng', 'Gift'],
   ['gift-card', 'type.buy', 'Mã thẻ', 'Card codes'],
-  // Hub gộp vào tab ví xu (Đợt 2) — thẻ xu ở Home dẫn tới ví
-  ['gift-card', 'wallet.title', 'Thẻ quà & Xu', 'Gift Cards & Coins'],
   ['gift-card', 'orders.title', 'Đơn mua thẻ', 'Card orders'],
   // Ô QR ở Home rộng 81.8pt, nhãn en phải ≤ 12 ký tự (đo thật, xem
   // home-action-grid.test G10) — "Pay with coins" xuống hai dòng

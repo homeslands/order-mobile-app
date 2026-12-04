@@ -12,9 +12,8 @@ const read = (rel: string) =>
     .replace(/^\s*\/\/.*$/gm, '')
 
 const pointsHub = read('app/profile/loyalty-point-hub.tsx')
-const txCard = read(
-  'components/loyalty-point/loyalty-point-transaction-card.tsx',
-)
+// Dòng giao dịch điểm (thẻ cũ loyalty-point-transaction-card đã bỏ cùng màn cũ)
+const txRow = read('components/loyalty-point/loyalty-tx-row.ts')
 const redeem = read('app/gift-card/redeem.tsx')
 const redeemHook = read('hooks/use-redeem-gift-card.ts')
 const giftCards = read('app/profile/gift-cards.tsx')
@@ -26,14 +25,14 @@ describe('Điểm tích lũy', () => {
   it('lỗi mạng: báo lỗi + thử lại, số dư "—" thay vì 0', () => {
     expect(pointsHub).toMatch(/shouldShowQueryError\(/)
     expect(pointsHub).toMatch(/<QueryErrorState/)
-    // "—" khi chưa có số: BalanceHeroCard lo (balance-hero-card.test) — màn
+    // "—" khi chưa có số: BalanceSummaryRow lo (balance-summary-row.test) — màn
     // truyền thẳng giá trị chưa có, không thay bằng 0
     expect(pointsHub).toMatch(/value=\{totalPoints\}/)
     expect(pointsHub).not.toMatch(/totalPoints \?\? 0/)
   })
 
   it('thẻ giao dịch chờ dùng key i18n có thật', () => {
-    expect(txCard).toMatch(/t\('profile\.points\.pendingStatus'\)/)
+    expect(txRow).toMatch(/t\('profile\.points\.pendingStatus'\)/)
     expect(vi.profile.points.pendingStatus).toBeTruthy()
     expect(en.profile.points.pendingStatus).toBeTruthy()
   })
@@ -148,7 +147,6 @@ describe('Đợt 4 — giao diện', () => {
   it('số ít / số nhiều tiếng Anh cho điểm và thẻ', () => {
     expect(en.profile.points.point_one).toBe('point')
     expect(en.profile.points.point_other).toBe('points')
-    expect(txCard).toMatch(/profile\.points\.point', \{ count: item\.points \}/)
   })
 
   it('ví xu: đơn vị theo i18n, tiêu đề lịch sử nằm dưới thống kê', () => {
@@ -162,11 +160,6 @@ describe('Đợt 4 — giao diện', () => {
   // coin-tx-row.test; thẻ giao dịch rời cũ đã bỏ
   it('có nhãn i18n cho loại giao dịch xu', () => {
     expect(vi.profile.coin.txLabel.orderPayment).toBeTruthy()
-  })
-
-  // Nút nhanh Mua / Nạp của hub cũ nay ở khối số dư của tab ví xu
-  it('hero: màn điểm có dòng 1 điểm = 1đ', () => {
-    expect(pointsHub).toMatch(/profile\.loyaltyPoint\.hub\.useHint/)
   })
 })
 

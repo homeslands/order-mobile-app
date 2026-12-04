@@ -27,7 +27,7 @@
     "useCard": "Use Card"
   },
   "list": {
-    "title": "Gift Cards",
+    "title": "Purchased codes",
     "countCards": "{{count}} cards",
     "dateFrom": "From {{date}}",
     "dateTo": "To {{date}}",
@@ -255,7 +255,7 @@
     "successSubtitleCard": "Gift card order \"{{cardTitle}}\" has been paid.",
     "successSubtitleOrder": "Order #{{slug}} has been paid.",
     "viewDetail": "View order detail",
-    "buyMore": "Buy card",
+    "goHome": "Back to home",
     "orderInfo": "Order details",
     "cardLabel": "Gift card",
     "pointsPerCard": "Coins / card",
@@ -320,15 +320,8 @@
   },
   "wallet": {
     "buy": "Buy card",
-    "title": "Gift Cards & Coins",
-    "balance": "Coin balance",
-    "unit": "coins",
-    "rateHint": "1 coin = 1 VND when paying for orders",
     "topUp": "Top up coins",
     "gift": "Gift coins",
-    "enterCode": "Enter code",
-    "payWithCoins": "Pay with coins",
-    "toggleBalance": "Show / hide balance",
     "pendingCard": "Gift card {{value}}",
     "pending": "Expires in {{time}}",
     "pendingMore": "and {{count}} more",
@@ -337,11 +330,7 @@
     "recent": "Recent transactions",
     "seeAll": "See all",
     "recentEmpty": "No coin transactions yet",
-    "recentError": "Couldn't load transactions",
-    "cardsSection": "Cards & orders",
-    "boughtCodes": "Purchased codes",
-    "orders": "Card orders",
-    "pendingCount": "{{count}} awaiting payment"
+    "recentError": "Couldn't load transactions"
   },
   "buy": {
     "titleSelf": "Top up coins",

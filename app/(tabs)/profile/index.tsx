@@ -1,31 +1,22 @@
 import { LoginPanel } from '@/components/auth'
 import { ScreenContainer, useTabBarBottomPadding } from '@/components/layout'
 import { GlassHeaderButton } from '@/components/navigation/glass-header-button'
-import { navigateNative } from '@/lib/navigation'
-import {
-  AvatarPickerSheet,
-  ProfileMenuItem,
-  profileCardStyles,
-} from '@/components/profile'
+import { ProfileMenuItem, profileCardStyles } from '@/components/profile'
 import { colors, publicFileURL } from '@/constants'
 import { STATIC_TOP_INSET } from '@/constants/status-bar'
-import { useAvatarPicker } from '@/hooks/use-avatar-picker'
 import { useLogout } from '@/hooks/use-logout'
 import { prefetchOrderHistory } from '@/hooks/use-order'
 import { useAuthStore, useUserStore } from '@/stores'
 import { useLogoutSheetStore } from '@/stores/logout-sheet.store'
-import { useQRSelectionSheetStore } from '@/stores/qr-selection-sheet.store'
 import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useQueryClient } from '@tanstack/react-query'
 import { useFocusEffect, useRouter } from 'expo-router'
 import {
-  Camera,
   ClipboardList,
-  Gift,
-  ScanLine,
+  ReceiptText,
   Settings,
-  Trophy,
+  Ticket,
   User,
 } from 'lucide-react-native'
 import React, { useCallback, useEffect, useMemo } from 'react'
@@ -75,7 +66,6 @@ const PROFILE_THEME = {
 } as const
 
 const ICON_COLORS = {
-  blue: '#5DA8E8',
   red: '#E85D5D',
   green: '#4CAF50',
   orange: '#F5A623',
@@ -86,15 +76,13 @@ const ICON_COLORS = {
 
 // ─── Avatar Picker Sheet ──────────────────────────────────────────────────────
 
-// ─── Profile Header — copied 100% from CartHeader, 2 buttons changed ────────
+// ─── Profile Header — cùng khung CartHeader, chỉ còn nút Sửa ────────────────
 
 const ProfileHeader = React.memo(function ProfileHeader({
   onEdit,
-  onScan,
   isDark,
 }: {
   onEdit: () => void
-  onScan: () => void
   isDark: boolean
 }) {
   const { t } = useTranslation('profile')
@@ -123,12 +111,6 @@ const ProfileHeader = React.memo(function ProfileHeader({
         style={[phStyles.row, { paddingTop: STATIC_TOP_INSET + 10 }]}
         pointerEvents="auto"
       >
-        <GlassHeaderButton isDark={isDark} onPress={onScan}>
-          <ScanLine
-            size={20}
-            color={isDark ? colors.gray[50] : colors.gray[900]}
-          />
-        </GlassHeaderButton>
         <GlassHeaderButton
           isDark={isDark}
           onPress={onEdit}
@@ -160,7 +142,7 @@ const phStyles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     paddingHorizontal: 16,
   },
   editText: {
@@ -219,21 +201,17 @@ const ProfileTest = () => {
     router.push('/profile/settings')
   }, [router])
 
-  const openQRSelection = useQRSelectionSheetStore((s) => s.open)
-
-  const openEdit = useCallback(() => {
-    router.push('/profile/general-info')
-  }, [router])
-
-  // Đổi ảnh đại diện — luồng dùng chung với màn Thông tin cá nhân
-  const avatar = useAvatarPicker()
-
+  // Header và dòng menu cùng mở Thông tin cá nhân (đổi ảnh đại diện ở đó)
   const openGeneralInfo = useCallback(() => {
     router.push('/profile/general-info')
   }, [router])
 
-  const openPoints = useCallback(() => {
-    router.push('/profile/loyalty-point-hub' as never)
+  // Hai việc trước chỉ tab Thẻ quà có — tab đã bỏ (Trang chủ có ví xu)
+  const openGiftCardCodes = useCallback(() => {
+    router.push('/profile/gift-cards')
+  }, [router])
+  const openGiftCardOrders = useCallback(() => {
+    router.push('/profile/gift-card-orders')
   }, [router])
 
   const openOrdersHistory = useCallback(() => {
@@ -244,11 +222,6 @@ const ProfileTest = () => {
     )
     router.push('/profile/history')
   }, [router, queryClient])
-
-  // Thẻ quà & Xu = tab ví xu (trong cụm tab nên navigate, không push)
-  const openGiftCard = useCallback(() => {
-    navigateNative.navigate('/(tabs)/gift-card')
-  }, [])
 
   // Lõi đăng xuất chung (dọn cache tài khoản, gỡ chủ đơn / voucher khỏi giỏ)
   const handleLogoutConfirm = useLogout()
@@ -352,22 +325,6 @@ const ProfileTest = () => {
                   )}
               </Text>
             </View>
-            {/* Group 1: Profile customization */}
-            <View style={[styles.card, { backgroundColor: theme.card }]}>
-              <ProfileMenuItem
-                icon={Camera}
-                iconColor={ICON_COLORS.blue}
-                title={t('profile.changeAvatar')}
-                onPress={avatar.open}
-                textColor={theme.text}
-                textMuted={theme.textMuted}
-                variant="primary"
-                primaryColor={
-                  isDark ? colors.primary.dark : colors.primary.light
-                }
-              />
-            </View>
-
             {/* Group 2: Personal page */}
             <View style={[styles.card, { backgroundColor: theme.card }]}>
               <ProfileMenuItem
@@ -397,29 +354,27 @@ const ProfileTest = () => {
                 ]}
               />
               <ProfileMenuItem
-                icon={Gift}
+                icon={Ticket}
                 iconColor={ICON_COLORS.orange}
-                title={t('profile.giftCard.title', 'Thẻ quà tặng & Xu')}
-                onPress={openGiftCard}
+                title={t('profile.giftCardCodes')}
+                onPress={openGiftCardCodes}
                 textColor={theme.text}
                 textMuted={theme.textMuted}
               />
-              <>
-                <View
-                  style={[
-                    styles.menuItemDivider,
-                    { backgroundColor: theme.divider },
-                  ]}
-                />
-                <ProfileMenuItem
-                  icon={Trophy}
-                  iconColor={ICON_COLORS.green}
-                  title={t('profile.loyaltyPoint.title', 'Điểm tích lũy')}
-                  onPress={openPoints}
-                  textColor={theme.text}
-                  textMuted={theme.textMuted}
-                />
-              </>
+              <View
+                style={[
+                  styles.menuItemDivider,
+                  { backgroundColor: theme.divider },
+                ]}
+              />
+              <ProfileMenuItem
+                icon={ReceiptText}
+                iconColor={ICON_COLORS.green}
+                title={t('profile.giftCardOrders')}
+                onPress={openGiftCardOrders}
+                textColor={theme.text}
+                textMuted={theme.textMuted}
+              />
             </View>
 
             {/* Group 4: Cài đặt — bốn mục tuỳ chọn app (ngôn ngữ, giao diện,
@@ -454,16 +409,10 @@ const ProfileTest = () => {
             </TouchableOpacity>
           </GestureScrollView>
 
-          {/* ProfileHeader — 100% CartHeader structure, LayoutGrid + Pencil buttons */}
-          <ProfileHeader
-            onEdit={openEdit}
-            onScan={openQRSelection}
-            isDark={isDark}
-          />
+          {/* ProfileHeader — chỉ nút Sửa (nút QR đã bỏ: Trang chủ có sẵn) */}
+          <ProfileHeader onEdit={openGeneralInfo} isDark={isDark} />
         </Animated.View>
       </GestureDetector>
-
-      <AvatarPickerSheet {...avatar.sheetProps} isDark={isDark} />
     </View>
   )
 }

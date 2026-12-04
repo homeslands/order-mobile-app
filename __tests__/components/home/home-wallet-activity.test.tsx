@@ -25,6 +25,33 @@ const mockPush = jest.fn()
 jest.mock('@/lib/navigation', () => ({
   navigateNative: { push: (...a: unknown[]) => mockPush(...a) },
 }))
+// Sheet chi tiết thật dùng bottom-sheet + truy vấn — thay bằng dấu hiệu nhận
+// đúng giao dịch và trạng thái mở
+jest.mock('@/app/profile/coin-transaction-detail-sheet', () => {
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  const { Text } = require('react-native')
+  const { createElement: h } = require('react')
+  /* eslint-enable @typescript-eslint/no-require-imports */
+  return {
+    CoinTransactionDetailSheet: (p: {
+      visible: boolean
+      transaction: { slug: string }
+    }) =>
+      p.visible ? h(Text, null, `coin-detail:${p.transaction.slug}`) : null,
+  }
+})
+jest.mock('@/app/profile/loyalty-point-detail-dialog', () => {
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  const { Text } = require('react-native')
+  const { createElement: h } = require('react')
+  /* eslint-enable @typescript-eslint/no-require-imports */
+  return {
+    LoyaltyPointDetailHistoryDialog: (p: {
+      isOpen: boolean
+      history: { slug: string }
+    }) => (p.isOpen ? h(Text, null, `points-detail:${p.history.slug}`) : null),
+  }
+})
 let mockSlug: string | undefined = 'u1'
 jest.mock('@/stores', () => ({
   useUserStore: (sel: (s: unknown) => unknown) =>
@@ -143,13 +170,14 @@ it('nút mắt: che số tiền, cả sau khi gạt', () => {
   expect(screen.getByText('••••')).toBeTruthy()
 })
 
-it('bấm dòng mở lịch sử tương ứng', () => {
+it('bấm dòng mở chi tiết giao dịch đó, không chuyển màn', () => {
   render(<HomeWalletActivity ready hidden={false} />)
   fireEvent.press(screen.getByText('Nạp thẻ quà tặng'))
-  expect(mockPush).toHaveBeenLastCalledWith('/profile/coin-hub')
+  expect(screen.getByText('coin-detail:t1')).toBeTruthy()
   fireEvent.press(screen.getByText('Điểm'))
   fireEvent.press(screen.getByText('Tích lũy'))
-  expect(mockPush).toHaveBeenLastCalledWith('/profile/loyalty-point-hub')
+  expect(screen.getByText('points-detail:h1')).toBeTruthy()
+  expect(mockPush).not.toHaveBeenCalled()
 })
 
 it('đơn chờ còn hạn: hiện, Thanh toán mở đúng đơn', () => {

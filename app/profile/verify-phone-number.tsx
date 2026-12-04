@@ -1,28 +1,37 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { LinearGradient } from 'expo-linear-gradient'
-import { ChevronLeft } from 'lucide-react-native'
+/**
+ * Xác minh số điện thoại: gửi mã tới số của tài khoản (Zalo / SMS) → nhập mã
+ * 6 ký tự (BE `getRandomString().slice(0, 6).toUpperCase()` — chữ + số).
+ *
+ * Đồng bộ màn xác minh email: header chuyển màu như tab Tài khoản (không
+ * blur), đầu màn vòng icon + tiêu đề lớn, gửi lại là một dòng chữ, chân màn cố
+ * định nút cao 48 bo tròn. Logic:
+ * - Xác minh xong cập nhật luôn userInfo (query ['profile'] đang tắt —
+ *   invalidate không làm store đổi, Thông tin cá nhân vẫn "Chưa xác minh").
+ * - Gửi lại lỗi thì báo, không im lặng.
+ * - Quay lại bước gửi vẫn giữ mã đang chờ; bấm gửi khi mã còn hạn thì vào
+ *   thẳng bước nhập mã, không gửi thêm SMS.
+ */
+import { MessageSquareText, Smartphone } from 'lucide-react-native'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
-  TouchableOpacity,
   View,
   useColorScheme,
 } from 'react-native'
-import {
-  interpolate,
-  useAnimatedStyle,
-  useSharedValue,
-  type SharedValue,
-} from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { AnimatedCountdownText, OTPInput } from '@/components/auth'
+import { FloatingHeader } from '@/components/navigation/floating-header'
+import {
+  OtpHero,
+  ResendLine,
+  otpStyles,
+} from '@/components/profile/otp-step-parts'
 import { Button, Skeleton } from '@/components/ui'
-import { GlassHeaderButton } from '@/components/navigation/glass-header-button'
+import { Text } from '@/components/ui/text'
 import { colors } from '@/constants'
 import { FOOTER_BOTTOM_EXTRA, STATIC_TOP_INSET } from '@/constants/status-bar'
 import {
@@ -34,11 +43,12 @@ import {
   useScreenTransition,
   useVerifyPhoneNumber,
 } from '@/hooks'
-import { navigateNative } from '@/lib/navigation'
+import { navigateNative, scheduleTransitionTask } from '@/lib/navigation'
 import { useUserStore } from '@/stores'
 import { showErrorToast, showToast } from '@/utils'
-import { AnimatedText } from '@/components/ui/animated-text'
-import { Text } from '@/components/ui/text'
+
+/** Mã lỗi BE: tài khoản đang có mã xác minh số điện thoại còn hiệu lực. */
+const TOKEN_EXISTS = 119027
 
 function applyOtpBuffer(expiresAt: string): string {
   const expiresMs = new Date(expiresAt).getTime()
@@ -47,136 +57,18 @@ function applyOtpBuffer(expiresAt: string): string {
   return new Date(expiresMs - 30_000).toISOString()
 }
 
-const HEADER_FADE_DISTANCE = 60
+function errorCode(err: unknown): number | undefined {
+  const data = (
+    err as { response?: { data?: { code?: number; statusCode?: number } } }
+  )?.response?.data
+  return data?.code ?? data?.statusCode
+}
 
-const VerifyPhoneHeader = React.memo(function VerifyPhoneHeader({
-  title,
-  onBack,
-  isDark,
-  scrollY,
-}: {
-  title: string
-  onBack: () => void
-  isDark: boolean
-  scrollY: SharedValue<number>
-}) {
-  const pageBg = isDark ? colors.background.dark : colors.background.light
-  const gradientColors = useMemo(
-    () => [`${pageBg}F0`, `${pageBg}AA`, `${pageBg}00`] as const,
-    [pageBg],
-  )
-  const titleAnimStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(
-      scrollY.value,
-      [0, HEADER_FADE_DISTANCE],
-      [0.6, 1],
-      'clamp',
-    ),
-  }))
-
-  return (
-    <View style={headerStyles.container} pointerEvents="box-none">
-      <LinearGradient
-        colors={gradientColors}
-        locations={[0, 0.5, 1]}
-        style={StyleSheet.absoluteFill}
-      />
-      <View
-        style={[headerStyles.row, { paddingTop: STATIC_TOP_INSET + 10 }]}
-        pointerEvents="auto"
-      >
-        <GlassHeaderButton isDark={isDark} onPress={onBack}>
-          <ChevronLeft
-            size={20}
-            color={isDark ? colors.gray[50] : colors.gray[900]}
-          />
-        </GlassHeaderButton>
-        <AnimatedText
-          style={[
-            headerStyles.title,
-            { color: isDark ? colors.gray[50] : colors.gray[900] },
-            titleAnimStyle,
-          ]}
-          numberOfLines={1}
-        >
-          {title}
-        </AnimatedText>
-        {/* Ô giữ chỗ cùng cỡ nút back, giữ tiêu đề ở chính giữa. */}
-        <View style={headerStyles.rightPlaceholder} />
-      </View>
-    </View>
-  )
-})
-
-const headerStyles = StyleSheet.create({
-  container: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 20,
-    paddingBottom: 24,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-  },
-  rightPlaceholder: {
-    width: 44,
-    height: 44,
-  },
-  title: {
-    fontSize: 17,
-    fontWeight: '700',
-    flex: 1,
-    textAlign: 'center',
-    marginHorizontal: 8,
-  },
-})
-
-const PhoneNumberCard = React.memo(function PhoneNumberCard({
-  phonenumber,
-  isDark,
-}: {
-  phonenumber: string
-  isDark: boolean
-}) {
-  const { t } = useTranslation('profile')
-  return (
-    <View
-      style={{
-        backgroundColor: isDark ? colors.background.dark : colors.gray[100],
-        borderRadius: 12,
-        paddingVertical: 12,
-      }}
-    >
-      <Text
-        style={{
-          fontSize: 12,
-          color: isDark ? colors.gray[400] : colors.gray[500],
-          marginBottom: 2,
-          paddingHorizontal: 16,
-        }}
-      >
-        {t('profile.verifyPhone.smsWillBeSentTo')}
-      </Text>
-      <Text
-        style={{
-          fontSize: 16,
-          fontWeight: '600',
-          color: isDark ? colors.gray[50] : colors.gray[900],
-          paddingHorizontal: 16,
-        }}
-      >
-        {phonenumber}
-      </Text>
-    </View>
-  )
-})
+const isLive = (expiresAt?: string) =>
+  !!expiresAt && new Date(expiresAt).getTime() > Date.now()
 
 const OTPStepPhone = React.memo(function OTPStepPhone({
+  phonenumber,
   expiresAt,
   resendAvailableAt,
   otpValue,
@@ -184,10 +76,10 @@ const OTPStepPhone = React.memo(function OTPStepPhone({
   isResending,
   isConfirming,
   onResend,
-  onBack,
   onExpired,
   isDark,
 }: {
+  phonenumber: string
   expiresAt: string
   resendAvailableAt: string
   otpValue: string
@@ -195,7 +87,6 @@ const OTPStepPhone = React.memo(function OTPStepPhone({
   isResending: boolean
   isConfirming: boolean
   onResend: () => void
-  onBack: () => void
   onExpired: () => void
   isDark: boolean
 }) {
@@ -205,22 +96,37 @@ const OTPStepPhone = React.memo(function OTPStepPhone({
   const resendSeconds = useCountdown({ expiresAt: resendAvailableAt })
   const otpShared = useAnimatedCountdown({ expiresAt, enabled: true })
   const otpExpired = otpSeconds === 0
+  const subColor = isDark ? colors.gray[400] : colors.gray[500]
+  const textColor = isDark ? colors.foreground.dark : colors.foreground.light
 
   useEffect(() => {
     if (otpExpired) onExpired()
   }, [otpExpired, onExpired])
 
-  const isResendDisabled = isResending || isConfirming || resendSeconds > 0
-
   return (
     <>
+      <OtpHero
+        Icon={MessageSquareText}
+        title={t('profile.verifyPhone.heroOtp')}
+        isDark={isDark}
+      >
+        <Text style={[otpStyles.body, otpStyles.center, { color: subColor }]}>
+          {t('profile.verifyPhone.codeSentTo')}
+        </Text>
+        <Text
+          className="font-sans-semibold"
+          style={[otpStyles.body, { color: textColor }]}
+        >
+          {phonenumber}
+        </Text>
+      </OtpHero>
+
       <OTPInput
         value={otpValue}
         onChange={onOtpChange}
         characterSet="alphanumeric"
         disabled={otpExpired}
       />
-
       {!otpExpired ? (
         <AnimatedCountdownText
           countdownShared={otpShared}
@@ -234,36 +140,21 @@ const OTPStepPhone = React.memo(function OTPStepPhone({
         </Text>
       )}
 
-      <Button
-        variant={otpExpired ? 'primary' : 'secondary'}
-        className="h-11 rounded-lg"
-        disabled={isResendDisabled}
-        onPress={onResend}
-      >
-        {isResending ? (
-          <ActivityIndicator color={otpExpired ? '#fff' : undefined} />
-        ) : (
-          <Text
-            className={`font-sans-semibold text-sm ${
-              isResendDisabled
-                ? 'text-muted-foreground'
-                : otpExpired
-                  ? 'text-primary-foreground'
-                  : 'text-foreground'
-            }`}
-          >
-            {resendSeconds > 0
-              ? t('profile.resendAfter', { seconds: resendSeconds })
-              : t('profile.resendVerificationPhoneNumber')}
-          </Text>
-        )}
-      </Button>
+      <ResendLine
+        noCodeLabel={t('profile.verifyPhone.noCode')}
+        resendLabel={t('profile.verifyPhone.resend')}
+        waitLabel={t('profile.resendAfter', { seconds: resendSeconds })}
+        canResend={resendSeconds <= 0 && !isConfirming}
+        isResending={isResending}
+        onResend={onResend}
+        isDark={isDark}
+      />
 
-      <TouchableOpacity onPress={onBack} className="py-2">
-        <Text className="text-center font-sans-medium text-sm text-primary">
-          {t('profile.verifyPhone.backToEdit')}
+      {!otpExpired && (
+        <Text style={[otpStyles.small, otpStyles.center, { color: subColor }]}>
+          {t('profile.verifyPhone.otpHint')}
         </Text>
-      </TouchableOpacity>
+      )}
     </>
   )
 })
@@ -271,30 +162,24 @@ const OTPStepPhone = React.memo(function OTPStepPhone({
 const VerifyPhoneNumberSkeleton = React.memo(
   function VerifyPhoneNumberSkeleton() {
     const isDark = useColorScheme() === 'dark'
-    const scrollY = useSharedValue(0)
     const { t } = useTranslation('profile')
-
     return (
       <View
-        style={{
-          flex: 1,
-          backgroundColor: isDark
-            ? colors.background.dark
-            : colors.background.light,
-        }}
+        style={[
+          s.flex,
+          {
+            backgroundColor: isDark
+              ? colors.background.dark
+              : colors.background.light,
+          },
+        ]}
       >
-        <VerifyPhoneHeader
-          title={t('profile.verifyPhone.title')}
-          onBack={() => navigateNative.back()}
-          isDark={isDark}
-          scrollY={scrollY}
-        />
-        <View
-          style={{ padding: 24, paddingTop: STATIC_TOP_INSET + 72, gap: 16 }}
-        >
+        <View style={s.skeleton}>
+          <Skeleton style={{ height: 20, borderRadius: 6 }} />
           <Skeleton style={{ height: 56, borderRadius: 12 }} />
-          <Skeleton style={{ height: 44, borderRadius: 10 }} />
+          <Skeleton style={{ height: 48, borderRadius: 12 }} />
         </View>
+        <FloatingHeader title={t('profile.verifyPhone.title')} disableBlur />
       </View>
     )
   },
@@ -302,158 +187,131 @@ const VerifyPhoneNumberSkeleton = React.memo(
 
 function VerifyPhoneNumberContent() {
   const { t } = useTranslation('profile')
-
   const isDark = useColorScheme() === 'dark'
   const insets = useSafeAreaInsets()
-  const queryClient = useQueryClient()
-  const scrollY = useSharedValue(0)
 
-  const userInfo = useUserStore((s) => s.userInfo)
-  const phoneNumberVerificationStatus = useUserStore(
-    (s) => s.phoneNumberVerificationStatus,
-  )
-  const setPhoneNumberVerificationStatus = useUserStore(
-    (s) => s.setPhoneNumberVerificationStatus,
-  )
+  const userInfo = useUserStore((st) => st.userInfo)
+  const status = useUserStore((st) => st.phoneNumberVerificationStatus)
+  const setStatus = useUserStore((st) => st.setPhoneNumberVerificationStatus)
+  const setUserInfo = useUserStore((st) => st.setUserInfo)
 
   const [otpValue, setOtpValue] = useState('')
   const [otpExpired, setOtpExpired] = useState(false)
+  // Bước hiển thị tách khỏi trạng thái mã: quay lại bước gửi không xoá mã
+  const [step, setStep] = useState<'send' | 'otp'>(() =>
+    isLive(status?.expiresAt) ? 'otp' : 'send',
+  )
   const { resendAvailableAt, restartResendCooldown } = useResendCooldown()
 
-  const expiresAt = phoneNumberVerificationStatus?.expiresAt
-  const showOtpStep = !!expiresAt
+  const expiresAt = status?.expiresAt
+  const showOtpStep = step === 'otp' && !!expiresAt
 
-  const { mutate: verifyPhoneNumber, isPending: isSending } =
-    useVerifyPhoneNumber()
-  const { mutate: confirmPhoneNumberVerification, isPending: isConfirming } =
+  const { mutate: sendCode, isPending: isSending } = useVerifyPhoneNumber()
+  const { mutate: confirmCode, isPending: isConfirming } =
     useConfirmPhoneNumberVerification()
-  const { mutate: resendPhoneNumberVerification, isPending: isResending } =
+  const { mutate: resendCode, isPending: isResending } =
     useResendPhoneNumberVerification()
 
   useEffect(() => {
     if (!userInfo || !userInfo.phonenumber) navigateNative.back()
   }, [userInfo])
 
-  // Clear persisted OTP status if already expired when screen mounts
+  // Mở màn khi mã đã hết hạn: xoá trạng thái cũ
   useEffect(() => {
-    if (expiresAt && new Date(expiresAt).getTime() <= Date.now()) {
-      setPhoneNumberVerificationStatus(null)
-    }
+    if (expiresAt && !isLive(expiresAt)) setStatus(null)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Reset otpExpired when OTP step changes
-  useEffect(() => {
-    if (!showOtpStep) setOtpExpired(false)
-  }, [showOtpStep])
-
-  const handleScroll = useCallback(
-    (e: { nativeEvent: { contentOffset: { y: number } } }) => {
-      scrollY.value = e.nativeEvent.contentOffset.y
+  const toOtp = useCallback(
+    (expiresAtIso: string) => {
+      setStatus({ expiresAt: applyOtpBuffer(expiresAtIso) })
+      setOtpValue('')
+      setOtpExpired(false)
+      setStep('otp')
     },
-    // SharedValue is a stable ref — does not need to be in deps
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+    [setStatus],
+  )
+
+  const showFailure = useCallback(
+    (err: unknown) => {
+      const code = errorCode(err)
+      if (typeof code === 'number') showErrorToast(code)
+      else showToast(t('profile.verifyPhone.sendFailed'), 'error')
+    },
+    [t],
   )
 
   const handleBack = useCallback(() => {
     if (showOtpStep) {
-      setPhoneNumberVerificationStatus(null)
+      setStep('send')
       setOtpValue('')
+      setOtpExpired(false)
     } else {
       navigateNative.back()
     }
-  }, [showOtpStep, setPhoneNumberVerificationStatus])
+  }, [showOtpStep])
 
-  const handleSendCode = useCallback(() => {
-    verifyPhoneNumber(undefined, {
-      onSuccess: (response) => {
-        queryClient.invalidateQueries({
-          queryKey: ['profile'],
-          exact: true,
-        })
-        setPhoneNumberVerificationStatus({
-          expiresAt: applyOtpBuffer(response.result.expiresAt),
-        })
+  const handleResend = useCallback(() => {
+    resendCode(undefined, {
+      onSuccess: (res) => {
+        toOtp(res.result.expiresAt)
         restartResendCooldown()
-        setOtpValue('')
+        showToast(t('profile.verifyPhone.otpResent'))
+      },
+      onError: showFailure,
+    })
+  }, [resendCode, toOtp, restartResendCooldown, showFailure, t])
+
+  const handleSend = useCallback(() => {
+    // Còn mã chưa hết hạn: dùng mã đó, không gửi thêm SMS
+    if (isLive(status?.expiresAt)) {
+      setOtpValue('')
+      setOtpExpired(false)
+      setStep('otp')
+      return
+    }
+    sendCode(undefined, {
+      onSuccess: (res) => {
+        toOtp(res.result.expiresAt)
+        restartResendCooldown()
         showToast(t('profile.verifyPhone.otpSent'))
       },
       onError: (err: unknown) => {
-        const code = (err as { response?: { data?: { statusCode?: number } } })
-          ?.response?.data?.statusCode
-        if (code === 119027) {
-          // Token already exists — resend to get a fresh expiresAt and show OTP step
-          resendPhoneNumberVerification(undefined, {
-            onSuccess: (response) => {
-              setPhoneNumberVerificationStatus({
-                expiresAt: applyOtpBuffer(response.result.expiresAt),
-              })
-              restartResendCooldown()
-              setOtpValue('')
-              showToast(t('profile.verifyPhone.otpResent'))
-            },
-          })
-        } else if (typeof code === 'number') {
-          showErrorToast(code)
-        } else {
-          showToast(t('profile.verifyPhone.sendFailed'), 'error')
+        if (errorCode(err) === TOKEN_EXISTS) {
+          // Mã cũ còn hạn trên BE (app không nhớ) — số điện thoại không đổi
+          // nên gửi lại tới đúng số này
+          handleResend()
+          return
         }
+        showFailure(err)
       },
     })
   }, [
-    verifyPhoneNumber,
-    resendPhoneNumberVerification,
-    queryClient,
-    setPhoneNumberVerificationStatus,
+    status?.expiresAt,
+    sendCode,
+    toOtp,
     restartResendCooldown,
+    handleResend,
+    showFailure,
     t,
   ])
 
-  const handleVerifyOtp = useCallback(() => {
+  const handleVerify = useCallback(() => {
     if (otpValue.length !== 6) return
-    confirmPhoneNumberVerification(otpValue, {
+    confirmCode(otpValue.toUpperCase(), {
       onSuccess: () => {
-        queryClient.invalidateQueries({
-          queryKey: ['profile'],
-          exact: true,
-        })
+        // Thông tin cá nhân hiện "Đã xác minh" ngay
+        const current = useUserStore.getState().userInfo
+        if (current) setUserInfo({ ...current, isVerifiedPhonenumber: true })
         showToast(t('profile.verifyPhone.success'))
-        setPhoneNumberVerificationStatus(null)
-        setOtpValue('')
         navigateNative.back()
+        // Xoá trạng thái sau khi chuyển màn — không nháy về bước gửi
+        scheduleTransitionTask(() => setStatus(null))
       },
-      onError: () => {
-        setOtpValue('')
-      },
+      onError: () => setOtpValue(''),
     })
-  }, [
-    otpValue,
-    confirmPhoneNumberVerification,
-    queryClient,
-    setPhoneNumberVerificationStatus,
-    t,
-  ])
-
-  const handleResendOtp = useCallback(() => {
-    resendPhoneNumberVerification(undefined, {
-      onSuccess: (response) => {
-        setPhoneNumberVerificationStatus({
-          expiresAt: applyOtpBuffer(response.result.expiresAt),
-        })
-        restartResendCooldown()
-        setOtpValue('')
-        showToast(t('profile.verifyPhone.otpResent'))
-      },
-    })
-  }, [
-    resendPhoneNumberVerification,
-    setPhoneNumberVerificationStatus,
-    restartResendCooldown,
-    t,
-  ])
+  }, [otpValue, confirmCode, setUserInfo, setStatus, t])
 
   const handleOtpChange = useCallback((v: string) => setOtpValue(v), [])
-
   const handleExpired = useCallback(() => setOtpExpired(true), [])
 
   const headerTitle = useMemo(
@@ -466,78 +324,91 @@ function VerifyPhoneNumberContent() {
 
   if (!userInfo || !userInfo.phonenumber) return null
 
+  const pageBg = isDark ? colors.background.dark : colors.background.light
+  const subColor = isDark ? colors.gray[400] : colors.gray[500]
+  const textColor = isDark ? colors.foreground.dark : colors.foreground.light
+  const busy = isConfirming || isSending || isResending
+
   return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: isDark
-          ? colors.background.dark
-          : colors.background.light,
-      }}
-    >
+    <View style={[s.flex, { backgroundColor: pageBg }]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        scrollEventThrottle={32}
-        onScroll={handleScroll}
-        contentContainerStyle={{
-          paddingTop: STATIC_TOP_INSET + 72,
-          paddingHorizontal: 24,
-          paddingBottom: 24,
-          gap: 16,
-        }}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={s.content}
       >
-        <Text
-          style={{
-            fontSize: 15,
-            color: isDark ? colors.gray[400] : colors.gray[500],
-          }}
-        >
-          {showOtpStep
-            ? t('profile.verifyPhone.enterOtp')
-            : t('profile.verifyPhone.description')}
-        </Text>
-
         {!showOtpStep ? (
-          <PhoneNumberCard phonenumber={userInfo.phonenumber} isDark={isDark} />
+          <>
+            <OtpHero
+              Icon={Smartphone}
+              title={t('profile.verifyPhone.title')}
+              isDark={isDark}
+            >
+              <Text
+                style={[otpStyles.body, otpStyles.center, { color: subColor }]}
+              >
+                {t('profile.verifyPhone.smsWillBeSentTo')}
+              </Text>
+              <Text
+                className="font-sans-semibold"
+                style={[otpStyles.body, { color: textColor }]}
+              >
+                {userInfo.phonenumber}
+              </Text>
+            </OtpHero>
+            <View
+              style={[
+                otpStyles.card,
+                {
+                  backgroundColor: isDark
+                    ? colors.card.dark
+                    : colors.card.light,
+                },
+              ]}
+            >
+              <Text style={[otpStyles.small, { color: subColor }]}>
+                {t('profile.verifyPhone.sendHint')}
+              </Text>
+            </View>
+          </>
         ) : (
           <OTPStepPhone
+            phonenumber={userInfo.phonenumber}
             expiresAt={expiresAt}
             resendAvailableAt={resendAvailableAt}
             otpValue={otpValue}
             onOtpChange={handleOtpChange}
             isResending={isResending}
             isConfirming={isConfirming}
-            onResend={handleResendOtp}
-            onBack={handleBack}
+            onResend={handleResend}
             onExpired={handleExpired}
             isDark={isDark}
           />
         )}
       </ScrollView>
 
-      {/* Footer — confirm button */}
+      {/* Chân màn cố định — cùng kiểu xác minh email */}
       <View
-        style={{
-          paddingHorizontal: 24,
-          paddingBottom: insets.bottom + FOOTER_BOTTOM_EXTRA,
-          paddingTop: 12,
-          backgroundColor: isDark
-            ? colors.background.dark
-            : colors.background.light,
-        }}
+        style={[
+          s.footer,
+          {
+            paddingBottom: insets.bottom + FOOTER_BOTTOM_EXTRA,
+            backgroundColor: isDark ? colors.card.dark : colors.card.light,
+            borderTopColor: isDark ? colors.border.dark : colors.border.light,
+          },
+        ]}
       >
         <Button
           variant="primary"
-          className="h-11 rounded-lg"
+          className="h-12 rounded-full"
           disabled={
             showOtpStep
               ? isConfirming || otpValue.length !== 6 || otpExpired
               : isSending || isResending
           }
-          onPress={showOtpStep ? handleVerifyOtp : handleSendCode}
+          onPress={showOtpStep ? handleVerify : handleSend}
         >
-          {isConfirming || isSending || isResending ? (
-            <ActivityIndicator color="#fff" />
+          {busy ? (
+            <ActivityIndicator color={colors.white.light} />
           ) : (
             <Text className="font-sans-semibold text-sm text-primary-foreground">
               {showOtpStep
@@ -548,12 +419,7 @@ function VerifyPhoneNumberContent() {
         </Button>
       </View>
 
-      <VerifyPhoneHeader
-        title={headerTitle}
-        onBack={handleBack}
-        isDark={isDark}
-        scrollY={scrollY}
-      />
+      <FloatingHeader title={headerTitle} onBack={handleBack} disableBlur />
     </View>
   )
 }
@@ -563,6 +429,23 @@ function VerifyPhoneNumberScreen() {
   if (!isTransitionComplete) return <VerifyPhoneNumberSkeleton />
   return <VerifyPhoneNumberContent />
 }
+
+const s = StyleSheet.create({
+  flex: { flex: 1 },
+  // Dưới vùng chuyển màu của header (STATIC_TOP_INSET + 78)
+  content: {
+    paddingTop: STATIC_TOP_INSET + 80,
+    paddingHorizontal: 16,
+    paddingBottom: 24,
+    gap: 16,
+  },
+  skeleton: { padding: 16, paddingTop: STATIC_TOP_INSET + 80, gap: 16 },
+  footer: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+})
 
 VerifyPhoneNumberScreen.displayName = 'VerifyPhoneNumberScreen'
 export default React.memo(VerifyPhoneNumberScreen)

@@ -183,9 +183,6 @@ jest.mock('@/components/layout', () => ({
 jest.mock('@/components/gift-card/gift-card-detail-sheet', () => ({
   GiftCardDetailSheet: () => null,
 }))
-jest.mock('@/app/profile/loyalty-point-detail-sheet', () => ({
-  LoyaltyPointDetailHistorySheet: () => null,
-}))
 jest.mock('@/components/loyalty-point/loyalty-point-filter-sheet', () => ({
   LoyaltyPointFilterSheet: () => null,
   DEFAULT_LOYALTY_FILTER: {},
@@ -194,7 +191,6 @@ jest.mock('@/components/loyalty-point/loyalty-point-filter-sheet', () => ({
 
 // ── Screen imports (after mocks) ─────────────────────────────────────────────
 import NotificationScreen from '@/app/notification/index'
-import LoyaltyPointScreen from '@/app/profile/loyalty-point'
 import GiftCardsScreen from '@/app/profile/gift-cards'
 
 // ── Helper ────────────────────────────────────────────────────────────────────
@@ -231,10 +227,6 @@ it('notification/index.tsx FlashList has overrideItemLayout', () => {
 
 // profile/history.tsx: bỏ overrideItemLayout — FlashList 2 chỉ đọc `span`,
 // bỏ qua `size` (LayoutManager.getSpan). Xem order-history-perf.test.ts OH5.
-
-it('profile/loyalty-point.tsx FlashList has overrideItemLayout', () => {
-  assertFlashListsHaveOverrideLayout(<LoyaltyPointScreen />)
-})
 
 it('profile/gift-cards.tsx FlashList has overrideItemLayout', () => {
   assertFlashListsHaveOverrideLayout(<GiftCardsScreen />)

@@ -9,12 +9,7 @@ import { join } from 'path'
 import { colors } from '@/constants'
 import i18n from '@/i18n'
 
-import {
-  PendingOrderBanner,
-  RecentCoinTransactions,
-  WalletBalanceCard,
-  WalletTiles,
-} from '@/components/gift-card/wallet'
+import { PendingOrderBanner } from '@/components/gift-card/wallet'
 
 // Module native định dạng số (cart-price-calc) không có trong jest — định
 // dạng bằng Intl như bản dự phòng JS
@@ -48,73 +43,6 @@ beforeAll(async () => {
 })
 afterEach(() => {
   jest.useRealTimers()
-})
-
-describe('Số dư xu', () => {
-  const setup = (over = {}) => {
-    const p = {
-      balance: 255200 as number | undefined,
-      loading: false,
-      error: false,
-      onRetry: jest.fn(),
-      onTopUp: jest.fn(),
-      onGift: jest.fn(),
-      onEnterCode: jest.fn(),
-      onPayWithCoins: jest.fn(),
-      ...over,
-    }
-    render(<WalletBalanceCard {...p} />)
-    return p
-  }
-
-  it('số dư, đơn vị xu, dòng 1 xu = 1đ', () => {
-    setup()
-    expect(screen.getByText('255.200')).toBeTruthy()
-    expect(screen.getByText('xu')).toBeTruthy()
-    expect(screen.getByText('1 xu = 1đ khi thanh toán đơn')).toBeTruthy()
-  })
-
-  // Đợt 3 (spec mục 10): nút theo ý định — Nạp xu / Tặng xu / Nhập mã
-  it('bốn nút: Nạp xu / Tặng xu / Nhập mã / Trả bằng xu', () => {
-    const p = setup()
-    fireEvent.press(screen.getByText('Nạp xu'))
-    fireEvent.press(screen.getByText('Tặng xu'))
-    fireEvent.press(screen.getByText('Nhập mã'))
-    fireEvent.press(screen.getByText('Trả bằng xu'))
-    expect(p.onTopUp).toHaveBeenCalledTimes(1)
-    expect(p.onGift).toHaveBeenCalledTimes(1)
-    expect(p.onEnterCode).toHaveBeenCalledTimes(1)
-    expect(p.onPayWithCoins).toHaveBeenCalledTimes(1)
-  })
-
-  it('ẩn / hiện số dư', () => {
-    setup()
-    fireEvent.press(screen.getByLabelText('Ẩn / hiện số dư'))
-    expect(screen.queryByText('255.200')).toBeNull()
-    expect(screen.getByText('••••••')).toBeTruthy()
-  })
-
-  // Góp ý trên máy: theo UI Home — ba nút như tấm QR ở Home (thẻ trắng
-  // phẳng, icon vẽ riêng của Home, nhãn dưới icon), thẻ số dư gradient
-  it('ba nút như tấm QR ở Home: thẻ trắng phẳng, không đổ bóng', () => {
-    setup()
-    const panel = StyleSheet.flatten(
-      screen.getByTestId('wallet-actions').props.style,
-    )
-    expect(panel.backgroundColor).toBe(colors.card.light)
-    expect(panel.shadowOpacity).toBeUndefined()
-    for (const k of ['topUp', 'gift', 'code', 'pay']) {
-      expect(screen.getByTestId(`wallet-action-${k}`)).toBeTruthy()
-    }
-  })
-
-  it('lỗi mạng chưa có số: "—" + Thử lại, không hiện 0', () => {
-    const p = setup({ balance: undefined, error: true })
-    expect(screen.getByText('—')).toBeTruthy()
-    expect(screen.queryByText('0')).toBeNull()
-    fireEvent.press(screen.getByText('Thử lại'))
-    expect(p.onRetry).toHaveBeenCalled()
-  })
 })
 
 describe('Banner đơn chờ thanh toán', () => {
@@ -245,149 +173,10 @@ describe('Banner đơn chờ thanh toán', () => {
   })
 })
 
-describe('Giao dịch gần đây', () => {
-  const tx = (slug: string, type: string, objectType: string, points: number) =>
-    ({
-      slug,
-      type,
-      objectType,
-      points,
-      desc: 'mô tả BE',
-      createdAt: '2026-08-14T12:40:00Z',
-    }) as never
-  const ITEMS = [
-    tx('a', 'out', 'order', 88000),
-    tx('b', 'in', 'gift-card', 500000),
-    tx('c', 'out', 'order', 104000),
-  ]
-  const setup = (over = {}) => {
-    const p = {
-      items: ITEMS as unknown[] | undefined,
-      loading: false,
-      error: false,
-      isDark: false,
-      onRetry: jest.fn(),
-      onSeeAll: jest.fn(),
-      ...over,
-    }
-    render(
-      <RecentCoinTransactions
-        {...(p as unknown as Parameters<typeof RecentCoinTransactions>[0])}
-      />,
-    )
-    return p
-  }
-
-  it('3 dòng: nhãn theo loại, dấu + / −, "Xem tất cả"', () => {
-    const p = setup()
-    expect(screen.getAllByText('Thanh toán đơn hàng')).toHaveLength(2)
-    expect(screen.getByText('+500.000')).toBeTruthy()
-    expect(screen.getByText('−88.000')).toBeTruthy()
-    expect(screen.queryByText('mô tả BE')).toBeNull()
-    fireEvent.press(screen.getByText('Xem tất cả'))
-    expect(p.onSeeAll).toHaveBeenCalled()
-  })
-
-  // Dòng dùng chung RecentListSection (đệm / chấm icon kiểm ở test của nó)
-  it('dòng giao dịch dùng tiền tố testID recent-tx', () => {
-    setup()
-    expect(screen.getByTestId('recent-tx-row-0')).toBeTruthy()
-    expect(screen.getByTestId('recent-tx-dot-0')).toBeTruthy()
-  })
-
-  it('chưa có giao dịch', () => {
-    setup({ items: [] })
-    expect(screen.getByText('Chưa có giao dịch xu')).toBeTruthy()
-  })
-
-  it('lỗi: báo lỗi + Thử lại, không hiện "chưa có giao dịch"', () => {
-    const p = setup({ items: undefined, error: true })
-    expect(screen.getByText('Không tải được giao dịch')).toBeTruthy()
-    expect(screen.queryByText('Chưa có giao dịch xu')).toBeNull()
-    fireEvent.press(screen.getByText('Thử lại'))
-    expect(p.onRetry).toHaveBeenCalled()
-  })
-})
-
-describe('Hai ô thẻ & đơn', () => {
-  it('số lượng, nhãn chờ thanh toán, bấm mở đúng màn', () => {
-    const onOpenCodes = jest.fn()
-    const onOpenOrders = jest.fn()
-    render(
-      <WalletTiles
-        boughtCodes={2}
-        orders={7}
-        pendingCount={1}
-        onOpenCodes={onOpenCodes}
-        onOpenOrders={onOpenOrders}
-      />,
-    )
-    expect(screen.getByText('2')).toBeTruthy()
-    expect(screen.getByText('7')).toBeTruthy()
-    expect(screen.getByText('1 chờ thanh toán')).toBeTruthy()
-    fireEvent.press(screen.getByText('Mã thẻ đã mua'))
-    fireEvent.press(screen.getByText('Đơn mua thẻ'))
-    expect(onOpenCodes).toHaveBeenCalled()
-    expect(onOpenOrders).toHaveBeenCalled()
-  })
-
-  // Góp ý trên máy: hai ô đơn điệu — mỗi ô có vòng icon 40 tô nhạt màu
-  // chính (icon vẽ riêng của Home) ở góc trên
-  it('mỗi ô có vòng icon 40 tô nhạt', () => {
-    render(
-      <WalletTiles
-        boughtCodes={2}
-        orders={7}
-        pendingCount={0}
-        onOpenCodes={jest.fn()}
-        onOpenOrders={jest.fn()}
-      />,
-    )
-    for (const k of ['codes', 'orders']) {
-      const icon = StyleSheet.flatten(
-        screen.getByTestId(`wallet-tile-icon-${k}`).props.style,
-      )
-      expect(icon.width).toBe(40)
-      expect(icon.borderRadius).toBe(20)
-      expect(icon.backgroundColor).toBe(`${colors.primary.light}1F`)
-    }
-  })
-
-  // Đang tải: khung chờ thay cho "—" (trông như lỗi)
-  it('đang tải: khung chờ, chưa hiện "—"', () => {
-    render(
-      <WalletTiles
-        loading
-        pendingCount={0}
-        onOpenCodes={jest.fn()}
-        onOpenOrders={jest.fn()}
-      />,
-    )
-    expect(screen.queryByText('—')).toBeNull()
-    expect(screen.getAllByTestId('wallet-tile-skeleton')).toHaveLength(2)
-  })
-
-  it('chưa tải được số: "—", không 0 giả; không đơn chờ thì không nhãn', () => {
-    render(
-      <WalletTiles
-        pendingCount={0}
-        onOpenCodes={jest.fn()}
-        onOpenOrders={jest.fn()}
-      />,
-    )
-    expect(screen.getAllByText('—')).toHaveLength(2)
-    expect(screen.queryByText(/Hết hạn sau/)).toBeNull()
-  })
-})
-
 // Màu luôn từ bảng màu của app (constants/colors)
 it('các khối ví không có mã màu hex viết tay', () => {
-  for (const f of [
-    'wallet-balance-card',
-    'pending-order-banner',
-    'recent-coin-transactions',
-    'wallet-tiles',
-  ]) {
+  // Ba khối của màn ví (số dư, giao dịch, hai ô) đã xoá cùng tab Thẻ quà
+  for (const f of ['pending-order-banner']) {
     const src = readFileSync(
       join(__dirname, `../../../../components/gift-card/wallet/${f}.tsx`),
       'utf8',

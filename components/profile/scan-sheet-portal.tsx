@@ -99,7 +99,7 @@ const ScanSheetPortal = memo(function ScanSheetPortal() {
   // Tracks whether the sheet was dismissed by user gesture (backdrop / pan-down).
   // When true, the useEffect skips calling dismiss() to avoid re-registering
   // the modal into @gorhom/bottom-sheet's provider stack, which would cause it
-  // to be "restored" when the next modal (QRSelectionSheet) closes.
+  // to be "restored" when another modal closes.
   const userDismissedRef = useRef(false)
 
   useEffect(() => {

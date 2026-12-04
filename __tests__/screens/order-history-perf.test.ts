@@ -44,7 +44,11 @@ it('OH8 không subscribe cả object userInfo (đổi điểm / hồ sơ là ren
 
 it('OH9 tải trước trang đầu ngay lúc bấm vào, từ Hồ sơ và Home', () => {
   expect(read('app/(tabs)/profile/index.tsx')).toMatch(/prefetchOrderHistory\(/)
+  // Hai lối ở Home: ô Lịch sử đơn và "Xem tất cả" của Đơn gần đây
   expect(read('components/home/home-action-grid.tsx')).toMatch(
+    /prefetchOrderHistory\(/,
+  )
+  expect(read('components/home/recent-orders.tsx')).toMatch(
     /prefetchOrderHistory\(/,
   )
 })
