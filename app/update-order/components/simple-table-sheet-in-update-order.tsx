@@ -11,9 +11,11 @@ import { useTranslation } from 'react-i18next'
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native'
 
 import { colors } from '@/constants'
+import { hexToRgba } from '@/lib/utils'
 import { TABLE_SELECT_ITEM_HEIGHT } from '@/constants/list-item-sizes'
 import { useTables } from '@/hooks'
-import { useBranchStore, useOrderFlowStore, useUserStore } from '@/stores'
+import { useOrderFlowStore } from '@/stores'
+import { useUpdatingOrderBranchSlug } from '@/stores/selectors'
 import type { ITable } from '@/types'
 import { GlassSheetBackground } from '@/components/ui/glass-sheet-background'
 import { Text } from '@/components/ui/text'
@@ -36,8 +38,16 @@ const TableChip = memo(function TableChip({
   isDark: boolean
   onSelect: (table: ITable) => void
 }) {
+  const { t } = useTranslation(['menu', 'table'])
   const isAvailable = table.status === 'available'
-  const statusColor = isAvailable ? '#22c55e' : '#ef4444'
+  // Màu token như ô bàn ở giỏ
+  const statusColor = isAvailable
+    ? isDark
+      ? colors.success.dark
+      : colors.success.light
+    : isDark
+      ? colors.destructive.dark
+      : colors.destructive.light
   const handlePress = useCallback(() => onSelect(table), [onSelect, table])
   return (
     <Pressable
@@ -50,7 +60,9 @@ const TableChip = memo(function TableChip({
             : isDark
               ? colors.gray[700]
               : colors.gray[200],
-          backgroundColor: selected ? `${primaryColor}10` : 'transparent',
+          backgroundColor: selected
+            ? hexToRgba(primaryColor, 0.08)
+            : 'transparent',
         },
       ]}
     >
@@ -66,10 +78,13 @@ const TableChip = memo(function TableChip({
           ]}
           numberOfLines={1}
         >
-          Bàn {table.name}
+          {t('menu:menu.tableLabel', { name: table.name })}
         </Text>
         <Text style={[s.tableStatus, { color: statusColor }]}>
-          · {isAvailable ? 'Trống' : 'Đã đặt'}
+          ·{' '}
+          {isAvailable
+            ? t('table:table.chipAvailable')
+            : t('table:table.chipReserved')}
         </Text>
       </View>
       {selected && <CheckCircle size={16} color={primaryColor} />}
@@ -96,9 +111,7 @@ export const SimpleTableSheetInUpdateOrder = memo(
       (s) => s.updatingData?.updateDraft?.table ?? null,
     )
     const setDraftTable = useOrderFlowStore((s) => s.setDraftTable)
-    const branchFromStore = useBranchStore((s) => s.branch?.slug)
-    const branchFromUser = useUserStore((s) => s.userInfo?.branch?.slug)
-    const branchSlug = branchFromStore || branchFromUser
+    const branchSlug = useUpdatingOrderBranchSlug()
 
     const { data: tablesRes, isLoading } = useTables(
       visible ? branchSlug : undefined,

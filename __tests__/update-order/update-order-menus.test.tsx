@@ -1,10 +1,6 @@
 import { render } from '@testing-library/react-native'
 import { FlashList } from '@shopify/flash-list'
 import UpdateOrderMenus from '@/app/update-order/components/update-order-menus'
-import {
-  UPDATE_ORDER_CATALOG_HEADER_HEIGHT,
-  UPDATE_ORDER_MENU_ITEM_HEIGHT,
-} from '@/constants/list-item-sizes'
 
 // ---------------------------------------------------------------------------
 // Store mocks
@@ -12,7 +8,7 @@ import {
 jest.mock('@/stores', () => ({
   useOrderFlowStore: jest.fn(
     // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call
-    (sel) => sel({ updatingData: { id: 'order-1' } }),
+    (sel) => sel({ updatingData: { id: 'order-1' }, addDraftItem: jest.fn() }),
   ),
   useAuthStore: jest.fn(
     // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call
@@ -101,16 +97,20 @@ jest.mock('@/hooks/use-catalog-menu-pages', () => ({
 // ---------------------------------------------------------------------------
 // Heavy child component mock — keeps the test fast
 // ---------------------------------------------------------------------------
-jest.mock(
-  '@/app/update-order/components/client-menu-item-for-update-order',
-  () => {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-unsafe-assignment
-    const { View } = require('react-native')
-    return function MockClientMenuItemForUpdateOrder() {
+// Thẻ món dùng chung với màn Menu — mock cho nhanh, giữ phần còn lại thật
+jest.mock('@/app/(tabs)/menu/menu-item-row', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-unsafe-assignment
+  const actual = jest.requireActual('@/app/(tabs)/menu/menu-item-row')
+  // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-unsafe-assignment
+  const { View } = require('react-native')
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+  return {
+    ...actual,
+    MenuItemRow: function MockMenuItemRow() {
       return <View testID="menu-item" />
-    }
-  },
-)
+    },
+  }
+})
 
 // ---------------------------------------------------------------------------
 // Tests
@@ -123,26 +123,17 @@ it('renders a single FlashList (flat list)', () => {
   expect(lists.length).toBe(1)
 })
 
-it('overrideItemLayout sets correct size per item type', () => {
-  const { UNSAFE_getAllByType } = render(
+it('tiêu đề nhóm nằm trong danh sách, không ghim lại khi cuộn', () => {
+  const { UNSAFE_getAllByType, getByText } = render(
     <UpdateOrderMenus branchSlug="q1" primaryColor="#FF6B00" />,
   )
-  const lists = UNSAFE_getAllByType(FlashList)
-  expect(lists.length).toBe(1)
   // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-  const list = lists[0]
+  const list = UNSAFE_getAllByType(FlashList)[0]
   // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-  expect(typeof list.props.overrideItemLayout).toBe('function')
-
-  const itemLayout: { size?: number } = {}
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-  list.props.overrideItemLayout(itemLayout, { type: 'item' })
-  expect(itemLayout.size).toBe(UPDATE_ORDER_MENU_ITEM_HEIGHT)
-
-  const headerLayout: { size?: number } = {}
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-  list.props.overrideItemLayout(headerLayout, { type: 'header' })
-  expect(headerLayout.size).toBe(UPDATE_ORDER_CATALOG_HEADER_HEIGHT)
+  expect(list.props.stickyHeaderIndices).toBeUndefined()
+  // Vẫn có dòng tiêu đề mỗi nhóm
+  expect(getByText('Đồ uống')).toBeTruthy()
+  expect(getByText('Đồ ăn')).toBeTruthy()
 })
 
 it('renders all menu items (2 drinks + 1 food = 3 total)', () => {
@@ -150,4 +141,12 @@ it('renders all menu items (2 drinks + 1 food = 3 total)', () => {
     <UpdateOrderMenus branchSlug="q1" primaryColor="#FF6B00" />,
   )
   expect(getAllByTestId('menu-item').length).toBe(3)
+})
+
+// Global lười của Expo nạp lúc dọn test → lỗi "import outside scope"; chạm
+// trước khi môi trường đóng
+afterEach(() => {
+  const g = globalThis as Record<string, unknown>
+  void g.__ExpoImportMetaRegistry
+  void g.structuredClone
 })

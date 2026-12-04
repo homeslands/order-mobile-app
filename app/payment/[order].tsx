@@ -12,14 +12,7 @@ import {
   Ticket,
   WifiOff,
 } from 'lucide-react-native'
-import React, {
-  memo,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   ActivityIndicator,
@@ -30,11 +23,6 @@ import {
   useColorScheme,
   View,
 } from 'react-native'
-import Animated, {
-  runOnJS,
-  useAnimatedReaction,
-  useAnimatedStyle,
-} from 'react-native-reanimated'
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -57,7 +45,7 @@ import {
   useUpdatePublicVoucherInOrder,
   useUpdateVoucherInOrder,
 } from '@/hooks'
-import { useAnimatedCountdown } from '@/hooks/use-animated-countdown'
+import { CountdownBadge } from '@/components/order/countdown-badge'
 import { useCoinBalance } from '@/hooks/use-coin-balance'
 import { useLoyaltyPoints } from '@/hooks/use-loyalty-point'
 import { navigateNative } from '@/lib/navigation'
@@ -519,127 +507,6 @@ const suc = StyleSheet.create({
   btnSecondaryText: { fontSize: 15, fontWeight: '600' },
 })
 
-// ─── Payment Countdown Badge ─────────────────────────────────────────────────
-
-const PAYMENT_TIMEOUT_SECONDS = 900 // 15 minutes, per payment-expiration-calculation doc
-
-function computePaymentRemaining(startTime: string): number {
-  const elapsed = Math.floor(
-    (Date.now() - new Date(startTime).getTime()) / 1000,
-  )
-  return Math.max(0, PAYMENT_TIMEOUT_SECONDS - elapsed)
-}
-
-function formatCountdown(sec: number): string {
-  if (sec <= 0) return 'Hết hạn'
-  const m = Math.floor(sec / 60)
-  const s = sec % 60
-  return `${m}:${s < 10 ? '0' : ''}${s}`
-}
-
-const PaymentCountdownBadge = memo(function PaymentCountdownBadge({
-  startTime,
-  onExpire,
-}: {
-  startTime: string
-  onExpire?: () => void
-}) {
-  const { t: tPayment } = useTranslation('payment')
-  const isDark = useColorScheme() === 'dark'
-  const onExpireRef = useRef(onExpire)
-  useEffect(() => {
-    onExpireRef.current = onExpire
-  })
-
-  // Convert startTime → expiresAt for the hook
-  const expiresAt = useMemo(() => {
-    const d = new Date(startTime)
-    d.setSeconds(d.getSeconds() + PAYMENT_TIMEOUT_SECONDS)
-    return d.toISOString()
-  }, [startTime])
-
-  // SharedValue — updates via setInterval, drives both text and color
-  const secondsShared = useAnimatedCountdown({ expiresAt })
-
-  // Handle already-expired on mount
-  useEffect(() => {
-    if (computePaymentRemaining(startTime) <= 0) onExpireRef.current?.()
-  }, [startTime])
-
-  // Initialize text from startTime directly to avoid 0-value flash
-  const [displayText, setDisplayText] = useState(() =>
-    formatCountdown(computePaymentRemaining(startTime)),
-  )
-
-  const fireExpire = useCallback(() => {
-    onExpireRef.current?.()
-  }, [])
-  const updateText = useCallback(
-    (sec: number) => {
-      setDisplayText(
-        sec > 0 ? formatCountdown(sec) : tPayment('countdown.expired'),
-      )
-    },
-    [tPayment],
-  )
-
-  // Single reaction: update text + fire expiry when countdown hits 0
-  useAnimatedReaction(
-    () => secondsShared.value,
-    (current, previous) => {
-      runOnJS(updateText)(current)
-      if (current === 0 && previous !== null && previous > 0) {
-        runOnJS(fireExpire)()
-      }
-    },
-  )
-
-  // Background color + visibility reactive on UI thread
-  const pillStyle = useAnimatedStyle(
-    () => ({
-      backgroundColor:
-        secondsShared.value <= 60
-          ? isDark
-            ? colors.destructive.dark
-            : colors.destructive.light
-          : colors.warning.light,
-      opacity: secondsShared.value > 0 ? 1 : 0,
-    }),
-    [isDark],
-  )
-
-  return (
-    <Animated.View style={[cds.pill, cds.shadow, pillStyle]}>
-      <Text style={cds.text}>{displayText}</Text>
-    </Animated.View>
-  )
-})
-
-const cds = StyleSheet.create({
-  pill: {
-    height: 38,
-    borderRadius: 19,
-    paddingHorizontal: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  text: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.white.light,
-    letterSpacing: 0.5,
-    textAlign: 'center',
-    padding: 0,
-  },
-  shadow: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-})
-
 // ─── Bottom Action Bar (memo-isolated for style stability) ──────────────────
 
 const BottomActionBar = React.memo(function BottomActionBar({
@@ -821,10 +688,7 @@ function PaymentPageContent() {
   const countdownRight = useMemo(() => {
     if (orderStatus !== OrderStatus.PENDING) return undefined
     return (
-      <PaymentCountdownBadge
-        startTime={countdownStartTime}
-        onExpire={handleExpire}
-      />
+      <CountdownBadge startTime={countdownStartTime} onExpire={handleExpire} />
     )
   }, [orderStatus, countdownStartTime, handleExpire])
 
@@ -858,6 +722,18 @@ function PaymentPageContent() {
   // Mốc lần tải gần nhất = lúc dữ liệu đơn được tải (vd. tải trước lúc bấm):
   // lần focus đầu không tải lại nếu vừa tải xong.
   const queryClient = useQueryClient()
+
+  // Đơn đổi trạng thái (đã thanh toán / huỷ / hết hạn) thì danh sách Lịch sử
+  // đơn phải tải lại — cache còn "mới" sẽ vẫn hiện "Chưa thanh toán"
+  const prevStatusRef = useRef(orderStatus)
+  useEffect(() => {
+    const prev = prevStatusRef.current
+    prevStatusRef.current = orderStatus
+    if (prev && orderStatus && prev !== orderStatus) {
+      void queryClient.invalidateQueries({ queryKey: ['orders'] })
+    }
+  }, [orderStatus, queryClient])
+
   const lastFocusFetchAtRef = useRef(
     queryClient.getQueryState(['order', orderSlug])?.dataUpdatedAt ?? 0,
   )

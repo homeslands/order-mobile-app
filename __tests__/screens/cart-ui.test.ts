@@ -68,8 +68,12 @@ it('CU8 ô bàn là component memo, chọn bàn không dựng lại mọi ô', (
 })
 
 it('CU9 tiêu đề Ghi chú đơn cùng kiểu dòng Voucher (biểu tượng màu chính, chữ đậm)', () => {
-  const note = read('components/cart/cart-order-note.tsx')
+  // Giao diện ô ghi chú đơn ở OrderNoteCard (dùng chung với màn sửa đơn)
+  const note = read('components/cart/order-note-card.tsx')
   expect(note).toMatch(/<NotebookText size=\{18\} color=\{primaryColor\}/)
+  expect(read('components/cart/cart-order-note.tsx')).toMatch(
+    /<OrderNoteCard[^>]*primaryColor=\{primaryColor\}/,
+  )
   expect(content).toMatch(/<CartOrderNote[^>]*primaryColor=\{primaryColor\}/)
 })
 

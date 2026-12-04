@@ -32,6 +32,40 @@ describe('Gửi thay đổi', () => {
     expect(fail).toMatch(/order\.updateOrderPartialFailed/)
   })
 
+  it('US2b tải lại cũng hỏng: báo riêng và rời màn, không để lưu lại bản nháp cũ', () => {
+    const fail = confirm.slice(confirm.indexOf('} catch'))
+    expect(fail).toMatch(/order\.updateOrderReloadFailed/)
+    expect(fail).toMatch(
+      /updateOrderReloadFailed[\s\S]{0,200}navigateNative\.back\(\)/,
+    )
+  })
+
+  it('US2c chưa đổi gì thì khoá nút Lưu', () => {
+    expect(footer).toMatch(/confirmDisabled =\s*!hasChanges \|\|/)
+  })
+
+  it('US2d đổi giờ lấy hàng cũng tính là có thay đổi', () => {
+    const items = read('stores/slices/updating-items.slice.ts')
+    for (const fn of ['addDraftPickupTime', 'removeDraftPickupTime']) {
+      const body = items.slice(
+        items.indexOf(fn),
+        items.indexOf('lastModified', items.indexOf(fn)),
+      )
+      expect(body).toMatch(/hasChanges: true/)
+    }
+  })
+
+  it('US2e bàn / phí ship theo chi nhánh của đơn', () => {
+    const tableSheet = read(
+      'app/update-order/components/simple-table-sheet-in-update-order.tsx',
+    )
+    expect(footer).toMatch(/useUpdatingOrderBranchSlug\(\)/)
+    expect(tableSheet).toMatch(/useUpdatingOrderBranchSlug\(\)/)
+    expect(read('stores/selectors/order-flow.selectors.ts')).toMatch(
+      /return orderBranch \|\| storeBranch \|\| userBranch/,
+    )
+  })
+
   it('US3 không gửi bản nháp của đơn khác', () => {
     expect(confirm).toMatch(/originalOrder\.slug !== orderSlug/)
   })
@@ -90,8 +124,11 @@ describe('Thanh dưới & thẻ món', () => {
   })
 
   it('US14 ô số lượng / ghi chú theo đúng món khi FlashList tái dùng ô', () => {
-    expect(content).toMatch(/useRecyclingState<number \| null>/)
-    expect(content).toMatch(/useRecyclingState\(item\.note/)
+    // Thẻ món dùng chung CartItemRow — state reset theo món (cartKey = id)
+    expect(content).toMatch(/<CartItemRow\b/)
+    const row = read('components/cart/cart-item-row.tsx')
+    expect(row).toMatch(/useRecyclingState<number \| null>/)
+    expect(row).toMatch(/useRecyclingState\(item\.note/)
   })
 
   it('US15 sheet loại đơn theo cờ khoá loại đơn', () => {
@@ -118,11 +155,12 @@ describe('Giỏ sau khi sửa đơn', () => {
 
 describe('Xoá món khi sửa đơn', () => {
   it('US18 vuốt để xoá như giỏ, bỏ dialog xác nhận (vỡ giao diện)', () => {
-    expect(content).toMatch(/<CartSwipeable/)
+    expect(content).toMatch(/<CartItemRow\b/)
+    expect(read('components/cart/cart-item-row.tsx')).toMatch(/<CartSwipeable/)
     expect(content).not.toMatch(/RemoveOrderItemInUpdateOrderDialog/)
   })
 
   it('US19 còn một món thì không vuốt xoá được (đơn 0 món không lưu được)', () => {
-    expect(content).toMatch(/canDelete = totalOrderItems > 1/)
+    expect(content).toMatch(/deletable=\{orderItems\.length > 1\}/)
   })
 })

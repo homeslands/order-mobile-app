@@ -76,7 +76,10 @@ describe('Dựng lười', () => {
 
   it('UF7 không tải danh sách bàn chỉ để lấy tên bàn (bản nháp đã có)', () => {
     expect(footer).not.toMatch(/useTables\(/)
-    expect(footer).toMatch(/tableName/)
+    // Tên bàn lấy từ bản nháp (khối tuỳ chọn đơn trong danh sách)
+    expect(read(dir + 'update-order-options.tsx')).toMatch(
+      /updateDraft\?\.tableName/,
+    )
   })
 
   it('UF8 tải đơn ngay khi mở màn (dùng luôn dữ liệu đã tải sẵn ở Chi tiết đơn)', () => {
@@ -132,10 +135,15 @@ describe('Sheet không tự mở lại', () => {
 
 describe('Sheet như giỏ hàng', () => {
   it('UF13 một trạng thái "sheet đang mở" — mỗi lúc một sheet', () => {
-    const f = read(dir + 'update-order-footer.tsx')
-    expect(f).toMatch(/useState<UpdateOrderSheet \| null>\(null\)/)
+    // Store dùng chung như useCartSheetStore (khối tuỳ chọn mở, thanh dưới
+    // giữ sheet)
+    const store = read('stores/update-order-sheet.store.ts')
+    expect(store).toMatch(/sheet: UpdateOrderSheet \| null/)
     // Sheet cũ đóng xong (onDismiss) không được đóng nhầm sheet vừa mở
-    expect(f).toMatch(/setSheet\(\(cur\) => \(cur === name \? null : cur\)\)/)
+    expect(store).toMatch(/s\.sheet === sheet \? \{ sheet: null \} : s/)
+    expect(read(dir + 'update-order-footer.tsx')).toMatch(
+      /useUpdateOrderSheetStore\(\(s\) => s\.sheet\)/,
+    )
   })
 
   it('UF14 đơn tại bàn thì tải sẵn danh sách bàn', () => {
