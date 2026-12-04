@@ -21,7 +21,14 @@ import {
 } from 'lucide-react-native'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Alert, ScrollView, Switch, View, useColorScheme } from 'react-native'
+import {
+  Alert,
+  Platform,
+  ScrollView,
+  Switch,
+  View,
+  useColorScheme,
+} from 'react-native'
 
 import { FloatingHeader } from '@/components/navigation'
 import {
@@ -218,6 +225,11 @@ export default function SettingsScreen() {
                     value={effectsEnabled}
                     onValueChange={setEffects}
                     trackColor={{ true: primaryColor }}
+                    // Android: núm mặc định màu nhấn hệ thống (xanh ngọc) lệch
+                    // tông rãnh màu chính — núm trắng; iOS giữ mặc định
+                    thumbColor={
+                      Platform.OS === 'android' ? colors.white.light : undefined
+                    }
                     accessibilityLabel={t(
                       'profile.seasonalEffects.title',
                       'Hiệu ứng lễ hội',

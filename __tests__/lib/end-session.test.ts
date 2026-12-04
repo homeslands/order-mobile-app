@@ -84,6 +84,8 @@ it('xoá mọi cache gắn tài khoản, giữ thực đơn / banner', async () 
     ['orders', 'history', {}],
     ['order', 'o1'],
     ['order-invoice', {}],
+    // Voucher riêng tra bằng token tài khoản — không để lọt sang tài khoản sau
+    [QUERYKEY.specificVoucher, 'private', { code: 'VIP' }],
   ]
   const kept = [['specific-menu', {}], [QUERYKEY.banners]]
   ;[...gone, ...kept].forEach(seed)

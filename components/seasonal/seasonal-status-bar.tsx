@@ -1,11 +1,14 @@
 import { useIsFocused } from '@react-navigation/native'
 import { StatusBar } from 'expo-status-bar'
-import { memo, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
+import { Platform } from 'react-native'
 import {
   runOnJS,
   useAnimatedReaction,
   type SharedValue,
 } from 'react-native-reanimated'
+
+import { useHomeStatusBarStore } from '@/stores/home-status-bar.store'
 
 /**
  * Chữ thanh trạng thái sáng khi cảnh lễ hội nằm dưới giờ/pin (spec §6.3).
@@ -35,6 +38,18 @@ export const SeasonalStatusBar = memo(function SeasonalStatusBar({
     [threshold],
   )
 
-  if (!focused || !overScene) return null
+  // Android: native stack (react-native-screens) đặt kiểu thanh trạng thái theo
+  // option `statusBarStyle` của màn trong stack gốc và đè <StatusBar> bên
+  // dưới — báo qua store để stack gốc đè riêng màn (tabs), thôi thì về theo
+  // theme. iOS: <StatusBar> là đủ, không đụng stack.
+  const setLightOverScene = useHomeStatusBarStore((s) => s.setLightOverScene)
+  const light = focused && overScene
+  useEffect(() => {
+    if (Platform.OS !== 'android') return
+    setLightOverScene(light)
+    return () => setLightOverScene(false)
+  }, [light, setLightOverScene])
+
+  if (!light) return null
   return <StatusBar style="light" />
 })

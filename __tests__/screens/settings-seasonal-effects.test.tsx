@@ -121,3 +121,19 @@ describe('app/profile/settings.tsx — Hiệu ứng lễ hội', () => {
     await waitFor(() => expect(getByText('profile.fontSize.title')))
   })
 })
+
+// Android: núm Switch mặc định màu nhấn của hệ thống (xanh ngọc) lệch tông
+// rãnh màu chính — núm trắng. iOS giữ núm mặc định.
+it('Switch lễ hội: núm trắng trên Android, mặc định trên iOS', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const fs = require('fs') as typeof import('fs')
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const path = require('path') as typeof import('path')
+  const src = fs.readFileSync(
+    path.resolve(__dirname, '../../app/profile/settings.tsx'),
+    'utf-8',
+  )
+  expect(src).toMatch(
+    /thumbColor=\{\s*Platform\.OS === 'android' \? colors\.white\.light : undefined\s*\}/,
+  )
+})

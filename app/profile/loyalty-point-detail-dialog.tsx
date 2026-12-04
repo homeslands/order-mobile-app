@@ -42,6 +42,7 @@ import {
   LoyaltyPointHistoryType,
   LoyaltyPointTransactionStatus,
 } from '@/constants'
+import { useAndroidBackDismiss } from '@/hooks/use-android-back-dismiss'
 import { useOrderBySlug } from '@/hooks/use-order'
 import { usePrimaryColor } from '@/hooks/use-primary-color'
 import { navigateNative } from '@/lib/navigation'
@@ -179,6 +180,9 @@ export const LoyaltyPointDetailHistoryDialog = memo(
       if (isOpen) sheetRef.current?.present()
       else sheetRef.current?.dismiss()
     }, [isOpen])
+    // Android: Back đóng sheet thay vì rơi xuống điều hướng
+    const dismissSheet = useCallback(() => sheetRef.current?.dismiss(), [])
+    useAndroidBackDismiss(isOpen, dismissSheet)
 
     const handleClose = useCallback(() => {
       onOpenChange(false)
