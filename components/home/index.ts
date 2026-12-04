@@ -1,5 +1,6 @@
 export { BalanceCard } from './balance-card'
 export { default as HighlightMenuCarousel } from './highlight-menu'
+export { HomeBannerCard } from './home-banner-card'
 export { HomeActionGrid } from './home-action-grid'
 export { HomeGreeting } from './home-greeting'
 export { HomeWalletActivity } from './home-wallet-activity'

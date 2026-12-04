@@ -25,14 +25,18 @@ import {
   BalanceCard,
   HighlightMenuCarousel,
   HomeActionGrid,
+  HomeBannerCard,
   HomeGreeting,
   HomeWalletActivity,
   RecentOrders,
   SwiperBanner,
 } from '@/components/home'
 import { TabScreenLayout, useTabBarBottomPadding } from '@/components/layout'
+import { SeasonalHero } from '@/components/seasonal/seasonal-hero'
+import { SeasonalStatusBar } from '@/components/seasonal/seasonal-status-bar'
 import { Skeleton } from '@/components/ui'
 import { BannerPage, QUERYKEY, colors } from '@/constants'
+import { SEASONAL_HERO_HEIGHT } from '@/constants/seasonal-theme.constant'
 import { STATIC_TOP_INSET } from '@/constants/status-bar'
 import { useRunAfterTransition } from '@/hooks'
 import { useBanners } from '@/hooks/use-banner'
@@ -44,6 +48,7 @@ import {
   useMenuFilterStore,
   useUserStore,
 } from '@/stores'
+import { useSeasonalThemeStore } from '@/stores/seasonal-theme.store'
 import type { IBanner } from '@/types'
 import { Text } from '@/components/ui/text'
 
@@ -79,6 +84,7 @@ export default function HomeScreen() {
   const isDark = useColorScheme() === 'dark'
   const primaryColor = usePrimaryColor()
   const bottomPadding = useTabBarBottomPadding()
+  const theme = useSeasonalThemeStore((s) => s.theme)
 
   const [ready, setReady] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
@@ -99,6 +105,20 @@ export default function HomeScreen() {
     return raw && raw.length > 0 ? raw : [FALLBACK_BANNER]
   }, [bannerResponse?.result])
   const showBannerSkeleton = !ready || isBannerLoading
+  // Thẻ banner trong mùa lễ không có banner dự phòng: rỗng thì ẩn thẻ.
+  const cardBanners: IBanner[] = useMemo(
+    () => bannerResponse?.result ?? [],
+    [bannerResponse?.result],
+  )
+  // Mùa lễ: banner thành thẻ, nằm sau tấm QR — không chen trước các nút trả /
+  // quét khách mở app để làm ở quầy. useMemo: lưới nút là memo.
+  const bannerCard = useMemo(
+    () =>
+      theme ? (
+        <HomeBannerCard banners={cardBanners} loading={showBannerSkeleton} />
+      ) : null,
+    [theme, cardBanners, showBannerSkeleton],
+  )
 
   const queryClient = useQueryClient()
 
@@ -166,10 +186,12 @@ export default function HomeScreen() {
   const onScroll = useAnimatedScrollHandler((e) => {
     scrollY.value = e.contentOffset.y
   })
+  const topBlockHeight = theme ? SEASONAL_HERO_HEIGHT : BANNER_H
+  const scrimOpaqueAt = topBlockHeight - STATIC_TOP_INSET
   const scrimStyle = useAnimatedStyle(() => ({
     opacity: interpolate(
       scrollY.value,
-      [BANNER_H - STATIC_TOP_INSET - SCRIM_FADE, BANNER_H - STATIC_TOP_INSET],
+      [scrimOpaqueAt - SCRIM_FADE, scrimOpaqueAt],
       [0, 1],
       Extrapolation.CLAMP,
     ),
@@ -177,6 +199,9 @@ export default function HomeScreen() {
 
   return (
     <TabScreenLayout backgroundColor={pageBg}>
+      {theme && (
+        <SeasonalStatusBar scrollY={scrollY} threshold={scrimOpaqueAt} />
+      )}
       <Animated.ScrollView
         onScroll={onScroll}
         scrollEventThrottle={16}
@@ -184,24 +209,29 @@ export default function HomeScreen() {
         contentContainerStyle={{ paddingBottom: bottomPadding }}
         refreshControl={refreshControl}
       >
-        {/* 1. Banner khuyến mãi — tràn lên thanh trạng thái */}
-        <View
-          testID="home-banner"
-          style={{ height: BANNER_H, backgroundColor: pageBg }}
-        >
-          {showBannerSkeleton ? (
-            <Skeleton className="h-full w-full rounded-none" />
-          ) : (
-            <SwiperBanner bannerData={banners} height={BANNER_H} />
-          )}
-        </View>
+        {/* 1. Mùa lễ: cảnh lễ hội; ngoài mùa: banner khuyến mãi — cả hai
+            tràn lên thanh trạng thái */}
+        {theme ? (
+          <SeasonalHero theme={theme} />
+        ) : (
+          <View
+            testID="home-banner"
+            style={{ height: BANNER_H, backgroundColor: pageBg }}
+          >
+            {showBannerSkeleton ? (
+              <Skeleton className="h-full w-full rounded-none" />
+            ) : (
+              <SwiperBanner bannerData={banners} height={BANNER_H} />
+            )}
+          </View>
+        )}
 
         {/* 2–4. Lời chào, số dư và các nút — KHÔNG chờ `ready`: đây là lớp
             điều khiển dùng ở quầy, chờ transition xong mới hiện là mất ý
             nghĩa. */}
-        <HomeGreeting />
+        <HomeGreeting showBell={!theme} />
         <BalanceCard hidden={amountsHidden} onToggleHidden={toggleAmounts} />
-        <HomeActionGrid />
+        <HomeActionGrid afterQr={bannerCard} />
 
         {/* 5. Hoạt động ví — đơn chờ + giao dịch gần đây gạt Xu / Điểm;
             nút mắt ở thẻ ví che luôn số tiền ở đây (dùng ở quầy) */}

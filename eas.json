@@ -9,7 +9,10 @@
       "distribution": "internal"
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_ALLOW_THEME_OVERRIDE": "1"
+      }
     },
     "production": {
       "autoIncrement": true,

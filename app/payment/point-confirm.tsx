@@ -39,6 +39,7 @@ import { colors } from '@/constants'
 import { FOOTER_BOTTOM_EXTRA, STATIC_TOP_INSET } from '@/constants/status-bar'
 import { useCoinBalance } from '@/hooks/use-coin-balance'
 import { useOrderBySlug } from '@/hooks/use-order'
+import { hexToRgba } from '@/lib/utils'
 import { useUserStore } from '@/stores'
 import {
   usePayPointPaymentQr,
@@ -221,7 +222,9 @@ export default function PointConfirmScreen() {
     muted: isDark ? colors.gray[400] : colors.gray[500],
     border: isDark ? colors.border.dark : colors.gray[200],
     primary: isDark ? colors.primary.dark : colors.primary.light,
-    primarySoft: isDark ? 'rgba(214,137,16,0.18)' : 'rgba(247,167,55,0.14)',
+    primarySoft: isDark
+      ? hexToRgba(colors.primary.dark, 0.18)
+      : hexToRgba(colors.primary.light, 0.14),
     danger: isDark ? colors.destructive.dark : colors.destructive.light,
     success: isDark ? colors.success.dark : colors.success.light,
     warning: isDark ? colors.warning.dark : colors.warning.light,

@@ -86,7 +86,6 @@ export const WalletInfoSheet = memo(function WalletInfoSheet({
           rows={[
             [t('walletInfo.from'), t('walletInfo.coinFrom')],
             [t('walletInfo.use'), t('walletInfo.coinUse')],
-            [t('walletInfo.rate'), t('walletInfo.coinRate')],
           ]}
           isDark={isDark}
         />

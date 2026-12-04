@@ -26,7 +26,12 @@ function avatarUri(image: string): string {
     : `${publicFileURL}/${image.replace(/^\//, '')}`
 }
 
-export const HomeGreeting = memo(function HomeGreeting() {
+export const HomeGreeting = memo(function HomeGreeting({
+  showBell = true,
+}: {
+  /** Trong mùa lễ chuông nằm trong SeasonalHero nên Home truyền false. */
+  showBell?: boolean
+}) {
   const { t } = useTranslation('home')
   const isDark = useColorScheme() === 'dark'
   const firstName = useUserStore((s) => s.userInfo?.firstName)
@@ -98,13 +103,15 @@ export const HomeGreeting = memo(function HomeGreeting() {
       </View>
 
       {/* 44pt: vùng chạm tối thiểu theo Apple HIG. */}
-      <View
-        testID="home-bell"
-        className="items-center justify-center rounded-full"
-        style={{ width: 44, height: 44, backgroundColor: bellBg }}
-      >
-        <NotificationBell color={foreground} size={20} />
-      </View>
+      {showBell && (
+        <View
+          testID="home-bell"
+          className="items-center justify-center rounded-full"
+          style={{ width: 44, height: 44, backgroundColor: bellBg }}
+        >
+          <NotificationBell color={foreground} size={20} />
+        </View>
+      )}
     </View>
   )
 })

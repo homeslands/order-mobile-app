@@ -66,9 +66,8 @@
       "from": "Có từ",
       "use": "Dùng để",
       "rate": "Quy đổi",
-      "coinFrom": "Nạp xu, nhập mã thẻ quà, được tặng hoặc khuyến mãi",
+      "coinFrom": "Mua thẻ quà, nhập mã thẻ quà, được tặng hoặc khuyến mãi",
       "coinUse": "Trả đơn ở quầy (Trả bằng xu) hoặc khi thanh toán trong app",
-      "coinRate": "1 xu = 1đ",
       "pointsFrom": "Tự động tích theo giá trị mỗi đơn đã thanh toán",
       "pointsUse": "Trừ vào tiền đơn khi thanh toán",
       "pointsRate": "1 điểm = 1đ"

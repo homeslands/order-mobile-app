@@ -16,9 +16,12 @@ import { Text } from '@/components/ui/text'
 export const NotificationBell = memo(function NotificationBell({
   color,
   size = 22,
+  badgeBorderColor,
 }: {
   color: string
   size?: number
+  /** Viền badge, cho nền ảnh gần màu đỏ của badge (vd. cảnh lễ hội). */
+  badgeBorderColor?: string
 }) {
   const unreadCount = useNotificationStore((s) => s.unreadCount)
 
@@ -32,7 +35,16 @@ export const NotificationBell = memo(function NotificationBell({
     <Pressable onPress={handlePress} hitSlop={8} style={s.container}>
       <Bell size={size} color={color} />
       {unreadCount > 0 && (
-        <View style={s.badge}>
+        <View
+          testID="notification-badge"
+          style={[
+            s.badge,
+            badgeBorderColor !== undefined && {
+              borderWidth: 1.5,
+              borderColor: badgeBorderColor,
+            },
+          ]}
+        >
           <Text style={s.badgeText}>
             {unreadCount > 9 ? '9+' : unreadCount}
           </Text>

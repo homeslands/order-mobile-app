@@ -26,14 +26,21 @@ const ROWS: [file: string, key: string, vi: string, en: string][] = [
   ['gift-card', 'hub.redeem', 'Nhập mã', 'Enter code'],
   ['gift-card', 'redeem.title', 'Nhập mã', 'Enter code'],
   ['home', 'home.actions.giftCardRedeem', 'Nhập mã', 'Enter code'],
-  ['gift-card', 'wallet.topUp', 'Nạp xu', 'Top up coins'],
-  ['gift-card', 'wallet.gift', 'Tặng xu', 'Gift coins'],
-  ['gift-card', 'typeSelector.self.label', 'Nạp xu cho tôi', 'Top up my coins'],
+  // Việc mua luôn gọi là mua / tặng THẺ QUÀ, không phải nạp / tặng xu — xem
+  // khối App Review cuối file
+  ['gift-card', 'wallet.topUp', 'Mua thẻ quà', 'Buy a card'],
+  ['gift-card', 'wallet.gift', 'Tặng thẻ', 'Gift a card'],
+  [
+    'gift-card',
+    'typeSelector.self.label',
+    'Mua thẻ quà cho tôi',
+    'Gift card for me',
+  ],
   [
     'gift-card',
     'checkout.confirm.typeSelf',
-    'Nạp xu cho tôi',
-    'Top up my coins',
+    'Mua thẻ quà cho tôi',
+    'Gift card for me',
   ],
   [
     'gift-card',
@@ -50,8 +57,8 @@ const ROWS: [file: string, key: string, vi: string, en: string][] = [
   [
     'gift-card',
     'typeSelector.gift.description',
-    'Xu vào ví người nhận',
-    "Coins go to the recipient's wallet",
+    'Thẻ được nạp vào tài khoản người nhận',
+    "Added to the recipient's account",
   ],
   ['gift-card', 'typeSelector.buy.label', 'Mua mã thẻ', 'Buy card codes'],
   ['gift-card', 'checkout.confirm.typeBuy', 'Mua mã thẻ', 'Buy card codes'],
@@ -97,4 +104,23 @@ it('đơn tặng ghi "Người nhận được", không ghi "Xu nhận được"
   expect(src).toMatch(
     /coins=\{intent === 'self' \? summary\.coins : undefined\}/,
   )
+})
+
+// App Review (Guideline 3.1.1): bản trên store qua duyệt vì việc mua luôn là
+// mua THẺ QUÀ để trả đồ uống thật. "Nạp xu", "ví", "top up coins", "1 xu =
+// 1đ" làm xu trông như tiền ảo mua ngoài IAP, và "tặng xu" mâu thuẫn với
+// Review Notes ("coins cannot be transferred between users").
+it('luồng thẻ quà không gọi việc mua là nạp / tặng xu, không gọi số dư là ví', () => {
+  const strings = (o: unknown): string[] =>
+    typeof o === 'string'
+      ? [o]
+      : Object.values(o as Record<string, unknown>).flatMap(strings)
+  for (const file of ['gift-card', 'home', 'profile']) {
+    for (const v of strings(load('vi', file)))
+      expect(v).not.toMatch(/nạp xu|tặng xu|vào ví|ví người|1 xu = /i)
+    for (const v of strings(load('en', file)))
+      expect(v).not.toMatch(
+        /top.?up|gift coins|(your|their|recipient's) wallet|1 coin = /i,
+      )
+  }
 })

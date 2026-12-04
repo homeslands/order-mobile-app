@@ -190,7 +190,7 @@ export const QrCamera = memo(function QrCamera({
           {blocked ? labels.permDeniedBody : labels.permBody}
         </Text>
         <Pressable
-          style={s.primaryBtn}
+          style={[s.primaryBtn, { backgroundColor: colors.primary.light }]}
           onPress={blocked ? handleOpenSettings : handleRequestPermission}
         >
           <Text style={s.primaryBtnText}>
@@ -210,7 +210,9 @@ export const QrCamera = memo(function QrCamera({
   } else {
     // Khung góc chuyển đỏ cho cả mã sai định dạng lẫn lỗi do bên gọi báo.
     const hasError = rejected || status.kind === 'error'
-    const cornerTone = hasError ? s.cornerBad : s.cornerNormal
+    const cornerTone = hasError
+      ? s.cornerBad
+      : { borderColor: colors.primary.light }
 
     let center: ReactNode
     if (rejected) {
@@ -375,7 +377,6 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.05)',
   },
   corner: { position: 'absolute', width: 30, height: 30 },
-  cornerNormal: { borderColor: colors.primary.light },
   // Nền camera luôn tối — dùng biến thể .dark của destructive để khớp khối
   // errorBox, cùng nằm trên nền đó.
   cornerBad: { borderColor: colors.destructive.dark },
@@ -497,7 +498,6 @@ const s = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.primary.light,
   },
   primaryBtnText: {
     color: colors.white.light,

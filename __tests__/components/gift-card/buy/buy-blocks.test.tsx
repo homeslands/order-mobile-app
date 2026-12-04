@@ -145,7 +145,7 @@ describe('Chọn cách tặng', () => {
         primaryColor="#F7A737"
       />,
     )
-    expect(screen.getByText('Gửi vào ví người nhận')).toBeTruthy()
+    expect(screen.getByText('Nạp vào tài khoản người nhận')).toBeTruthy()
     expect(screen.getByText(/cần có tài khoản Trend/)).toBeTruthy()
     fireEvent.press(screen.getByText('Gửi mã thẻ'))
     expect(onChange).toHaveBeenCalledWith('code')
@@ -198,7 +198,7 @@ describe('Chân màn', () => {
     const { rerender } = render(
       <BuyFooter
         total={600000}
-        summary="+600.000 xu vào ví"
+        summary="+600.000 xu vào tài khoản"
         disabled
         loading={false}
         onContinue={onContinue}
@@ -206,7 +206,7 @@ describe('Chân màn', () => {
     )
     expect(screen.getByText('600.000 đ')).toBeTruthy()
     expect(screen.getByText('Tổng thanh toán')).toBeTruthy()
-    expect(screen.getByText('+600.000 xu vào ví')).toBeTruthy()
+    expect(screen.getByText('+600.000 xu vào tài khoản')).toBeTruthy()
     fireEvent.press(screen.getByTestId('buy-continue'))
     expect(onContinue).not.toHaveBeenCalled()
     rerender(

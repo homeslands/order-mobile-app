@@ -21,6 +21,8 @@ export interface ProfileMenuItemProps {
   textMuted: string
   variant?: 'primary' | 'default'
   primaryColor?: string
+  /** Phần tử bên phải thay cho giá trị + mũi tên (vd. Switch bật / tắt). */
+  accessory?: React.ReactNode
 }
 
 export const ProfileMenuItem = React.memo(function ProfileMenuItem({
@@ -33,6 +35,7 @@ export const ProfileMenuItem = React.memo(function ProfileMenuItem({
   textMuted,
   variant = 'default',
   primaryColor,
+  accessory,
 }: ProfileMenuItemProps) {
   const isPrimary = variant === 'primary'
   const titleColor = isPrimary ? (primaryColor ?? textColor) : textColor
@@ -52,10 +55,14 @@ export const ProfileMenuItem = React.memo(function ProfileMenuItem({
       <Text style={[s.menuTitle, s.menuTitleThin, { color: titleColor }]}>
         {title}
       </Text>
-      {value ? (
-        <Text style={[s.menuValue, { color: textMuted }]}>{value}</Text>
-      ) : null}
-      {!isPrimary && <ChevronRight size={20} color={textMuted} />}
+      {accessory ?? (
+        <>
+          {value ? (
+            <Text style={[s.menuValue, { color: textMuted }]}>{value}</Text>
+          ) : null}
+          {!isPrimary && <ChevronRight size={20} color={textMuted} />}
+        </>
+      )}
     </TouchableOpacity>
   )
 })

@@ -1,10 +1,10 @@
 /**
- * Tabs layout — Home, Menu, Gift Card, Profile, Cart.
+ * Tabs layout — Home, Menu, Profile, Cart.
  *
  * Rẽ theo CÓ KÍNH hay không, không theo nền tảng:
  *
- * - iOS 26+ → thanh tab gốc (NativeTabs). Cart là tab thứ 5, mang dáng ô tròn
- *   tách rời bên phải qua role="search".
+ * - iOS 26+ → thanh tab gốc (NativeTabs). Cart là tab thường thứ 4, nhãn
+ *   "Giỏ hàng".
  * - Android và iOS dưới 26 → thanh tự vẽ, xem CustomTabsNavigator để biết vì
  *   sao thanh gốc ở hai nơi đó đều không dựng được thiết kế của app.
  */
@@ -25,6 +25,7 @@ import { CustomTabsNavigator } from '@/components/navigation/custom-tabs-navigat
 import { OrderReadyPickupSheet } from '@/components/notification/order-ready-pickup-sheet'
 import { usePredictivePrefetch } from '@/hooks'
 import { useGlassEnabled } from '@/hooks/use-glass'
+import { useSeasonalThemeKey } from '@/hooks/use-seasonal-theme-key'
 import { useNotifications } from '@/hooks/use-notification'
 import { useMasterTransitionOptional } from '@/lib/navigation'
 import { getThemeColor } from '@/lib/utils'
@@ -116,16 +117,20 @@ export default function TabsLayout() {
     }
   }, [pathname, masterTransition, queryClient, isAuthenticated])
 
-  const colors = useMemo(() => getThemeColor(isDark), [isDark])
+  const themeKey = useSeasonalThemeKey()
+  // themeKey nằm trong deps: getThemeColor đọc màu chính theo chủ đề đang bật.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const colors = useMemo(() => getThemeColor(isDark), [isDark, themeKey])
   const glass = useGlassEnabled()
   const cartItemCount = useOrderFlowCartItemCount()
 
   return (
     <View style={{ flex: 1 }}>
       {!HAS_LIQUID_GLASS ? (
-        <CustomTabsNavigator />
+        <CustomTabsNavigator key={themeKey} />
       ) : (
         <NativeTabs
+          key={themeKey}
           tintColor={colors.primary}
           iconColor={{
             default: colors.mutedForeground,
@@ -164,30 +169,14 @@ export default function TabsLayout() {
             <Icon sf={{ default: 'person', selected: 'person.fill' }} />
             <Label>{t('tabs.profile', 'Tài khoản')}</Label>
           </NativeTabs.Trigger>
-          {/* role="search" — CHỦ Ý, đã chốt sau khi xem trên máy thật. Đây là
-              cách DUY NHẤT để có dáng nút tròn tách rời bên phải thanh tab
-              theo Apple HIG: nó map thẳng sang
-              `UITabBarItem(tabBarSystemItem: .search)` ở native (xem
-              RCTConvert+RNSBottomTabs.mm trong react-native-screens). Không có
-              prop/API nào khác của NativeTabs tạo được hình dạng này.
-
-              Không cần rào phiên bản: cả cây NativeTabs này chỉ dựng khi
-              HAS_LIQUID_GLASS, tức iOS 26+.
-
-              Đánh đổi đã biết và đã CHẤP NHẬN có ý thức:
-              1. Nhãn do hệ thống tự đặt, không ghi đè được — ở bố cục có hiện
-                 nhãn cạnh icon search (cỡ chữ trợ năng lớn) nó sẽ hiện
-                 "Tìm kiếm"/"Search" chứ không phải text trong <Label>.
-              2. VoiceOver đọc mục tab này là "Search", không phải "Giỏ hàng".
-                 convertTabPropsToOptions() trong
-                 node_modules/expo-router/build/native-tabs/NativeBottomTabs/NativeTabTrigger.js
-                 không nhận/emit accessibilityLabel cho tab item — react-native-screens
-                 phía native cũng không có chỗ nhận nó cho system item — nên
-                 không có cách nào override từ phía app. */}
-          <NativeTabs.Trigger name="cart" role="search">
+          {/* Giỏ là tab thường. Trước dùng role="search" (UITabBarItem
+              .search) để có nút tròn tách rời, nhưng khi thanh còn ba tab, iOS
+              để nó nằm trong thanh với nhãn hệ thống "Search" (tiếng Anh, sai
+              nghĩa, VoiceOver cũng đọc "Search") — nhãn hệ thống không ghi đè
+              được. Thanh tab vẫn ẩn ở màn giỏ: bản vá react-native-screens
+              khớp theo route key "cart", không theo role. */}
+          <NativeTabs.Trigger name="cart">
             <Icon sf={{ default: 'cart', selected: 'cart.fill' }} />
-            {/* <Label> bị bỏ qua vì role="search" dùng nhãn hệ thống, nhưng
-                vẫn giữ để expo-router có title cho route. */}
             <Label>{t('tabs.cart', 'Giỏ hàng')}</Label>
             {/* Giữ nguyên dạng `cartItemCount > 0 && <Badge>`, KHÔNG đổi sang
                 `<Badge hidden={cartItemCount === 0}>`: appendBadgeOptions()

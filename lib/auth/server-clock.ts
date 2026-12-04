@@ -5,6 +5,16 @@ const STORAGE_KEY = 'server-clock-offset'
 
 let offset: number | null = null
 
+const listeners = new Set<() => void>()
+
+/** Gọi listener mỗi khi ghi được offset hợp lệ; trả hàm huỷ. */
+export const onServerTimeRecorded = (listener: () => void): (() => void) => {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
 const readStoredOffset = (): number | null => {
   try {
     const raw = getSyncItem(STORAGE_KEY)
@@ -29,6 +39,14 @@ export const recordServerTime = (
     setSyncItem(STORAGE_KEY, String(offset))
   } catch {
     // bỏ qua nếu không ghi được MMKV
+  }
+  // sao chép để listener tự huỷ trong lúc duyệt không ảnh hưởng vòng lặp
+  for (const listener of [...listeners]) {
+    try {
+      listener()
+    } catch {
+      // listener lỗi không được phá recordServerTime
+    }
   }
 }
 

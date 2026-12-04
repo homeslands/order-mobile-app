@@ -18,7 +18,13 @@
  * đáy. Nhãn Tiện ích được hai dòng. Ô KHÔNG khoá chiều cao — các ô cùng hàng
  * flex tự bằng nhau.
  */
-import { memo, useCallback, useMemo, type ComponentType } from 'react'
+import {
+  memo,
+  useCallback,
+  useMemo,
+  type ComponentType,
+  type ReactNode,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { Linking, View, useColorScheme } from 'react-native'
 
@@ -135,7 +141,12 @@ const UtilityItem = memo(function UtilityItem({
   )
 })
 
-export const HomeActionGrid = memo(function HomeActionGrid() {
+export const HomeActionGrid = memo(function HomeActionGrid({
+  afterQr,
+}: {
+  /** Chỗ cắm giữa tấm QR và mục Tiện ích (vd. thẻ banner mùa lễ). */
+  afterQr?: ReactNode
+}) {
   const { t } = useTranslation('home')
   const { t: tProfile } = useTranslation('profile')
   const { t: tGift } = useTranslation('giftCard')
@@ -296,6 +307,8 @@ export const HomeActionGrid = memo(function HomeActionGrid() {
           />
         ))}
       </View>
+
+      {afterQr}
 
       <Text
         className="px-4 pb-3 pt-6 font-sans-semibold"

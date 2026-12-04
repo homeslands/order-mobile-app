@@ -31,14 +31,15 @@ it('nói xu và điểm là gì, có từ đâu, dùng vào đâu, quy đổi', 
   // Xu
   expect(screen.getByText('Xu')).toBeTruthy()
   expect(
-    screen.getByText('Nạp xu, nhập mã thẻ quà, được tặng hoặc khuyến mãi'),
+    screen.getByText('Mua thẻ quà, nhập mã thẻ quà, được tặng hoặc khuyến mãi'),
   ).toBeTruthy()
   expect(
     screen.getByText(
       'Trả đơn ở quầy (Trả bằng xu) hoặc khi thanh toán trong app',
     ),
   ).toBeTruthy()
-  expect(screen.getByText('1 xu = 1đ')).toBeTruthy()
+  // Không ghi tỉ giá cho xu — "1 xu = 1đ" làm xu trông như tiền ảo (App Review 3.1.1)
+  expect(screen.queryByText('1 xu = 1đ')).toBeNull()
   // Điểm
   expect(screen.getByText('Điểm tích luỹ')).toBeTruthy()
   expect(
@@ -52,6 +53,6 @@ it('tiếng Anh đủ chuỗi', async () => {
   await i18n.changeLanguage('en')
   render(<WalletInfoSheet visible onDismiss={jest.fn()} />)
   expect(screen.getByText('Coins and loyalty points')).toBeTruthy()
-  expect(screen.getByText('1 coin = 1 VND')).toBeTruthy()
+  expect(screen.queryByText('1 coin = 1 VND')).toBeNull()
   await i18n.changeLanguage('vi')
 })

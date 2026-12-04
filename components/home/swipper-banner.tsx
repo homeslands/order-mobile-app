@@ -14,9 +14,11 @@ import {
   ROUTE,
   SPRING_CONFIGS,
   TIMING_CONFIGS,
+  colors,
   publicFileURL,
 } from '@/constants'
 import { navigateNative } from '@/lib/navigation'
+import { hexToRgba } from '@/lib/utils'
 import type { IBanner } from '@/types'
 import type { ImageSourcePropType } from 'react-native'
 
@@ -95,20 +97,31 @@ function isInternalRoute(url: string, routeValues: string[]): boolean {
 interface SlideItemProps {
   banner: IBanner
   slideHeight: number
+  slideWidth: number
   onPress: (banner: IBanner) => void
+  onImageAspect?: (ratio: number) => void
 }
 
 const SlideItem = React.memo(function SlideItem({
   banner,
   slideHeight,
+  slideWidth,
   onPress,
+  onImageAspect,
 }: SlideItemProps) {
   const source = getBannerSource(banner)
+  const handleLoad = useCallback(
+    (e: { source: { width: number; height: number } }) => {
+      const { width, height } = e.source
+      if (width > 0 && height > 0) onImageAspect?.(width / height)
+    },
+    [onImageAspect],
+  )
 
   return (
     <Pressable
       onPress={() => onPress(banner)}
-      style={{ width: SCREEN_W, height: slideHeight, overflow: 'hidden' }}
+      style={{ width: slideWidth, height: slideHeight, overflow: 'hidden' }}
     >
       <Image
         source={source}
@@ -120,6 +133,7 @@ const SlideItem = React.memo(function SlideItem({
         contentPosition="center"
         cachePolicy="memory-disk"
         transition={250}
+        onLoad={handleLoad}
       />
     </Pressable>
   )
@@ -130,11 +144,17 @@ const SlideItem = React.memo(function SlideItem({
 interface SwiperBannerProps {
   bannerData: IBanner[]
   height: number
+  /** Bề ngang slide và bước phân trang; mặc định bề ngang màn hình. */
+  width?: number
+  /** Báo tỉ lệ thật (rộng / cao) của ảnh khi tải xong — khung theo ảnh. */
+  onImageAspect?: (ratio: number) => void
 }
 
 const SwiperBanner = React.memo(function SwiperBanner({
   bannerData,
   height: slideHeight,
+  width: slideWidth = SCREEN_W,
+  onImageAspect,
 }: SwiperBannerProps): React.ReactElement | null {
   const listRef = useRef<FlashListRef<IBanner>>(null)
   const count = bannerData.length
@@ -156,14 +176,14 @@ const SwiperBanner = React.memo(function SwiperBanner({
   const handleScrollEnd = useCallback(
     (e: { nativeEvent: { contentOffset: { x: number } } }) => {
       if (count <= 1) return
-      const rawIndex = Math.round(e.nativeEvent.contentOffset.x / SCREEN_W)
+      const rawIndex = Math.round(e.nativeEvent.contentOffset.x / slideWidth)
       // Single-array circular paging: index is always in [0, count).
       // FlashList handles recycling without the triplication trick.
       const clamped = Math.max(0, Math.min(count - 1, rawIndex))
       activeIndexRef.current = clamped
       setActiveIndex(clamped)
     },
-    [count],
+    [count, slideWidth],
   )
 
   const handleBannerPress = useCallback((banner: IBanner) => {
@@ -183,10 +203,12 @@ const SwiperBanner = React.memo(function SwiperBanner({
       <SlideItem
         banner={banner}
         slideHeight={slideHeight}
+        slideWidth={slideWidth}
         onPress={handleBannerPress}
+        onImageAspect={onImageAspect}
       />
     ),
-    [slideHeight, handleBannerPress],
+    [slideHeight, slideWidth, handleBannerPress, onImageAspect],
   )
 
   const keyExtractor = useCallback(
@@ -197,7 +219,7 @@ const SwiperBanner = React.memo(function SwiperBanner({
   if (!count) return null
 
   return (
-    <View style={{ width: '100%', height: slideHeight }}>
+    <View style={{ width: slideWidth, height: slideHeight }}>
       <FlashList
         ref={listRef}
         data={bannerData}
@@ -210,10 +232,14 @@ const SwiperBanner = React.memo(function SwiperBanner({
       />
 
       {count > 1 && (
-        <View style={s.dots}>
-          {bannerData.map((_, i) => (
-            <BannerDot key={i} isActive={i === activeIndex} />
-          ))}
+        <View style={s.dotsRow} pointerEvents="none">
+          {/* Viên nền tối mờ: chấm trắng nổi trên mọi ảnh và cả nền xám của
+              Home (dải trống khi ảnh lệch tỉ lệ) */}
+          <View testID="banner-dots" style={s.dots}>
+            {bannerData.map((_, i) => (
+              <BannerDot key={i} isActive={i === activeIndex} />
+            ))}
+          </View>
         </View>
       )}
     </View>
@@ -223,14 +249,20 @@ const SwiperBanner = React.memo(function SwiperBanner({
 export default SwiperBanner
 
 const s = StyleSheet.create({
-  dots: {
+  dotsRow: {
     position: 'absolute',
-    bottom: 12,
+    bottom: 10,
     left: 0,
     right: 0,
+    alignItems: 'center',
+  },
+  dots: {
     flexDirection: 'row',
-    justifyContent: 'center',
     alignItems: 'center',
     gap: DOT_GAP,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: hexToRgba(colors.foreground.light, 0.35),
   },
 })

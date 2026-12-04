@@ -8,6 +8,7 @@ import { Dimensions, ScrollView, StyleSheet } from 'react-native'
 import HomeScreen from '@/app/(tabs)/home'
 import { QUERYKEY } from '@/constants'
 import { STATIC_TOP_INSET } from '@/constants/status-bar'
+import { useSeasonalThemeStore } from '@/stores/seasonal-theme.store'
 
 let mockReady = true
 const mockInvalidate = jest.fn((..._args: unknown[]) => Promise.resolve())
@@ -126,6 +127,12 @@ afterEach(() => {
 })
 
 describe('Home layout', () => {
+  // Bố cục ngoài mùa lễ: chủ đề lấy từ đồng hồ thật (hoặc override dev) nên
+  // phải tắt, nếu không test hỏng trong 15–26/12 và 30/1–15/2.
+  beforeEach(() => {
+    useSeasonalThemeStore.setState({ theme: null, themeId: null })
+  })
+
   it('H1 thứ tự: banner → lời chào → thẻ ví → lưới → hoạt động ví → đơn gần đây → sản phẩm nổi bật', () => {
     mockReady = true
     render(<HomeScreen />)

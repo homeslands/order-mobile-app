@@ -73,7 +73,7 @@ it('nạp cho mình: hiện xu vào ví', () => {
   render(
     <CardOrderConfirmSheet
       {...base}
-      typeLabel="Nạp xu cho tôi"
+      typeLabel="Mua thẻ quà cho tôi"
       coins={600000}
     />,
   )

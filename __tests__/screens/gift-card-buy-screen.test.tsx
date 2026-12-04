@@ -193,10 +193,10 @@ describe('Nạp xu (intent=self)', () => {
   it('tiêu đề Nạp xu, không có chọn cách tặng; chọn thẻ → chân màn xu vào ví', () => {
     mockParams = { intent: 'self' }
     render(<BuyScreen />)
-    expect(screen.getByText('[H] Nạp xu')).toBeTruthy()
-    expect(screen.queryByText('Gửi vào ví người nhận')).toBeNull()
+    expect(screen.getByText('[H] Mua thẻ quà')).toBeTruthy()
+    expect(screen.queryByText('Nạp vào tài khoản người nhận')).toBeNull()
     pick('c200')
-    expect(screen.getByText('+200.000 xu vào ví')).toBeTruthy()
+    expect(screen.getByText('+200.000 xu vào tài khoản')).toBeTruthy()
   })
 
   it('sát trần: bộ đếm dừng, có câu giải thích', () => {
@@ -235,7 +235,7 @@ describe('Nạp xu (intent=self)', () => {
     mockParams = { intent: 'self' }
     mockLock = { SELF: true }
     render(<BuyScreen />)
-    expect(screen.getByText('Nạp xu đang tạm ngưng')).toBeTruthy()
+    expect(screen.getByText('Mua thẻ quà đang tạm ngưng')).toBeTruthy()
     pick('c200')
     expect(screen.getByTestId('buy-continue').props.accessibilityState).toEqual(
       expect.objectContaining({ disabled: true }),
@@ -275,7 +275,7 @@ describe('Tặng xu (intent=gift)', () => {
   it('mặc định gửi vào ví; 2 người → chân màn số thẻ · số người; đặt GIFT', () => {
     mockParams = { intent: 'gift' }
     render(<BuyScreen />)
-    expect(screen.getByText('[H] Tặng xu')).toBeTruthy()
+    expect(screen.getByText('[H] Tặng thẻ quà')).toBeTruthy()
     pick('c200')
     fireEvent.press(screen.getByTestId('list-add'))
     fireEvent.press(screen.getByTestId('sheet-add'))
@@ -298,7 +298,7 @@ describe('Tặng xu (intent=gift)', () => {
     fireEvent.press(screen.getByTestId('sheet-add'))
     fireEvent.press(screen.getByText('Gửi mã thẻ'))
     expect(screen.queryByText('[LIST 1]')).toBeNull()
-    fireEvent.press(screen.getByText('Gửi vào ví người nhận'))
+    fireEvent.press(screen.getByText('Nạp vào tài khoản người nhận'))
     expect(screen.getByText('[LIST 1]')).toBeTruthy()
     expect(screen.getByText('1 thẻ · 1 người nhận')).toBeTruthy()
   })
@@ -310,7 +310,7 @@ describe('Tặng xu (intent=gift)', () => {
     fireEvent.press(screen.getByTestId('qty-inc'))
     fireEvent.press(screen.getByTestId('qty-inc'))
     expect(screen.getByText('3 mã thẻ')).toBeTruthy()
-    fireEvent.press(screen.getByText('Gửi vào ví người nhận'))
+    fireEvent.press(screen.getByText('Nạp vào tài khoản người nhận'))
     fireEvent.press(screen.getByTestId('list-add'))
     expect(mockSheetProps.mock.calls.at(-1)?.[0].defaultQty).toBe(3)
   })

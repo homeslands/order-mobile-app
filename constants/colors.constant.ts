@@ -3,6 +3,8 @@
  * These colors match the design system defined in Tailwind config
  */
 
+import { getActivePrimary } from '@/lib/seasonal-theme/active-palette'
+
 interface ColorConstants {
   white: {
     light: string
@@ -102,9 +104,15 @@ export const colors: ColorConstants = {
   // Primary colors (from --primary CSS variable)
   // Light: hsl(35, 93%, 55%) = #F7A737
   // Dark: hsl(35, 70%, 53%) = #D68910
+  // Getter: trong mùa lễ trả màu chủ đề, ngoài mùa trả đúng màu mặc định.
+  // Đọc lúc render, đừng chép/destructure ở phạm vi module kẻo đóng băng màu.
   primary: {
-    light: '#F7A737',
-    dark: '#D68910',
+    get light() {
+      return getActivePrimary('light') ?? '#F7A737'
+    },
+    get dark() {
+      return getActivePrimary('dark') ?? '#D68910'
+    },
   },
 
   // Background colors (from --background CSS variable)

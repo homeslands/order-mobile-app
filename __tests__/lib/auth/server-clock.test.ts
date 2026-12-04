@@ -9,6 +9,7 @@ jest.mock('@/utils/storage', () => ({
 }))
 
 import {
+  onServerTimeRecorded,
   recordServerTime,
   resetServerClock,
   serverNow,
@@ -63,5 +64,50 @@ describe('server-clock', () => {
     jest.spyOn(Date, 'now').mockReturnValue(T0)
     expect(serverNow()).toBe(T0)
     expect(mockStorage.has('server-clock-offset')).toBe(false)
+  })
+
+  describe('onServerTimeRecorded', () => {
+    it('gọi listener khi ghi được offset hợp lệ', () => {
+      const listener = jest.fn()
+      const off = onServerTimeRecorded(listener)
+      recordServerTime('2026-12-15T00:00:00.000Z', T0)
+      expect(listener).toHaveBeenCalledTimes(1)
+      off()
+    })
+
+    it('không gọi với giá trị rác', () => {
+      const listener = jest.fn()
+      const off = onServerTimeRecorded(listener)
+      recordServerTime(undefined)
+      recordServerTime(123)
+      recordServerTime('x')
+      expect(listener).not.toHaveBeenCalled()
+      off()
+    })
+
+    it('listener ném lỗi không phá recordServerTime', () => {
+      const bad = jest.fn(() => {
+        throw new Error('boom')
+      })
+      const good = jest.fn()
+      const offBad = onServerTimeRecorded(bad)
+      const offGood = onServerTimeRecorded(good)
+      expect(() =>
+        recordServerTime('2026-11-26T03:10:00.000Z', T0),
+      ).not.toThrow()
+      expect(good).toHaveBeenCalledTimes(1)
+      jest.spyOn(Date, 'now').mockReturnValue(T0)
+      expect(serverNow()).toBe(T10)
+      offBad()
+      offGood()
+    })
+
+    it('hàm huỷ gỡ listener', () => {
+      const listener = jest.fn()
+      const off = onServerTimeRecorded(listener)
+      off()
+      recordServerTime('2026-12-15T00:00:00.000Z', T0)
+      expect(listener).not.toHaveBeenCalled()
+    })
   })
 })

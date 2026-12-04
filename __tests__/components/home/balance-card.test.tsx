@@ -11,7 +11,10 @@ import {
 import { StyleSheet } from 'react-native'
 
 import { colors } from '@/constants'
+import { SEASONAL_THEMES } from '@/constants/seasonal-theme.constant'
 import { BalanceCard } from '@/components/home/balance-card'
+import { setActivePalette } from '@/lib/seasonal-theme/active-palette'
+import { useSeasonalThemeStore } from '@/stores/seasonal-theme.store'
 import { formatPoints } from '@/utils'
 
 const mockUserState: { userInfo: { slug: string } | null } = { userInfo: null }
@@ -204,6 +207,33 @@ describe('BalanceCard', () => {
     expect(screen.getByTestId('home-wallet-card').props.gradientColors).toEqual(
       [colors.primary.light, colors.primary.dark],
     )
+  })
+
+  // Chủ đề lễ (Noel/Tết) đổi màu chính: thẻ phải đọc màu lúc vẽ, kể cả khi
+  // chủ đề bật lúc app đang mở — hằng số cấp module sẽ đóng băng màu cam.
+  it('B18 thẻ theo màu chủ đề lễ, đổi ngay khi chủ đề bật lúc đang mở', () => {
+    const noel = SEASONAL_THEMES.find((t) => t.id === 'noel')!
+    const before = {
+      themeId: useSeasonalThemeStore.getState().themeId,
+      theme: useSeasonalThemeStore.getState().theme,
+    }
+    act(() => {
+      setActivePalette(null)
+      useSeasonalThemeStore.setState({ themeId: null, theme: null })
+    })
+    mockUserState.userInfo = { slug: 'u1' }
+    render(<BalanceCard {...props()} />)
+    act(() => {
+      setActivePalette(noel.primary)
+      useSeasonalThemeStore.setState({ themeId: 'noel', theme: noel })
+    })
+    expect(screen.getByTestId('home-wallet-card').props.gradientColors).toEqual(
+      [noel.primary.light, noel.primary.dark],
+    )
+    act(() => {
+      setActivePalette(before.theme?.primary ?? null)
+      useSeasonalThemeStore.setState(before)
+    })
   })
 
   // Nút mắt che cả thẻ (và giao dịch bên dưới) — đặt ở góc thẻ, không nằm

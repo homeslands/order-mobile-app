@@ -120,10 +120,10 @@ jest.mock('react-i18next', () => {
 
 // Trang chủ gộp (spec home-wallet-merge): tấm QR có Nạp xu (thay Thẻ quà —
 // tab sẽ bỏ), Tiện ích có Tặng xu
-const QR_LABELS = ['Mã định danh', 'Quét trả đơn', 'Trả bằng xu', 'Nạp xu']
+const QR_LABELS = ['Mã định danh', 'Quét trả đơn', 'Trả bằng xu', 'Mua thẻ quà']
 const UTILITY_LABELS = [
   'Đặt món',
-  'Tặng xu',
+  'Tặng thẻ',
   'Nhập mã',
   'Lịch sử đơn',
   'Liên hệ',
@@ -281,14 +281,14 @@ describe('HomeActionGrid', () => {
 
   it('G13 Nạp xu / Tặng xu mở màn mua đúng ý định; không phiên → đăng nhập', () => {
     render(<HomeActionGrid />)
-    fireEvent.press(screen.getByText('Nạp xu'))
+    fireEvent.press(screen.getByText('Mua thẻ quà'))
     expect(mockPush).toHaveBeenLastCalledWith('/gift-card/buy?intent=self')
-    fireEvent.press(screen.getByText('Tặng xu'))
+    fireEvent.press(screen.getByText('Tặng thẻ'))
     expect(mockPush).toHaveBeenLastCalledWith('/gift-card/buy?intent=gift')
     mockSession = false
-    fireEvent.press(screen.getByText('Nạp xu'))
+    fireEvent.press(screen.getByText('Mua thẻ quà'))
     expect(mockPush).toHaveBeenLastCalledWith('/auth/login')
-    fireEvent.press(screen.getByText('Tặng xu'))
+    fireEvent.press(screen.getByText('Tặng thẻ'))
     expect(mockPush).toHaveBeenLastCalledWith('/auth/login')
     expect(mockNavigate).not.toHaveBeenCalledWith('/(tabs)/gift-card')
   })
@@ -342,5 +342,17 @@ describe('HomeActionGrid', () => {
     })
     expect(mockShowToast).toHaveBeenCalledTimes(1)
     expect(mockShowToast.mock.calls[0][0]).toContain('1900123456')
+  })
+})
+
+// Chỗ cắm giữa tấm QR và mục Tiện ích — Trang chủ mùa lễ đặt thẻ banner ở đây
+describe('HomeActionGrid afterQr', () => {
+  it('G19 afterQr nằm sau tấm QR, trước tiêu đề Tiện ích', () => {
+    const { Text: RNText } =
+      jest.requireActual<typeof import('react-native')>('react-native')
+    render(<HomeActionGrid afterQr={<RNText>[SLOT]</RNText>} />)
+    const json = JSON.stringify(screen.toJSON())
+    expect(json.indexOf('[SLOT]')).toBeGreaterThan(json.indexOf('Trả bằng xu'))
+    expect(json.indexOf('[SLOT]')).toBeLessThan(json.indexOf('Tiện ích'))
   })
 })

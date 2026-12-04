@@ -126,7 +126,7 @@ export const VoucherQrScanner = memo(function VoucherQrScanner({
               style={[
                 qrCameraStyles.retryBtn,
                 s.confirmBtn,
-                s.confirmBtnPrimary,
+                { backgroundColor: colors.primary.light },
               ]}
               onPress={onConfirmReplace}
               accessibilityRole="button"
@@ -202,7 +202,6 @@ const s = StyleSheet.create({
   },
   confirmRow: { flexDirection: 'row', gap: 10, alignSelf: 'stretch' },
   confirmBtn: { flex: 1, marginTop: 6 },
-  confirmBtnPrimary: { backgroundColor: colors.primary.light },
   confirmTextPrimary: {
     color: colors.white.light,
     fontSize: 13,
