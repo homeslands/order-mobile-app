@@ -167,6 +167,8 @@
       "refund": "Refund",
       "type": "Transaction Type",
       "point": "point",
+      "point_one": "point",
+      "point_other": "points",
       "points": "Loyalty Points",
       "pointsReceived": "Points Received",
       "pointsSpent": "Points Spent",
@@ -216,6 +218,7 @@
         "giftCard": "Gift Card",
         "transactionHistory": "Transaction History",
         "howToEarn": "Earn Points",
+        "useHint": "Use points to pay at checkout · 1 point = 1đ",
         "myOrders": "My Orders",
         "giftCards": "Gift Cards"
       }
@@ -246,7 +249,13 @@
       "historyTitle": "Transaction History",
       "totalEarned": "Total Earned",
       "totalSpent": "Total Spent",
-      "viewOrder": "View Card Order Detail"
+      "viewOrder": "View Card Order Detail",
+      "txLabel": {
+        "orderPayment": "Order payment",
+        "giftCardRedeem": "Gift card redeemed",
+        "cardOrderTopUp": "Coins from a card order",
+        "campaign": "Promotional coins"
+      }
     },
     "coinBalance": "Balance",
     "coinEarned": "Points Earned",
@@ -299,7 +308,7 @@
     "hideBalance": "Hide Balance",
     "showBalance": "Show Balance",
     "giftCard": {
-      "title": "Gift Card & Points",
+      "title": "Gift Cards & Coins",
       "code": "Gift Card Code",
       "copyCode": "Copy Code",
       "createdAt": "Created At",
@@ -326,7 +335,8 @@
       "transactions": "Gift Card Transactions",
       "usedAt": "Used At",
       "usedBy": "Used By",
-      "usedMessage": "This gift card has been used."
+      "usedMessage": "This gift card has been used.",
+      "myCards": "My cards"
     },
     "giftCardCode": "Card Code",
     "giftCardDetails": "Gift Card Details",

@@ -18,6 +18,8 @@ export type RouterLike = {
   replace: (href: HrefLike) => void
   navigate: (href: HrefLike) => void
   back: () => void
+  // Router của expo-router luôn có; tuỳ chọn để router giả trong test khỏi khai
+  canGoBack?: () => boolean
 }
 
 let routerRef: RouterLike | null = null

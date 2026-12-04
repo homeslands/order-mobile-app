@@ -10,6 +10,9 @@
  * Tap → runOnJS → executeNav → Native Stack animation (UI thread)
  */
 import type { Href } from 'expo-router'
+
+import { TAB_ROUTES } from '@/constants/navigation.config'
+
 import {
   getNavigationRouter,
   isNavigationLocked,
@@ -36,6 +39,14 @@ export type RouterLike = LockRouterLike
 export { setNavigationRouter }
 
 const getRouter = () => getNavigationRouter()
+
+// Mở thẳng một màn bằng link lúc app tắt: màn đó là màn duy nhất trong stack
+// gốc, back() không có chỗ quay về và bị bỏ qua — bấm Back không có gì xảy
+// ra, khách kẹt. Không quay về được thì về Home.
+const goBack = (r: LockRouterLike) => {
+  if (r.canGoBack && !r.canGoBack()) r.replace(TAB_ROUTES.HOME)
+  else r.back()
+}
 
 /**
  * Push/replace/back — SYNC khi router sẵn sàng.
@@ -71,7 +82,7 @@ const executeNav = (
       acquireTransitionLock(duration)
       if (type === 'push' && href) r.push(href as LockHrefLike)
       else if (type === 'replace' && href) r.replace(href as LockHrefLike)
-      else if (type === 'back') r.back()
+      else if (type === 'back') goBack(r)
     } finally {
       scheduleUnlock(seq)
     }
@@ -99,7 +110,7 @@ const executeNav = (
         if (type === 'push' && href) router.push(href as LockHrefLike)
         else if (type === 'replace' && href)
           router.replace(href as LockHrefLike)
-        else if (type === 'back') router.back()
+        else if (type === 'back') goBack(router)
       } catch (err) {
         unlockNavigation()
         throw err

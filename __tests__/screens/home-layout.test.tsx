@@ -34,6 +34,7 @@ jest.mock('@/components/home', () => {
     HomeActionGrid: marker('[GRID]'),
     SwiperBanner: marker('[BANNER]'),
     HighlightMenuCarousel: marker('[FEATURED]'),
+    RecentOrders: marker('[RECENT]'),
   }
 })
 
@@ -117,7 +118,7 @@ afterEach(() => {
 })
 
 describe('Home layout', () => {
-  it('H1 thứ tự: banner → lời chào → số dư → lưới → sản phẩm nổi bật', () => {
+  it('H1 thứ tự: banner → lời chào → số dư → lưới → đơn gần đây → sản phẩm nổi bật', () => {
     mockReady = true
     render(<HomeScreen />)
     const texts = textsInOrder(screen.toJSON())
@@ -126,6 +127,7 @@ describe('Home layout', () => {
       '[GREETING]',
       '[BALANCE]',
       '[GRID]',
+      '[RECENT]',
       '[FEATURED]',
     ].map((m) => texts.indexOf(m))
     order.forEach((i) => expect(i).toBeGreaterThan(-1))
@@ -141,7 +143,7 @@ describe('Home layout', () => {
     expect(screen.queryByText('[FEATURED]')).toBeNull()
   })
 
-  it('H3 kéo để làm mới: làm mới cả banner, số Xu và điểm tích luỹ', async () => {
+  it('H3 kéo để làm mới: làm mới cả banner, số Xu, điểm tích luỹ và đơn gần đây', async () => {
     mockReady = true
     render(<HomeScreen />)
     const onRefresh = screen.UNSAFE_getByType(ScrollView).props.refreshControl
@@ -155,6 +157,10 @@ describe('Home layout', () => {
     })
     expect(mockInvalidate).toHaveBeenCalledWith({
       queryKey: [QUERYKEY.loyaltyPoints],
+    })
+    // Đơn hàng gần đây (chung cache trang đầu Lịch sử đơn)
+    expect(mockInvalidate).toHaveBeenCalledWith({
+      queryKey: ['orders', 'history'],
     })
   })
 

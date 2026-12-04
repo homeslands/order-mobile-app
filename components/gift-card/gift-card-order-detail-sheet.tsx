@@ -14,6 +14,7 @@ import {
   Clipboard as ClipboardIcon,
   CreditCard,
   Gift,
+  Share2,
   ShoppingBag,
   UserRound,
   Users,
@@ -24,17 +25,28 @@ import {
   ActivityIndicator,
   Clipboard,
   Pressable,
+  Share,
   StyleSheet,
   useColorScheme,
   View,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { CardOrderStatus, colors, GiftCardType } from '@/constants'
+import { colors, GiftCardType } from '@/constants'
 import { useCardOrderBySlug } from '@/hooks/use-card-order'
 import { usePrimaryColor } from '@/hooks/use-primary-color'
 import { navigateNative } from '@/lib/navigation'
 import { formatCurrency } from '@/utils'
+import {
+  canNotifyRecipients,
+  buildGiftNotifyMessage,
+  cardOrderAmountSign,
+  cleanPersonName,
+  isCardOrderPending,
+  personLabel,
+  isCardOrderUncharged,
+} from '@/utils/card-order-display'
+import type { IReceiverGiftCardResponse } from '@/types'
 import { GlassSheetBackground } from '@/components/ui/glass-sheet-background'
 import { Text } from '@/components/ui/text'
 
@@ -192,6 +204,25 @@ export const GiftCardOrderDetailSheet = memo(function GiftCardOrderDetailSheet({
     }, 300)
   }, [orderSlug, onClose])
 
+  // Bảng chia sẻ của hệ điều hành với tin nhắn soạn sẵn — người gửi tự báo
+  // người nhận (BE không gửi SMS / thông báo cho người được tặng)
+  const shareGiftNotice = useCallback(
+    (r: IReceiverGiftCardResponse) => {
+      if (!order) return
+      void Share.share({
+        message: buildGiftNotifyMessage(
+          {
+            senderName: personLabel(order.customerName, order.customerPhone),
+            coins: r.quantity * order.cardPoint,
+            message: r.message,
+          },
+          t,
+        ),
+      })
+    },
+    [order, t],
+  )
+
   const renderBackdrop = useCallback(
     (props: BottomSheetBackdropProps) => (
       <BottomSheetBackdrop
@@ -209,6 +240,7 @@ export const GiftCardOrderDetailSheet = memo(function GiftCardOrderDetailSheet({
   const textColor = isDark ? colors.gray[50] : colors.gray[900]
   const subColor = isDark ? colors.gray[400] : colors.gray[500]
   const borderColor = isDark ? colors.border.dark : colors.gray[200]
+  const separatorColor = isDark ? colors.separator.dark : colors.separator.light
   const cardBg = isDark ? colors.background.dark : colors.gray[50]
 
   const paymentStatusLabelMap = useMemo(
@@ -235,7 +267,9 @@ export const GiftCardOrderDetailSheet = memo(function GiftCardOrderDetailSheet({
 
   const statusCfg = useMemo(() => {
     if (!order) return null
-    const key = (order.paymentStatus ?? '').toUpperCase()
+    const raw = (order.paymentStatus ?? '').toUpperCase()
+    // Server trả 'fail' (CardOrderStatus.FAILED) — quy về khoá FAILED
+    const key = raw === 'FAIL' ? 'FAILED' : raw
     const statusColors = getPaymentStatusColors(isDark)
     const cfg = statusColors[key]
     return cfg
@@ -327,9 +361,16 @@ export const GiftCardOrderDetailSheet = memo(function GiftCardOrderDetailSheet({
               <Text style={[s.heroTitle, { color: textColor }]}>
                 {t('orderDetail.title')}
               </Text>
+              {/* Dấu trừ chỉ khi đã trả — đơn huỷ / thất bại chưa trừ tiền */}
               <Text style={[s.heroAmount, { color: textColor }]}>
-                -{formatCurrency(order.totalAmount)}
+                {cardOrderAmountSign(order.paymentStatus)}
+                {formatCurrency(order.totalAmount)}
               </Text>
+              {isCardOrderUncharged(order.paymentStatus) && (
+                <Text style={[s.heroSub, { color: subColor }]}>
+                  {t('orderDetail.notCharged')}
+                </Text>
+              )}
               <Text style={[s.heroSub, { color: subColor }]}>
                 {order.cardTitle}
               </Text>
@@ -357,7 +398,9 @@ export const GiftCardOrderDetailSheet = memo(function GiftCardOrderDetailSheet({
                       </Text>
                     </View>
                   </InfoRow>
-                  <View style={[s.divider, { backgroundColor: borderColor }]} />
+                  <View
+                    style={[s.divider, { backgroundColor: separatorColor }]}
+                  />
                 </>
               )}
 
@@ -368,7 +411,7 @@ export const GiftCardOrderDetailSheet = memo(function GiftCardOrderDetailSheet({
                 </Text>
               </InfoRow>
 
-              <View style={[s.divider, { backgroundColor: borderColor }]} />
+              <View style={[s.divider, { backgroundColor: separatorColor }]} />
 
               {/* Phương thức TT */}
               <InfoRow
@@ -380,7 +423,7 @@ export const GiftCardOrderDetailSheet = memo(function GiftCardOrderDetailSheet({
                 </Text>
               </InfoRow>
 
-              <View style={[s.divider, { backgroundColor: borderColor }]} />
+              <View style={[s.divider, { backgroundColor: separatorColor }]} />
 
               {/* Số lượng */}
               <InfoRow label={t('orderDetail.quantity')} subColor={subColor}>
@@ -389,7 +432,7 @@ export const GiftCardOrderDetailSheet = memo(function GiftCardOrderDetailSheet({
                 </Text>
               </InfoRow>
 
-              <View style={[s.divider, { backgroundColor: borderColor }]} />
+              <View style={[s.divider, { backgroundColor: separatorColor }]} />
 
               {/* Mã đơn hàng */}
               <InfoRow label={t('orderDetail.orderCode')} subColor={subColor}>
@@ -413,7 +456,7 @@ export const GiftCardOrderDetailSheet = memo(function GiftCardOrderDetailSheet({
                   <View style={s.personRow}>
                     <View style={s.personTopLine}>
                       <Text style={[s.personName, { color: textColor }]}>
-                        {order.customerName}
+                        {personLabel(order.customerName, order.customerPhone)}
                       </Text>
                       <Text style={[s.personPhone, { color: subColor }]}>
                         {order.customerPhone}
@@ -437,7 +480,7 @@ export const GiftCardOrderDetailSheet = memo(function GiftCardOrderDetailSheet({
                               <Text
                                 style={[s.personName, { color: textColor }]}
                               >
-                                {r.name}
+                                {cleanPersonName(r.name)}
                               </Text>
                               <Text
                                 style={[s.personPhone, { color: subColor }]}
@@ -452,12 +495,32 @@ export const GiftCardOrderDetailSheet = memo(function GiftCardOrderDetailSheet({
                                 {r.message}
                               </Text>
                             )}
+                            {/* BE không báo cho người được tặng — người gửi
+                                tự báo bằng tin nhắn soạn sẵn */}
+                            {canNotifyRecipients(order) && (
+                              <Pressable
+                                onPress={() => shareGiftNotice(r)}
+                                hitSlop={8}
+                                accessibilityRole="button"
+                                style={s.notifyBtn}
+                              >
+                                <Share2 size={14} color={primaryColor} />
+                                <Text
+                                  style={[
+                                    s.notifyText,
+                                    { color: primaryColor },
+                                  ]}
+                                >
+                                  {t('orderDetail.notifyRecipient')}
+                                </Text>
+                              </Pressable>
+                            )}
                           </View>
                           {i < recipients.length - 1 && (
                             <View
                               style={[
                                 s.divider,
-                                { backgroundColor: borderColor },
+                                { backgroundColor: separatorColor },
                               ]}
                             />
                           )}
@@ -508,7 +571,10 @@ export const GiftCardOrderDetailSheet = memo(function GiftCardOrderDetailSheet({
                       </View>
                       {i < giftCards.length - 1 && (
                         <View
-                          style={[s.divider, { backgroundColor: borderColor }]}
+                          style={[
+                            s.divider,
+                            { backgroundColor: separatorColor },
+                          ]}
                         />
                       )}
                     </View>
@@ -517,7 +583,7 @@ export const GiftCardOrderDetailSheet = memo(function GiftCardOrderDetailSheet({
               </>
             )}
             {/* Nút thanh toán — chỉ hiện khi đơn chưa thanh toán */}
-            {order.paymentStatus === CardOrderStatus.PENDING && (
+            {isCardOrderPending(order.paymentStatus) && (
               <Pressable
                 style={[s.payNowBtn, { backgroundColor: primaryColor }]}
                 onPress={handlePayNow}
@@ -568,7 +634,8 @@ const s = StyleSheet.create({
 
   // Card
   card: { borderRadius: 14, borderWidth: 1, overflow: 'hidden' },
-  divider: { height: StyleSheet.hairlineWidth },
+  // Kiểu iOS: thụt vào bằng lề trái của dòng (16), không chạy suốt mép
+  divider: { height: StyleSheet.hairlineWidth, marginLeft: 16 },
 
   // Rows
   rowVal: { fontSize: 13, fontWeight: '600' },
@@ -617,6 +684,14 @@ const s = StyleSheet.create({
   personName: { fontSize: 14, fontWeight: '600' },
   personPhone: { fontSize: 13 },
   personMessage: { fontSize: 12, fontStyle: 'italic' },
+  notifyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    marginTop: 6,
+  },
+  notifyText: { fontSize: 13, fontWeight: '600' },
 
   // Pay now button
   payNowBtn: {

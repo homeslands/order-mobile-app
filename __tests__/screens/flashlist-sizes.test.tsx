@@ -116,6 +116,10 @@ jest.mock('@tanstack/react-query', () => ({
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k }),
 }))
+// gift-cards dùng useRouter().dismissTo cho nút "Mua thẻ" ở màn trống
+jest.mock('expo-router', () => ({
+  useRouter: jest.fn(() => ({ dismissTo: jest.fn() })),
+}))
 jest.mock('@/lib/navigation', () => ({
   navigateNative: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
   scheduleTransitionTask: jest.fn((fn: () => void) => fn()),

@@ -12,6 +12,7 @@ import { formatPoints } from '@/utils'
 const mockUserState: { userInfo: { slug: string } | null } = { userInfo: null }
 let mockAuthed = true
 const mockPush = jest.fn()
+const mockNavigate = jest.fn()
 
 jest.mock('@/stores', () => ({
   useUserStore: (sel: (s: typeof mockUserState) => unknown) =>
@@ -55,7 +56,7 @@ jest.mock('@/lib/navigation', () => ({
   // sẽ chụp giá trị lúc chưa khởi tạo.
   navigateNative: {
     push: (...args: unknown[]) => mockPush(...args),
-    navigate: jest.fn(),
+    navigate: (...args: unknown[]) => mockNavigate(...args),
   },
 }))
 
@@ -140,17 +141,19 @@ describe('BalanceCard', () => {
     expect(screen.getByText('Điểm tích luỹ')).toBeTruthy()
     expect(screen.getByText(formatPoints(390600))).toBeTruthy()
     expect(screen.getByText(formatPoints(1240))).toBeTruthy()
-    expect(screen.getByText('Lịch sử Xu')).toBeTruthy()
+    expect(screen.getByText('Xem ví xu')).toBeTruthy()
     expect(screen.getByText('Xem')).toBeTruthy()
   })
 
-  it('B2 chạm thẻ hoặc dải chân thẻ đều đi đúng màn lịch sử', () => {
+  // Thẻ xu mở tab "Thẻ quà" = ví xu (spec 5.9) — trong cụm tab nên navigate
+  it('B2 chạm thẻ hoặc dải chân thẻ đều đi đúng màn', () => {
     mockUserState.userInfo = { slug: 'u1' }
     render(<BalanceCard />)
     fireEvent.press(screen.getByText('Xu của bạn'))
-    expect(mockPush).toHaveBeenLastCalledWith('/profile/coin-hub')
-    fireEvent.press(screen.getByText('Lịch sử Xu'))
-    expect(mockPush).toHaveBeenLastCalledWith('/profile/coin-hub')
+    expect(mockNavigate).toHaveBeenLastCalledWith('/(tabs)/gift-card')
+    fireEvent.press(screen.getByText('Xem ví xu'))
+    expect(mockNavigate).toHaveBeenCalledTimes(2)
+    expect(mockPush).not.toHaveBeenCalledWith('/profile/coin-hub')
     fireEvent.press(screen.getByText('Điểm tích luỹ'))
     expect(mockPush).toHaveBeenLastCalledWith('/profile/loyalty-point-hub')
     fireEvent.press(screen.getByText('Xem'))

@@ -71,3 +71,30 @@ it('US5 Info.plist khai báo một scene, trỏ tới SceneDelegate', () => {
     },
   })
 })
+
+// Mở app từ trạng thái tắt bằng link: với UIScene, URL nằm trong
+// connectionOptions và UIKit không gọi application(_:open:) nữa. expo-router
+// trên iOS lấy URL ban đầu qua expo-linking (getLinkingURL), mà expo-linking
+// chỉ ghi nhận URL trong subscriber application(_:open:) / continue
+// userActivity — không chuyển tiếp thì app mở ở "/" (về Home).
+it('US6 link mở app từ trạng thái tắt được chuyển tiếp về AppDelegate', () => {
+  const fs = require('fs') as typeof import('fs')
+  const path = require('path') as typeof import('path')
+  const src = fs.readFileSync(
+    path.resolve(__dirname, '../../plugins/ui-scene/SceneDelegate.swift'),
+    'utf-8',
+  )
+  const willConnect = src.slice(
+    src.indexOf('willConnectTo session'),
+    src.indexOf('func sceneDidDisconnect'),
+  )
+  // URL scheme trend:// lúc mở nguội
+  expect(willConnect).toMatch(/connectionOptions\.urlContexts/)
+  expect(willConnect).toMatch(
+    /appDelegate\.application\(\s*UIApplication\.shared,\s*open:/,
+  )
+  // Universal Link lúc mở nguội
+  expect(willConnect).toMatch(
+    /appDelegate\.application\(\s*UIApplication\.shared,\s*continue:/,
+  )
+})

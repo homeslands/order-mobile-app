@@ -12,7 +12,6 @@ import {
   getCardOrderBySlug,
   getCardOrders,
   initiateCardOrderPayment,
-  resendGiftCardSms,
   type IInitiateCardOrderPaymentRequest,
 } from '@/api'
 import { QUERYKEY } from '@/constants'
@@ -88,23 +87,11 @@ export const useCancelCardOrder = () => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (slug: string) => cancelCardOrder(slug),
-    onSuccess: (_data, slug) => {
-      void queryClient.invalidateQueries({
-        queryKey: [QUERYKEY.cardOrder, slug],
-      })
+    // Cả tiền tố — chi tiết đơn lẫn danh sách Lịch sử mua (trước danh sách
+    // còn ghi "Chờ thanh toán" sau khi huỷ)
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: [QUERYKEY.cardOrder] })
     },
-  })
-}
-
-export const useResendGiftCardSms = () => {
-  return useMutation({
-    mutationFn: ({
-      orderSlug,
-      recipientId,
-    }: {
-      orderSlug: string
-      recipientId: string
-    }) => resendGiftCardSms(orderSlug, recipientId),
   })
 }
 

@@ -10,9 +10,14 @@ import { http } from '@/utils'
 export async function getPointTransactions(
   params: IPointTransactionQuery,
 ): Promise<IApiResponse<IPaginationResponse<IPointTransaction>>> {
+  // BE nhận startDate / endDate (find-all-point-transaction.dto.ts) và bỏ
+  // tham số lạ (whitelist) — gửi fromDate / toDate là không lọc gì cả
+  const { fromDate, toDate, ...rest } = params
   const response = await http.get<
     IApiResponse<IPaginationResponse<IPointTransaction>>
-  >('/point-transaction', { params })
+  >('/point-transaction', {
+    params: { ...rest, startDate: fromDate, endDate: toDate },
+  })
   return response.data
 }
 

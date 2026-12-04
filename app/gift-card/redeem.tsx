@@ -34,9 +34,11 @@ import { Text } from '@/components/ui/text'
 
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
+// trim: mã dán kèm dấu cách / xuống dòng thì server báo "không tìm thấy thẻ".
+// Thông báo là khoá i18n, dịch lúc hiện.
 const redeemSchema = z.object({
-  serial: z.string().min(1, 'Nhập serial thẻ'),
-  code: z.string().min(1, 'Nhập mã thẻ'),
+  serial: z.string().trim().min(1, 'redeem.serialRequired'),
+  code: z.string().trim().min(1, 'redeem.codeRequired'),
 })
 
 type RedeemFormValues = z.infer<typeof redeemSchema>
@@ -135,7 +137,7 @@ function RedeemSuccess({
         onPress={onContinue}
         style={[sc.continueBtn, { backgroundColor: primaryColor }]}
       >
-        <Text style={sc.continueBtnText}>{t('redeem.continueBtn')}</Text>
+        <Text style={sc.continueBtnText}>{t('redeem.doneBtn')}</Text>
       </Pressable>
     </View>
   )
@@ -235,8 +237,11 @@ export default function RedeemGiftCardScreen() {
     [mutate, userSlug],
   )
 
+  // Về màn đã mở (Hub thẻ / Home — số dư đã làm mới). replace('/(tabs)/…')
+  // ở root stack dựng thêm một bộ tab thứ hai, vuốt back lại về màn này.
   const handleContinue = useCallback(() => {
-    router.replace('/(tabs)/home' as never)
+    if (router.canGoBack()) router.back()
+    else router.dismissTo('/(tabs)/home' as never)
   }, [router])
 
   const bg = isDark ? colors.background.dark : colors.background.light
@@ -313,7 +318,9 @@ export default function RedeemGiftCardScreen() {
                     )}
                   />
                   {!!errors.serial && (
-                    <Text style={s.errorText}>{errors.serial.message}</Text>
+                    <Text style={s.errorText}>
+                      {t(errors.serial.message ?? '')}
+                    </Text>
                   )}
                 </View>
 
@@ -345,7 +352,9 @@ export default function RedeemGiftCardScreen() {
                     )}
                   />
                   {!!errors.code && (
-                    <Text style={s.errorText}>{errors.code.message}</Text>
+                    <Text style={s.errorText}>
+                      {t(errors.code.message ?? '')}
+                    </Text>
                   )}
                 </View>
               </View>

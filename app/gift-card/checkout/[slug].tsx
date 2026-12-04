@@ -35,6 +35,7 @@ import {
   View,
 } from 'react-native'
 import { useFocusEffect } from '@react-navigation/native'
+import { useQueryClient } from '@tanstack/react-query'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Animated, {
   runOnJS,
@@ -51,6 +52,7 @@ import {
   CardOrderStatus,
   colors,
   NotificationMessageCode,
+  QUERYKEY,
   TAB_ROUTES,
 } from '@/constants'
 import { FOOTER_BOTTOM_EXTRA, STATIC_TOP_INSET } from '@/constants/status-bar'
@@ -63,7 +65,7 @@ import { handleCardOrderExpiry } from '@/lib/gift-card-expiry'
 import { useAnimatedCountdown } from '@/hooks/use-animated-countdown'
 import { useCancelCardOrder } from '@/hooks/use-card-order'
 import { usePrimaryColor } from '@/hooks/use-primary-color'
-import { useGiftCardStore, useNotificationStore } from '@/stores'
+import { useNotificationStore } from '@/stores'
 import { navigateNative, scheduleTransitionTask } from '@/lib/navigation'
 import {
   downloadAndSaveImage,
@@ -85,7 +87,8 @@ function calcExpiryFromCreatedAt(createdAt?: string): string | undefined {
 }
 
 function formatCountdownUI(sec: number): string {
-  if (sec <= 0) return 'Hết hạn'
+  // Mọi chỗ gọi đều chặn sec > 0 — nhánh này chỉ để an toàn
+  if (sec <= 0) return '00:00'
   const m = Math.floor(sec / 60)
   const s = sec % 60
   return `${m}:${s < 10 ? '0' : ''}${s}`
@@ -536,7 +539,6 @@ export default function GiftCardPaymentScreen() {
   const primaryColor = usePrimaryColor()
   const { bottom } = useSafeAreaInsets()
 
-  const clearGiftCard = useGiftCardStore((s) => s.clearGiftCard)
   const { order, isPending, refetch } = useGiftCardOrderPayment(slug)
   const { mutate: initiatePayment, isPending: isInitiating } =
     useInitiateCardOrderPayment()
@@ -624,10 +626,20 @@ export default function GiftCardPaymentScreen() {
     },
   )
 
-  // Clear gift card store once when payment succeeds
+  // Thanh toán xong: làm mới lịch sử mua, thẻ của tôi, số dư xu
+  const queryClient = useQueryClient()
   useEffect(() => {
     if (showSuccess && slug) {
-      scheduleTransitionTask(() => clearGiftCard(false))
+      scheduleTransitionTask(() => {
+        // Lịch sử mua (trước còn "Chờ thanh toán"), thẻ của tôi, số dư xu
+        void queryClient.invalidateQueries({ queryKey: [QUERYKEY.cardOrder] })
+        void queryClient.invalidateQueries({
+          queryKey: [QUERYKEY.userGiftCards],
+        })
+        void queryClient.invalidateQueries({
+          queryKey: [QUERYKEY.profile, 'balance'],
+        })
+      })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showSuccess])

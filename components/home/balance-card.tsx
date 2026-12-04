@@ -302,8 +302,9 @@ const SignedInBalance = memo(function SignedInBalance({
     }, [refetchCoin, refetchPoints]),
   )
 
+  // Thẻ xu mở tab "Thẻ quà" = ví xu (số dư, mua / nạp, giao dịch gần đây)
   const openCoins = useCallback(() => {
-    navigateNative.push('/profile/coin-hub')
+    navigateNative.navigate('/(tabs)/gift-card')
   }, [])
   const openPoints = useCallback(() => {
     navigateNative.push('/profile/loyalty-point-hub')
@@ -361,7 +362,7 @@ const SignedInBalance = memo(function SignedInBalance({
         theme={coinTheme}
         flex={1.55}
         onPress={openCoins}
-        footer={t('balance.coinHistory')}
+        footer={t('balance.coinWallet')}
         accessibilityLabel={coinA11yLabel}
         accessibilityActions={coinA11yActions}
         onAccessibilityAction={onCoinA11yAction}

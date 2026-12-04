@@ -34,6 +34,13 @@
   "jest": {
     "preset": "jest-expo/ios",
     "testEnvironment": "node",
+    "modulePathIgnorePatterns": [
+      "<rootDir>/.claude/"
+    ],
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "<rootDir>/.claude/"
+    ],
     "moduleNameMapper": {
       "^@/(.*)$": "<rootDir>/$1",
       "^expo/src/winter.*$": "<rootDir>/__mocks__/expo-winter.js",
@@ -75,6 +82,7 @@
     "expo-camera": "~17.0.10",
     "expo-clipboard": "^55.0.8",
     "expo-constants": "~18.0.12",
+    "expo-contacts": "~15.0.11",
     "expo-device": "~8.0.10",
     "expo-file-system": "^19.0.21",
     "expo-font": "~14.0.10",

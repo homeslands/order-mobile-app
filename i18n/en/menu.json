@@ -427,7 +427,7 @@
     "creditCard": "Credit card",
     "cash": "Cash payment",
     "cashMethodNote": "Note: For cash payments, please proceed to the store's counter to make payment",
-    "coin": "Coin payment",
+    "coin": "Pay with coins",
     "coinNote": "Coins from gift cards, used to pay for the entire order",
     "paidWithCoin": "Paid {{amount}} coins",
     "paidBy": "Paid by",
@@ -449,7 +449,7 @@
     "pending": "Pending",
     "cancelled": "Cancelled",
     "phoneNumber": "Phone number",
-    "point": "Coin payment",
+    "point": "Pay with coins",
     "scanToPay": "Scan to pay",
     "shipping": "Shipping",
     "status": "Status",
@@ -476,7 +476,8 @@
     "noMethodSelected": "No method selected",
     "coinPaymentSubmitted": "Paid with coins successfully",
     "paymentError": "Error updating payment method",
-    "coinUnit": "coins"
+    "coinUnit": "coins",
+    "qrLoadError": "Could not load QR\nTap to try again"
   },
   "payment": {
     "successTitle": "Payment successful!",

@@ -2,7 +2,6 @@
   "selected": "Selected",
   "unavailable": "Unavailable",
   "maxOrderNote": "Order total up to {{amount}}",
-  "maxPerRecipientNote": "Up to {{amount}} per recipient",
   "status": {
     "available": "Available",
     "used": "Used",
@@ -19,20 +18,13 @@
   "type": {
     "self": "For me",
     "gift": "Gift",
-    "buy": "Bulk buy"
+    "buy": "Card codes"
   },
   "hub": {
-    "title": "Gift Cards & Coins",
-    "balance": "Current balance",
-    "sectionCoin": "Coins",
-    "sectionGiftCard": "Gift Cards",
-    "coinHistory": "Coin Transaction History",
-    "myCards": "My Cards",
-    "redeem": "Redeem",
-    "buy": "Buy Cards",
+    "redeem": "Enter code",
+    "buy": "Buy card",
     "history": "History",
-    "useCard": "Use Card",
-    "orderHistory": "Card Order History"
+    "useCard": "Use Card"
   },
   "list": {
     "title": "Gift Cards",
@@ -45,15 +37,17 @@
       "noOwned": "You don't own any gift cards"
     },
     "item": {
-      "points": "Points earned:",
+      "points": "Coins:",
       "expiry": "Expires:",
       "copyCode": "Copy code:"
-    }
+    },
+    "countCards_one": "{{count}} card"
   },
   "orders": {
-    "title": "Purchase History",
+    "title": "Card orders",
     "countOrders": "{{count}} orders",
     "cards": "{{count}} cards",
+    "cards_one": "{{count}} card",
     "types": {
       "all": "All"
     },
@@ -86,7 +80,7 @@
     "expiresAt": "Expires",
     "usedAt": "Used at",
     "daysLeft": "{{days}} days left",
-    "redeemNow": "Redeem Now"
+    "redeemNow": "Add to wallet"
   },
   "filter": {
     "title": "Filters",
@@ -99,16 +93,16 @@
   "typeSelector": {
     "title": "Gift Card Type",
     "self": {
-      "label": "Top up for myself",
-      "description": "Points will be added to your account"
+      "label": "Top up my coins",
+      "description": "Coins go to your wallet once paid"
     },
     "gift": {
-      "label": "Gift to someone",
-      "description": "Send a gift card to friends or family"
+      "label": "Gift by phone number",
+      "description": "Coins go to the recipient's wallet"
     },
     "buy": {
-      "label": "Buy as gifts",
-      "description": "Receive card codes, share with others"
+      "label": "Buy card codes",
+      "description": "Get serial + code to send yourself"
     }
   },
   "checkout": {
@@ -120,7 +114,7 @@
     "cardPrice": "Card price",
     "quantity": "Quantity",
     "totalAmount": "Total payment",
-    "totalPoints": "Total points earned",
+    "totalPoints": "Coins you get",
     "confirmButton": "Confirm — {{amount}}",
     "lockType": {
       "self": "For me",
@@ -130,15 +124,18 @@
     "confirm": {
       "title": "Confirm Gift Card Order",
       "typeLabel": "Type",
-      "typeSelf": "Top up for myself",
-      "typeGift": "Gift to others",
-      "typeBuy": "Buy as gifts",
-      "quantityWithRecipients": "{{qty}} cards · {{count}} recipients",
-      "quantityWithCode": "{{qty}} cards · Receive serial+code",
-      "quantity": "{{qty}} cards",
+      "typeSelf": "Top up my coins",
+      "typeGift": "Gift by phone number",
+      "typeBuy": "Buy card codes",
+      "quantityWithRecipients": "{{cards}} · {{count}} recipients",
+      "quantityWithCode": "{{count}} cards · Get serial + code",
+      "quantity": "{{count}} cards",
       "totalPayment": "Total payment",
-      "pointsEarned": "Points earned",
-      "placeOrder": "Place Order"
+      "pointsEarned": "Coins you get",
+      "placeOrder": "Place Order",
+      "quantity_one": "{{count}} card",
+      "quantityWithCode_one": "{{count}} card · Get serial + code",
+      "quantityWithRecipients_one": "{{cards}} · {{count}} recipient"
     },
     "error": {
       "addRecipient": "Please add at least one recipient",
@@ -146,10 +143,13 @@
       "orderFailed": "Order failed. Please try again.",
       "maxOrderExceeded": "Order total exceeds the maximum of {{amount}}",
       "maxPerRecipientExceeded": "Each recipient exceeds the maximum of {{amount}}"
-    }
+    },
+    "disclaimer": "Gift cards can be used to pay for drinks at Trend Coffee & Tea stores. Not valid for transactions outside the store system.",
+    "recipientsGet": "Recipients get",
+    "confirmEmpty": "Confirm"
   },
   "redeem": {
-    "title": "Redeem Gift Card",
+    "title": "Enter code",
     "heroTitle": "Enter card details",
     "heroHint": "Serial and code are printed on the back of the card",
     "serialLabel": "Serial",
@@ -158,13 +158,13 @@
     "codePlaceholder": "e.g. 635657315046",
     "serialRequired": "Enter card serial",
     "codeRequired": "Enter card code",
-    "submitButton": "Redeem",
-    "continueBtn": "Go to Home",
+    "submitButton": "Add to wallet",
+    "doneBtn": "Done",
     "success": {
-      "title": "Redeemed successfully",
-      "subtitle": "Points have been added to your account",
-      "pointsLabel": "Points received",
-      "pointsValue": "+{{points}} points",
+      "title": "Card redeemed",
+      "subtitle": "Coins have been added to your wallet",
+      "pointsLabel": "Coins received",
+      "pointsValue": "+{{points}} coins",
       "cardName": "Card name",
       "serial": "Serial",
       "usedAt": "Redeemed at"
@@ -179,7 +179,14 @@
     "type": "Type",
     "orderCode": "Order Code",
     "giftCardsSection": "Gift Cards ({{count}})",
-    "notFound": "Order not found"
+    "notFound": "Order not found",
+    "sender": "Sender",
+    "recipientsSection": "Recipients",
+    "payNow": "Pay now",
+    "notCharged": "Not charged",
+    "notifyRecipient": "Tell the recipient",
+    "notifyMessage": "{{sender}} just sent you {{coins}} coins on the Trend Coffee app. Open the app to see your coins.",
+    "notifyMessageNote": "Message: “{{message}}”"
   },
   "orderSuccess": {
     "title": "Order Details",
@@ -192,28 +199,27 @@
     "info": {
       "card": "Gift card",
       "quantity": "Quantity",
-      "points": "Points earned",
+      "points": "Coins received",
       "totalPayment": "Total payment",
       "quantityValue": "{{count}} cards",
-      "pointsValue": "+{{points}} points"
+      "pointsValue": "+{{points}} coins",
+      "quantityValue_one": "{{count}} card"
     },
     "codeHint": "Tap the copy icon to save the code",
-    "buyHint": "Share the serial and code with recipients to let them redeem points",
+    "buyHint": "Share the serial and code with recipients to let them redeem the card",
     "codeItem": {
       "serial": "Serial",
       "code": "Code",
       "expiry": "Exp."
     },
-    "resendSmsSuccess": "SMS resent successfully",
-    "resendSmsFailed": "Failed to resend SMS",
     "notFound": "Order not found"
   },
   "selectedSheet": {
-    "pointsPerCard": "+{{points}} points / card",
+    "pointsPerCard": "+{{points}} coins / card",
     "pricePerCard": "{{price}} / card",
     "quantity": "Quantity",
     "totalAmount": "Total",
-    "pointsEarned": "Points earned",
+    "pointsEarned": "Coins you get",
     "addToCart": "Add to Cart"
   },
   "warningDialog": {
@@ -249,11 +255,11 @@
     "successSubtitleCard": "Gift card order \"{{cardTitle}}\" has been paid.",
     "successSubtitleOrder": "Order #{{slug}} has been paid.",
     "viewDetail": "View order detail",
-    "buyMore": "Buy more cards",
+    "buyMore": "Buy card",
     "orderInfo": "Order details",
     "cardLabel": "Gift card",
-    "pointsPerCard": "Points / card",
-    "pointsValue": "+{{points}} points",
+    "pointsPerCard": "Coins / card",
+    "pointsValue": "+{{points}} coins",
     "quantityCards": "{{count}} cards",
     "totalAmount": "Total amount",
     "paymentMethodSection": "Payment method",
@@ -264,25 +270,43 @@
     "reorder": "Reorder",
     "generateQR": "Generate QR code",
     "initiateError": "Unable to initiate payment. Please try again.",
-    "notPaidYet": "Payment not received yet. If you have already transferred, please wait a few more minutes."
+    "notPaidYet": "Payment not received yet. If you have already transferred, please wait a few more minutes.",
+    "downloadQR": "Save QR code",
+    "qrLoadError": "Could not load QR\nTap to try again",
+    "quantityCards_one": "{{count}} card"
   },
   "recipientForm": {
-    "recipientTitle": "Recipient {{index}}",
     "phone": "Phone number",
     "phonePlaceholder": "Enter phone number",
     "searching": "Searching...",
-    "tapToFill": "Tap to fill name",
-    "name": "Recipient name",
-    "namePlaceholder": "Full name (optional)",
-    "quantityLabel": "Number of cards",
-    "messageLabel": "Message",
     "messagePlaceholder": "Personal message (optional)",
     "error": {
       "phone": "Invalid phone number (10-11 digits, starts with 0)",
       "quantity": "Enter a valid quantity",
       "quantityMin": "Minimum 1",
-      "messageMax": "Maximum 200 characters"
-    }
+      "messageMax": "Maximum 200 characters",
+      "pickSuggestion": "Please pick a recipient from the suggestions"
+    },
+    "addMessage": "Add a message",
+    "limitNote": "Up to {{count}} cards per recipient",
+    "limitNote_one": "Up to {{count}} card per recipient",
+    "swipeHint": "Swipe left to remove",
+    "sheetTitleAdd": "Add recipient",
+    "sheetTitleEdit": "Edit recipient",
+    "found": "Has a Trend account",
+    "notFoundTitle": "No Trend account yet",
+    "notFound": "Ask them to sign up for the app first, or choose “Buy card codes” to send a code.",
+    "cardsToGift": "Cards to gift",
+    "messageOptional": "Message (optional)",
+    "save": "Save",
+    "duplicate": "Already in the list · edit that row instead",
+    "clearPhone": "Clear phone number",
+    "recent": "Recent",
+    "pickContact": "Pick from contacts",
+    "contactDenied": "No contacts permission — enter the number manually",
+    "sendCodeInstead": "Send card codes to this number",
+    "pickNumber": "Choose a phone number",
+    "cancel": "Cancel"
   },
   "menu": {
     "loadError": "Unable to load gift cards",
@@ -290,5 +314,69 @@
     "empty": "No gift cards available",
     "loginRequired": "Login to view gift cards",
     "login": "Login"
+  },
+  "common": {
+    "coinsAmount": "{{amount}} coins"
+  },
+  "wallet": {
+    "buy": "Buy card",
+    "title": "Gift Cards & Coins",
+    "balance": "Coin balance",
+    "unit": "coins",
+    "rateHint": "1 coin = 1 VND when paying for orders",
+    "topUp": "Top up coins",
+    "gift": "Gift coins",
+    "enterCode": "Enter code",
+    "payWithCoins": "Pay with coins",
+    "toggleBalance": "Show / hide balance",
+    "pendingCard": "Gift card {{value}}",
+    "pending": "Expires in {{time}}",
+    "pendingMore": "and {{count}} more",
+    "pay": "Pay",
+    "pendingError": "Couldn't load pending orders",
+    "recent": "Recent transactions",
+    "seeAll": "See all",
+    "recentEmpty": "No coin transactions yet",
+    "recentError": "Couldn't load transactions",
+    "cardsSection": "Cards & orders",
+    "boughtCodes": "Purchased codes",
+    "orders": "Card orders",
+    "pendingCount": "{{count}} awaiting payment"
+  },
+  "buy": {
+    "titleSelf": "Top up coins",
+    "titleGift": "Gift coins",
+    "denomination": "Choose a value",
+    "method": "How to gift",
+    "methodWallet": "Send to their wallet",
+    "methodWalletDesc": "Coins land in their wallet as soon as you pay. They need a Trend account.",
+    "methodCode": "Send card codes",
+    "methodCodeDesc": "Get serial + code to send to anyone, even people without an account.",
+    "quantity": "Quantity",
+    "maxBalanceHint": "Max balance {{max}} coins",
+    "atCapHint": "Max balance reached — no more cards",
+    "overCapHint": "Greyed-out values would take your balance over {{max}} coins",
+    "footerSelf": "+{{coins}} coins to your wallet",
+    "footerWallet": "{{cards}} cards · {{people}} recipients",
+    "footerWallet_one": "{{cards}} card · {{people}} recipient",
+    "footerCode": "{{cards}} card codes",
+    "footerCode_one": "{{cards}} card code",
+    "continue": "Continue",
+    "locked": "Paused",
+    "lockedSelf": "Top up is paused",
+    "lockedGift": "Gifting is paused",
+    "recipients": "Recipients",
+    "placeAndPay": "Place & get QR",
+    "qrNote": "Pay by bank transfer QR — you have 15 minutes after placing the order",
+    "confirmTitle": "Confirm card purchase",
+    "cancel": "Cancel",
+    "error": {
+      "exceedMaxGift": "A recipient hit the max balance — reduce cards",
+      "exceedMaxSelf": "Your balance would exceed the max — reduce cards"
+    },
+    "totalLabel": "Total",
+    "balanceNow": "Current balance",
+    "coinsUnit": "{{value}} coins",
+    "pickPrompt": "Pick a value below"
   }
 }

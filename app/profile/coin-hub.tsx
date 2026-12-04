@@ -13,14 +13,7 @@ import {
   type ListRenderItem,
 } from '@shopify/flash-list'
 import dayjs from 'dayjs'
-import {
-  ChevronRight,
-  Coins,
-  Eye,
-  EyeOff,
-  SlidersHorizontal,
-  Wallet,
-} from 'lucide-react-native'
+import { SlidersHorizontal, Wallet } from 'lucide-react-native'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -41,11 +34,16 @@ import {
   isCoinFilterActive,
   type CoinFilter,
 } from '@/components/coin/coin-filter-sheet'
-import { CoinTransactionCard } from '@/components/coin/coin-transaction-card'
-import { Skeleton } from '@/components/ui'
-import { GlassHeaderButton } from '@/components/navigation/glass-header-button'
+import { coinTxToRow } from '@/components/coin/coin-tx-row'
+import { FloatingHeader } from '@/components/navigation/floating-header'
+import { BalanceHeroCard } from '@/components/ui/balance-hero-card'
+import {
+  INSET_ROW_HEIGHT,
+  InsetListItem,
+  InsetListSkeleton,
+  ListTitle,
+} from '@/components/ui/recent-list-section'
 import { colors, PointTransactionType } from '@/constants'
-import { COIN_TRANSACTION_ITEM_HEIGHT } from '@/constants/list-item-sizes'
 import { STATIC_TOP_INSET } from '@/constants/status-bar'
 import {
   usePointTransactionAnalysis,
@@ -53,13 +51,11 @@ import {
 } from '@/hooks/use-point-transaction'
 import { usePrimaryColor } from '@/hooks/use-primary-color'
 import { useRunAfterTransition } from '@/hooks/use-run-after-transition'
-import { navigateNative } from '@/lib/navigation'
 import { useUserStore } from '@/stores'
 import type { IPointTransaction } from '@/types'
 import { formatPoints } from '@/utils'
 import {
   QueryErrorState,
-  formatLoadedValue,
   shouldShowQueryError,
 } from '@/components/ui/query-error-state'
 import { Text } from '@/components/ui/text'
@@ -67,7 +63,6 @@ import { Text } from '@/components/ui/text'
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const PAGE_SIZE = 20
-const HERO_HEIGHT = 260
 
 // ─── Type filter bar ──────────────────────────────────────────────────────────
 
@@ -140,33 +135,17 @@ const tf = StyleSheet.create({
 
 // ─── Skeleton ─────────────────────────────────────────────────────────────────
 
-function SkeletonList() {
-  return (
-    <View style={{ paddingHorizontal: 16, paddingTop: 10, gap: 10 }}>
-      {Array.from({ length: 6 }).map((_, i) => (
-        <Skeleton
-          key={i}
-          className="w-full rounded-2xl"
-          style={{ height: 100 }}
-        />
-      ))}
-    </View>
-  )
-}
-
-const ItemSeparator = () => <View style={{ height: 10 }} />
-
 // ─── Main screen ─────────────────────────────────────────────────────────────
 
 export default function CoinHubScreen() {
   const { t } = useTranslation('profile')
+  const { t: tGift } = useTranslation('giftCard')
   const isDark = useColorScheme() === 'dark'
   const primaryColor = usePrimaryColor()
   const { bottom } = useSafeAreaInsets()
   const userSlug = useUserStore((s) => s.userInfo?.slug)
 
   const [ready, setReady] = useState(false)
-  const [balanceVisible, setBalanceVisible] = useState(true)
   const [filter, setFilter] = useState<CoinFilter>(DEFAULT_COIN_FILTER)
   const [quickType, setQuickType] = useState<PointTransactionType | null>(null)
   const [filterSheetOpen, setFilterSheetOpen] = useState(false)
@@ -187,7 +166,6 @@ export default function CoinHubScreen() {
 
   const listContentStyle = useMemo(
     () => ({
-      paddingHorizontal: 16,
       paddingTop: 12,
       paddingBottom: bottom + 24,
     }),
@@ -204,6 +182,7 @@ export default function CoinHubScreen() {
   const {
     data: analysis,
     isPending: loadingAnalysis,
+    isError: analysisError,
     refetch: refetchAnalysis,
   } = usePointTransactionAnalysis(ready ? userSlug : undefined)
 
@@ -244,9 +223,13 @@ export default function CoinHubScreen() {
 
   // ── Handlers ─────────────────────────────────────────────────────────────────
 
+  // Spinner kéo-để-làm-mới chạy tới khi tải xong — trước để cố định false
+  const [userRefreshing, setUserRefreshing] = useState(false)
   const handleRefresh = useCallback(() => {
-    void refetchAnalysis()
-    void refetchTx()
+    setUserRefreshing(true)
+    void Promise.all([refetchAnalysis(), refetchTx()]).finally(() =>
+      setUserRefreshing(false),
+    )
   }, [refetchAnalysis, refetchTx])
 
   const handleEndReached = useCallback(() => {
@@ -270,22 +253,25 @@ export default function CoinHubScreen() {
 
   // ── Render helpers ────────────────────────────────────────────────────────────
 
+  // Dòng kiểu nhóm iOS: các dòng liền nhau thành một thẻ trắng
+  const lastIndex = txList.length - 1
   const renderItem: ListRenderItem<IPointTransaction> = useCallback(
-    ({ item }) => (
-      <CoinTransactionCard
-        item={item}
+    ({ item, index }) => (
+      <InsetListItem
+        row={coinTxToRow(item, { isDark, t, onPress: handleRowPress })}
+        first={index === 0}
+        last={index === lastIndex}
         isDark={isDark}
-        onPress={handleRowPress}
       />
     ),
-    [isDark, handleRowPress],
+    [isDark, t, handleRowPress, lastIndex],
   )
 
   const keyExtractor = useCallback((item: IPointTransaction) => item.slug, [])
 
   const overrideItemLayout = useCallback(
     (layout: { span?: number; size?: number }) => {
-      layout.size = COIN_TRANSACTION_ITEM_HEIGHT
+      layout.size = INSET_ROW_HEIGHT
     },
     [],
   )
@@ -309,7 +295,9 @@ export default function CoinHubScreen() {
           {t('profile.coin.emptyTitle')}
         </Text>
         <Text style={[s.emptyHint, { color: subColor }]}>
-          {isFilterActive
+          {/* Chip Vào/Ra cũng là lọc — trước chọn chip mà trống thì hiện
+              câu "chưa có giao dịch nào" */}
+          {isFilterActive || quickType !== null
             ? t('profile.coin.emptyFiltered')
             : t('profile.coin.emptyHint')}
         </Text>
@@ -317,15 +305,15 @@ export default function CoinHubScreen() {
     )
   ) : null
 
-  const cardBg = isDark ? colors.background.dark : colors.gray[50]
+  // Tối: màu thẻ như các thẻ giao dịch — background.dark làm khối chìm vào nền
+  const cardBg = isDark ? colors.card.dark : colors.gray[50]
   const cardBorder = isDark ? colors.border.dark : colors.gray[200]
 
   const ListHeader = useMemo(
     () => (
       <View style={s.listHeader}>
-        <Text style={[s.sectionTitle, { color: subColor }]}>
-          {t('profile.coin.historyTitle')}
-        </Text>
+        {/* Thống kê trước, tiêu đề "Lịch sử giao dịch" ngay trên danh sách —
+            trước tiêu đề nằm trên khối thống kê, đọc như thống kê là lịch sử */}
         {analysis && (
           <View
             style={[
@@ -337,8 +325,15 @@ export default function CoinHubScreen() {
               <Text style={[s.statLabel, { color: subColor }]}>
                 {t('profile.coin.totalEarned')}
               </Text>
-              <Text style={[s.statValue, { color: '#16a34a' }]}>
-                +{formatPoints(analysis.totalEarned)} xu
+              <Text
+                style={[
+                  s.statValue,
+                  {
+                    color: isDark ? colors.success.dark : colors.success.solid,
+                  },
+                ]}
+              >
+                +{formatPoints(analysis.totalEarned)} {t('profile.coin.unit')}
               </Text>
             </View>
             <View style={[s.statDivider, { backgroundColor: cardBorder }]} />
@@ -347,14 +342,15 @@ export default function CoinHubScreen() {
                 {t('profile.coin.totalSpent')}
               </Text>
               <Text style={[s.statValue, { color: colors.destructive.dark }]}>
-                -{formatPoints(analysis.totalSpent)} xu
+                -{formatPoints(analysis.totalSpent)} {t('profile.coin.unit')}
               </Text>
             </View>
           </View>
         )}
+        <ListTitle title={t('profile.coin.historyTitle')} isDark={isDark} />
       </View>
     ),
-    [subColor, t, analysis, cardBg, cardBorder],
+    [subColor, t, analysis, cardBg, cardBorder, isDark],
   )
 
   // ── Active date chips ─────────────────────────────────────────────────────────
@@ -373,54 +369,21 @@ export default function CoinHubScreen() {
 
   return (
     <View style={[s.container, { backgroundColor: bg }]}>
-      {/* ── Hero — cố định ───────────────────────────────────────────────── */}
-      <View
-        style={[s.hero, { height: HERO_HEIGHT, backgroundColor: primaryColor }]}
-      >
-        {/* Nút này nằm trên hero màu thương hiệu, không phải trên nội dung
-            trang — nên nền đặc của nó là lớp trắng mờ chứ không phải màu
-            thẻ, giữ nguyên như trước khi có kính. */}
-        <GlassHeaderButton
-          isDark={isDark}
-          onPress={navigateNative.back}
-          hitSlop={12}
-          solidColor="rgba(255,255,255,0.18)"
-          withoutShadow
-          style={[s.backBtn, { top: STATIC_TOP_INSET + 8 }]}
-        >
-          <ChevronRight
-            size={20}
-            color={colors.white.light}
-            style={{ transform: [{ rotate: '180deg' }] }}
-          />
-        </GlassHeaderButton>
+      <FloatingHeader title={t('profile.coin.title')} />
 
-        <View style={[s.heroContent, { paddingTop: STATIC_TOP_INSET + 44 }]}>
-          <Text style={s.balanceLabel}>{t('profile.coin.balance')}</Text>
-          <View style={s.balanceRow}>
-            <Coins size={20} color="rgba(255,255,255,0.8)" />
-            {loadingAnalysis ? (
-              <View style={s.balanceSkeleton} />
-            ) : (
-              <Text style={s.balanceValue}>
-                {balanceVisible
-                  ? formatLoadedValue(currentBalance, formatPoints)
-                  : '••••••'}
-              </Text>
-            )}
-            <Pressable
-              onPress={() => setBalanceVisible((v) => !v)}
-              hitSlop={12}
-            >
-              {balanceVisible ? (
-                <EyeOff size={18} color="rgba(255,255,255,0.7)" />
-              ) : (
-                <Eye size={18} color="rgba(255,255,255,0.7)" />
-              )}
-            </Pressable>
-          </View>
-          <Text style={s.balanceUnit}>{t('profile.coin.unit')}</Text>
-        </View>
+      {/* ── Số dư — cố định dưới header nổi, cùng thẻ gradient với tab Thẻ
+          quà (trước: khối cam cao 260) ─────────────────────────────────── */}
+      <View style={[s.top, { paddingTop: STATIC_TOP_INSET + 84 }]}>
+        <BalanceHeroCard
+          label={t('profile.coin.balance')}
+          value={currentBalance}
+          unit={t('profile.coin.unit')}
+          hint={tGift('wallet.rateHint')}
+          toggleLabel={tGift('wallet.toggleBalance')}
+          loading={loadingAnalysis && !analysisError}
+          error={analysisError}
+          onRetry={refetchAnalysis}
+        />
       </View>
 
       {/* ── Filter bar — cố định ─────────────────────────────────────────── */}
@@ -475,7 +438,7 @@ export default function CoinHubScreen() {
       {/* ── Danh sách — scroll độc lập ───────────────────────────────────── */}
       <View style={s.listArea}>
         {isLoading ? (
-          <SkeletonList />
+          <InsetListSkeleton isDark={isDark} />
         ) : (
           <FlashList
             ref={flashListRef}
@@ -488,12 +451,11 @@ export default function CoinHubScreen() {
             ListFooterComponent={ListFooter}
             contentContainerStyle={listContentStyle}
             showsVerticalScrollIndicator={false}
-            ItemSeparatorComponent={ItemSeparator}
             onEndReached={handleEndReached}
             onEndReachedThreshold={0.4}
             refreshControl={
               <RefreshControl
-                refreshing={false}
+                refreshing={userRefreshing}
                 onRefresh={handleRefresh}
                 tintColor={primaryColor}
               />
@@ -531,51 +493,7 @@ export default function CoinHubScreen() {
 
 const s = StyleSheet.create({
   container: { flex: 1 },
-
-  // ── Hero
-  hero: {},
-
-  backBtn: {
-    position: 'absolute',
-    left: 16,
-    zIndex: 2,
-  },
-
-  heroContent: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingBottom: 16,
-  },
-
-  balanceLabel: {
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.75)',
-    fontWeight: '500',
-  },
-  balanceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  balanceValue: {
-    fontSize: 40,
-    fontWeight: '800',
-    color: colors.white.light,
-    letterSpacing: -1,
-  },
-  balanceSkeleton: {
-    height: 46,
-    width: 140,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-  },
-  balanceUnit: {
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.6)',
-    fontWeight: '500',
-  },
+  top: { paddingHorizontal: 16, paddingBottom: 4 },
 
   // ── Filter bar
   filterBar: {
@@ -583,7 +501,6 @@ const s = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 8,
     gap: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   filterRow: {
     flexDirection: 'row',
@@ -620,14 +537,13 @@ const s = StyleSheet.create({
   listArea: { flex: 1 },
 
   // ── List header
-  listHeader: { gap: 10, marginBottom: 12 },
-  sectionTitle: {
-    fontSize: 11,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+  listHeader: { gap: 12, marginTop: 8 },
+  statsCard: {
+    marginHorizontal: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    flexDirection: 'row',
   },
-  statsCard: { borderRadius: 12, borderWidth: 1, flexDirection: 'row' },
   statItem: { flex: 1, paddingVertical: 12, paddingHorizontal: 14, gap: 4 },
   statLabel: { fontSize: 11, fontWeight: '500' },
   statValue: { fontSize: 15, fontWeight: '700' },

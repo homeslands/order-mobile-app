@@ -2,7 +2,6 @@
   "selected": "Đã chọn",
   "unavailable": "Không khả dụng",
   "maxOrderNote": "Giá trị đơn hàng tối đa {{amount}}",
-  "maxPerRecipientNote": "Mỗi người nhận tối đa {{amount}}",
   "status": {
     "available": "Khả dụng",
     "used": "Đã dùng",
@@ -17,22 +16,15 @@
     "cancelled": "Đã huỷ"
   },
   "type": {
-    "self": "Bản thân",
-    "gift": "Tặng bạn",
-    "buy": "Mua lô"
+    "self": "Cho tôi",
+    "gift": "Tặng",
+    "buy": "Mã thẻ"
   },
   "hub": {
-    "title": "Thẻ quà tặng & Xu",
-    "balance": "Số xu hiện tại",
-    "sectionCoin": "Xu",
-    "sectionGiftCard": "Thẻ quà tặng",
-    "coinHistory": "Lịch sử giao dịch xu",
-    "myCards": "Thẻ của tôi",
-    "redeem": "Dùng thẻ",
+    "redeem": "Nhập mã",
     "buy": "Mua thẻ",
     "history": "Lịch sử",
-    "useCard": "Sử dụng thẻ",
-    "orderHistory": "Lịch sử đơn thẻ"
+    "useCard": "Sử dụng thẻ"
   },
   "list": {
     "title": "Thẻ quà tặng",
@@ -51,7 +43,7 @@
     }
   },
   "orders": {
-    "title": "Lịch sử mua thẻ",
+    "title": "Đơn mua thẻ",
     "countOrders": "{{count}} đơn",
     "cards": "{{count}} thẻ",
     "types": {
@@ -86,7 +78,7 @@
     "expiresAt": "Hết hạn",
     "usedAt": "Đã dùng lúc",
     "daysLeft": "còn {{days}} ngày",
-    "redeemNow": "Nạp điểm ngay"
+    "redeemNow": "Nạp vào ví"
   },
   "filter": {
     "title": "Bộ lọc",
@@ -99,16 +91,16 @@
   "typeSelector": {
     "title": "Loại thẻ quà tặng",
     "self": {
-      "label": "Nạp tiền cho bản thân",
-      "description": "Điểm sẽ được cộng vào tài khoản của bạn"
+      "label": "Nạp xu cho tôi",
+      "description": "Xu vào ví ngay khi thanh toán xong"
     },
     "gift": {
-      "label": "Tặng cho người khác",
-      "description": "Gửi thẻ quà tặng đến bạn bè hoặc người thân"
+      "label": "Tặng qua số điện thoại",
+      "description": "Xu vào ví người nhận"
     },
     "buy": {
-      "label": "Mua làm quà tặng",
-      "description": "Nhận mã thẻ, tự chia sẻ cho người khác"
+      "label": "Mua mã thẻ",
+      "description": "Nhận serial + mã để tự gửi đi"
     }
   },
   "checkout": {
@@ -120,7 +112,7 @@
     "cardPrice": "Giá thẻ",
     "quantity": "Số lượng",
     "totalAmount": "Tổng tiền thanh toán",
-    "totalPoints": "Tổng điểm nhận được",
+    "totalPoints": "Xu nhận được",
     "confirmButton": "Xác nhận — {{amount}}",
     "lockType": {
       "self": "Bản thân",
@@ -130,14 +122,14 @@
     "confirm": {
       "title": "Xác nhận đặt hàng thẻ",
       "typeLabel": "Loại",
-      "typeSelf": "Nạp cho bản thân",
-      "typeGift": "Tặng người khác",
-      "typeBuy": "Mua làm quà tặng",
-      "quantityWithRecipients": "{{qty}} thẻ · {{count}} người nhận",
-      "quantityWithCode": "{{qty}} thẻ · Nhận serial+code",
-      "quantity": "{{qty}} thẻ",
+      "typeSelf": "Nạp xu cho tôi",
+      "typeGift": "Tặng qua số điện thoại",
+      "typeBuy": "Mua mã thẻ",
+      "quantityWithRecipients": "{{cards}} · {{count}} người nhận",
+      "quantityWithCode": "{{count}} thẻ · Nhận serial + mã",
+      "quantity": "{{count}} thẻ",
       "totalPayment": "Tổng thanh toán",
-      "pointsEarned": "Điểm nhận được",
+      "pointsEarned": "Xu nhận được",
       "placeOrder": "Đặt hàng"
     },
     "disclaimer": "Thẻ quà tặng sử dụng để thanh toán đồ uống tại hệ thống cửa hàng Trend Coffee & Tea. Không áp dụng cho giao dịch ngoài hệ thống.",
@@ -147,10 +139,12 @@
       "orderFailed": "Đặt hàng thất bại. Vui lòng thử lại.",
       "maxOrderExceeded": "Giá trị đơn hàng vượt mức tối đa {{amount}}",
       "maxPerRecipientExceeded": "Mỗi người nhận vượt mức tối đa {{amount}}"
-    }
+    },
+    "recipientsGet": "Người nhận được",
+    "confirmEmpty": "Xác nhận"
   },
   "redeem": {
-    "title": "Nạp thẻ quà tặng",
+    "title": "Nhập mã",
     "heroTitle": "Nhập thông tin thẻ",
     "heroHint": "Serial và mã thẻ nằm trên mặt sau thẻ quà tặng",
     "serialLabel": "Serial",
@@ -159,12 +153,12 @@
     "codePlaceholder": "Ví dụ: 635657315046",
     "serialRequired": "Nhập serial thẻ",
     "codeRequired": "Nhập mã thẻ",
-    "submitButton": "Nạp điểm",
-    "continueBtn": "Về trang chủ",
+    "submitButton": "Nạp vào ví",
+    "doneBtn": "Xong",
     "success": {
-      "title": "Nạp điểm thành công",
-      "subtitle": "Xu đã được cộng vào tài khoản",
-      "pointsLabel": "Điểm nhận được",
+      "title": "Nạp thẻ thành công",
+      "subtitle": "Xu đã được cộng vào ví",
+      "pointsLabel": "Xu nhận được",
       "pointsValue": "+{{points}} xu",
       "cardName": "Tên thẻ",
       "serial": "Serial",
@@ -183,7 +177,11 @@
     "notFound": "Không tìm thấy đơn hàng",
     "sender": "Người gửi",
     "recipientsSection": "Người nhận",
-    "payNow": "Thanh toán ngay"
+    "payNow": "Thanh toán ngay",
+    "notCharged": "Chưa trừ tiền",
+    "notifyRecipient": "Báo cho người nhận",
+    "notifyMessage": "{{sender}} vừa tặng bạn {{coins}} xu trên app Trend Coffee. Mở app để xem số xu của bạn.",
+    "notifyMessageNote": "Lời nhắn: “{{message}}”"
   },
   "orderSuccess": {
     "title": "Chi tiết đơn hàng",
@@ -196,28 +194,26 @@
     "info": {
       "card": "Thẻ quà tặng",
       "quantity": "Số lượng",
-      "points": "Điểm nhận được",
+      "points": "Xu nhận được",
       "totalPayment": "Tổng thanh toán",
       "quantityValue": "{{count}} thẻ",
-      "pointsValue": "+{{points}} điểm"
+      "pointsValue": "+{{points}} xu"
     },
     "codeHint": "Nhấn vào biểu tượng sao chép để lưu mã",
-    "buyHint": "Chia sẻ serial và mã cho người nhận để họ nạp điểm",
+    "buyHint": "Chia sẻ serial và mã cho người nhận để họ nạp thẻ",
     "codeItem": {
       "serial": "Serial",
       "code": "Mã",
       "expiry": "HSD"
     },
-    "resendSmsSuccess": "Đã gửi lại SMS thành công",
-    "resendSmsFailed": "Gửi lại SMS thất bại",
     "notFound": "Không tìm thấy đơn hàng"
   },
   "selectedSheet": {
-    "pointsPerCard": "+{{points}} điểm / thẻ",
+    "pointsPerCard": "+{{points}} xu / thẻ",
     "pricePerCard": "{{price}} / thẻ",
     "quantity": "Số lượng",
     "totalAmount": "Tổng tiền",
-    "pointsEarned": "Điểm nhận được",
+    "pointsEarned": "Xu nhận được",
     "addToCart": "Thêm vào giỏ"
   },
   "warningDialog": {
@@ -255,11 +251,11 @@
     "successSubtitleCard": "Đơn thẻ quà \"{{cardTitle}}\" đã được thanh toán.",
     "successSubtitleOrder": "Đơn hàng #{{slug}} đã được thanh toán.",
     "viewDetail": "Xem chi tiết đơn",
-    "buyMore": "Mua thêm thẻ",
+    "buyMore": "Mua thẻ",
     "orderInfo": "Chi tiết đơn hàng",
     "cardLabel": "Thẻ quà tặng",
-    "pointsPerCard": "Điểm / thẻ",
-    "pointsValue": "+{{points}} điểm",
+    "pointsPerCard": "Xu / thẻ",
+    "pointsValue": "+{{points}} xu",
     "quantityCards": "{{count}} thẻ",
     "totalAmount": "Tổng tiền",
     "paymentMethodSection": "Phương thức thanh toán",
@@ -273,22 +269,36 @@
     "notPaidYet": "Chưa nhận được thanh toán. Nếu bạn đã chuyển khoản, vui lòng đợi thêm ít phút."
   },
   "recipientForm": {
-    "recipientTitle": "Người nhận {{index}}",
     "phone": "Số điện thoại",
     "phonePlaceholder": "Nhập số điện thoại",
     "searching": "Đang tìm...",
-    "tapToFill": "Nhấn để điền tên",
-    "name": "Tên người nhận",
-    "namePlaceholder": "Họ và tên (tùy chọn)",
-    "quantityLabel": "Số lượng thẻ",
-    "messageLabel": "Lời nhắn",
     "messagePlaceholder": "Lời chúc (tùy chọn)",
     "error": {
       "phone": "Số điện thoại không hợp lệ (10-11 số, bắt đầu bằng 0)",
       "quantity": "Nhập số lượng hợp lệ",
       "quantityMin": "Tối thiểu 1",
-      "messageMax": "Tối đa 200 ký tự"
-    }
+      "messageMax": "Tối đa 200 ký tự",
+      "pickSuggestion": "Vui lòng chọn người nhận từ gợi ý"
+    },
+    "addMessage": "Thêm lời nhắn",
+    "limitNote": "Tối đa {{count}} thẻ mỗi người nhận",
+    "swipeHint": "Vuốt sang trái để xoá",
+    "sheetTitleAdd": "Thêm người nhận",
+    "sheetTitleEdit": "Sửa người nhận",
+    "found": "Có tài khoản Trend",
+    "notFoundTitle": "Chưa có tài khoản Trend",
+    "notFound": "Hãy nhờ người nhận đăng ký app trước, hoặc chọn “Mua mã thẻ” để gửi mã.",
+    "cardsToGift": "Số thẻ tặng",
+    "messageOptional": "Lời nhắn (không bắt buộc)",
+    "save": "Lưu",
+    "duplicate": "Đã có trong danh sách · sửa ở dòng có sẵn",
+    "clearPhone": "Xoá số điện thoại",
+    "recent": "Gần đây",
+    "pickContact": "Chọn từ danh bạ",
+    "contactDenied": "Chưa có quyền danh bạ — nhập số tay",
+    "sendCodeInstead": "Gửi mã thẻ cho số này",
+    "pickNumber": "Chọn số điện thoại",
+    "cancel": "Huỷ"
   },
   "menu": {
     "loadError": "Không thể tải thẻ quà tặng",
@@ -296,5 +306,67 @@
     "empty": "Chưa có thẻ quà tặng nào",
     "loginRequired": "Đăng nhập để xem thẻ quà tặng",
     "login": "Đăng nhập"
+  },
+  "common": {
+    "coinsAmount": "{{amount}} xu"
+  },
+  "wallet": {
+    "buy": "Mua thẻ",
+    "title": "Thẻ quà & Xu",
+    "balance": "Số dư xu",
+    "unit": "xu",
+    "rateHint": "1 xu = 1đ khi thanh toán đơn",
+    "topUp": "Nạp xu",
+    "gift": "Tặng xu",
+    "enterCode": "Nhập mã",
+    "payWithCoins": "Trả bằng xu",
+    "toggleBalance": "Ẩn / hiện số dư",
+    "pendingCard": "Thẻ quà {{value}}",
+    "pending": "Hết hạn sau {{time}}",
+    "pendingMore": "và {{count}} đơn khác",
+    "pay": "Thanh toán",
+    "pendingError": "Không tải được đơn chờ thanh toán",
+    "recent": "Giao dịch gần đây",
+    "seeAll": "Xem tất cả",
+    "recentEmpty": "Chưa có giao dịch xu",
+    "recentError": "Không tải được giao dịch",
+    "cardsSection": "Thẻ & đơn mua",
+    "boughtCodes": "Mã thẻ đã mua",
+    "orders": "Đơn mua thẻ",
+    "pendingCount": "{{count}} chờ thanh toán"
+  },
+  "buy": {
+    "titleSelf": "Nạp xu",
+    "titleGift": "Tặng xu",
+    "denomination": "Chọn mệnh giá",
+    "method": "Cách tặng",
+    "methodWallet": "Gửi vào ví người nhận",
+    "methodWalletDesc": "Xu vào ví người nhận ngay khi thanh toán xong. Người nhận cần có tài khoản Trend.",
+    "methodCode": "Gửi mã thẻ",
+    "methodCodeDesc": "Nhận serial + mã để tự gửi cho bất kỳ ai, kể cả người chưa có tài khoản.",
+    "quantity": "Số lượng",
+    "maxBalanceHint": "Số dư tối đa {{max}} xu",
+    "atCapHint": "Đã tới số dư tối đa — không thêm được thẻ",
+    "overCapHint": "Mệnh giá mờ sẽ làm số dư vượt {{max}} xu",
+    "footerSelf": "+{{coins}} xu vào ví",
+    "footerWallet": "{{cards}} thẻ · {{people}} người nhận",
+    "footerCode": "{{cards}} mã thẻ",
+    "continue": "Tiếp tục",
+    "locked": "Tạm ngưng",
+    "lockedSelf": "Nạp xu đang tạm ngưng",
+    "lockedGift": "Tặng xu đang tạm ngưng",
+    "recipients": "Người nhận",
+    "placeAndPay": "Đặt và lấy mã QR",
+    "qrNote": "Chuyển khoản qua mã QR — có 15 phút để chuyển khoản sau khi đặt",
+    "confirmTitle": "Xác nhận mua thẻ",
+    "cancel": "Huỷ",
+    "error": {
+      "exceedMaxGift": "Một người nhận đã chạm số dư tối đa — giảm số thẻ",
+      "exceedMaxSelf": "Số dư sẽ vượt mức tối đa — giảm số thẻ"
+    },
+    "totalLabel": "Tổng thanh toán",
+    "balanceNow": "Số dư hiện tại",
+    "coinsUnit": "{{value}} xu",
+    "pickPrompt": "Chọn mệnh giá bên dưới"
   }
 }

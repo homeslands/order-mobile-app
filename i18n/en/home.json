@@ -20,7 +20,7 @@
       "hello": "Hello"
     },
     "actions": {
-      "giftCardRedeem": "Redeem gift card",
+      "giftCardRedeem": "Enter code",
       "orderHistory": "Order history",
       "order": "Order",
       "hotline": "Contact",
@@ -31,7 +31,7 @@
       "points": "Loyalty points",
       "loginCta": "Sign in to see your coins and points",
       "coinUnit": "coins",
-      "coinHistory": "Coin history",
+      "coinWallet": "View wallet",
       "viewPoints": "View",
       "hide": "Hide balance",
       "show": "Show balance",
@@ -44,6 +44,12 @@
       "smoothie": "Smoothie",
       "food": "Food"
     },
-    "utilities": "Utilities"
+    "utilities": "Utilities",
+    "recentOrders": {
+      "title": "Recent orders",
+      "seeAll": "See all",
+      "error": "Couldn't load orders",
+      "untitled": "Order"
+    }
   }
 }

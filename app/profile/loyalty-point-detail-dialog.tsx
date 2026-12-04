@@ -1,6 +1,8 @@
 /**
- * LoyaltyPointDetailSheet — ZaloPay-style chi tiết giao dịch điểm tích lũy.
- * Hero căn giữa → info card → order section → nút xem chi tiết
+ * LoyaltyPointDetailSheet — chi tiết giao dịch điểm tích luỹ, khớp danh sách
+ * mới (màn điểm tích luỹ): phần đầu căn giữa (icon / dấu / màu theo loại lấy
+ * cùng nguồn với dòng danh sách) → nhóm thông tin kẻ thụt kiểu iOS → đơn hàng
+ * liên quan → nút xem chi tiết đơn.
  */
 import {
   BottomSheetBackdrop,
@@ -8,16 +10,9 @@ import {
   BottomSheetModal,
   BottomSheetScrollView,
 } from '@gorhom/bottom-sheet'
+import { useQueryClient } from '@tanstack/react-query'
 import dayjs from 'dayjs'
-import {
-  Check,
-  Clock,
-  Clipboard as ClipboardIcon,
-  Coins,
-  RefreshCw,
-  TrendingDown,
-  TrendingUp,
-} from 'lucide-react-native'
+import { Check, Clipboard as ClipboardIcon } from 'lucide-react-native'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -25,13 +20,23 @@ import {
   Clipboard,
   Pressable,
   StyleSheet,
+  TouchableOpacity,
   useColorScheme,
   View,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useQueryClient } from '@tanstack/react-query'
 
 import { getOrderBySlug } from '@/api'
+import { loyaltyTxLook } from '@/components/loyalty-point/loyalty-tx-row'
+import { orderStatusBg } from '@/components/order-history/order-status-badge'
+import {
+  DetailGroup,
+  DetailHero,
+  DetailRow,
+  StatusPill,
+} from '@/components/ui/detail-sheet-parts'
+import { GlassSheetBackground } from '@/components/ui/glass-sheet-background'
+import { Text } from '@/components/ui/text'
 import {
   colors,
   LoyaltyPointHistoryType,
@@ -40,76 +45,29 @@ import {
 import { useOrderBySlug } from '@/hooks/use-order'
 import { usePrimaryColor } from '@/hooks/use-primary-color'
 import { navigateNative } from '@/lib/navigation'
+import type { OrderHistoryStatus } from '@/lib/order-history-status'
 import type { ILoyaltyPointHistory } from '@/types'
 import { OrderStatus, OrderTypeEnum, type IOrderDetail } from '@/types'
 import { formatCurrency, formatPoints } from '@/utils'
-import { GlassSheetBackground } from '@/components/ui/glass-sheet-background'
-import { Text } from '@/components/ui/text'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const SNAP_POINTS = ['80%']
 
-const TYPE_CFG = {
-  [LoyaltyPointHistoryType.ADD]: {
-    color: '#16a34a',
-    darkColor: colors.success.dark,
-    bgL: colors.success.iconBgLight,
-    bgD: colors.success.iconBgDark,
-    prefix: '+',
-    Icon: TrendingUp,
-  },
-  [LoyaltyPointHistoryType.USE]: {
-    color: colors.destructive.dark,
-    darkColor: colors.destructive.light,
-    bgL: '#fee2e2',
-    bgD: '#7f1d1d',
-    prefix: '-',
-    Icon: TrendingDown,
-  },
-  [LoyaltyPointHistoryType.RESERVE]: {
-    color: colors.gray[500],
-    darkColor: colors.gray[400],
-    bgL: colors.gray[200],
-    bgD: colors.border.dark,
-    prefix: '-',
-    Icon: Clock,
-  },
-  [LoyaltyPointHistoryType.REFUND]: {
-    color: colors.warning.textLight,
-    darkColor: colors.warning.dark,
-    bgL: colors.warning.iconBgLight,
-    bgD: colors.warning.iconBgDark,
-    prefix: '+',
-    Icon: RefreshCw,
-  },
-} as const
+const TYPE_LABEL_KEY: Record<string, string> = {
+  [LoyaltyPointHistoryType.ADD]: 'profile.points.add',
+  [LoyaltyPointHistoryType.USE]: 'profile.points.use',
+  [LoyaltyPointHistoryType.RESERVE]: 'profile.points.reserve',
+  [LoyaltyPointHistoryType.REFUND]: 'profile.points.refund',
+}
 
-function getOrderStatusColors(
-  isDark: boolean,
-): Record<string, { bg: string; text: string }> {
-  return {
-    [OrderStatus.PAID]: {
-      bg: isDark ? '#14532d' : colors.success.iconBgLight,
-      text: isDark ? '#86efac' : '#16a34a',
-    },
-    [OrderStatus.COMPLETED]: {
-      bg: isDark ? '#14532d' : colors.success.iconBgLight,
-      text: isDark ? '#86efac' : '#16a34a',
-    },
-    [OrderStatus.PENDING]: {
-      bg: isDark ? colors.warning.iconBgDark : colors.warning.iconBgLight,
-      text: isDark ? colors.warning.textDark : colors.warning.textLight,
-    },
-    [OrderStatus.SHIPPING]: {
-      bg: isDark ? '#1e3a5f' : '#dbeafe',
-      text: isDark ? '#93c5fd' : '#1d4ed8',
-    },
-    [OrderStatus.FAILED]: {
-      bg: isDark ? '#7f1d1d' : '#fee2e2',
-      text: isDark ? '#fca5a5' : colors.destructive.dark,
-    },
-  }
+// Trạng thái đơn → bốn mức màu của nhãn trạng thái đơn (order-status-badge)
+const ORDER_STATUS_TONE: Record<string, OrderHistoryStatus> = {
+  [OrderStatus.PAID]: 'completed',
+  [OrderStatus.COMPLETED]: 'completed',
+  [OrderStatus.PENDING]: 'unpaid',
+  [OrderStatus.SHIPPING]: 'paid',
+  [OrderStatus.FAILED]: 'failed',
 }
 
 // ─── CopyableInline ───────────────────────────────────────────────────────────
@@ -125,6 +83,7 @@ function CopyableInline({
 }) {
   const [copied, setCopied] = useState(false)
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
   const handleCopy = useCallback(() => {
     Clipboard.setString(value)
     setCopied(true)
@@ -134,6 +93,7 @@ function CopyableInline({
       copyTimerRef.current = null
     }, 1500)
   }, [value])
+
   useEffect(() => {
     return () => {
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
@@ -141,56 +101,24 @@ function CopyableInline({
   }, [])
 
   return (
-    <View style={ci.row}>
-      <Text style={[ci.val, { color: textColor }]} numberOfLines={1}>
+    <View style={s.copyRow}>
+      <Text
+        className="font-sans-semibold"
+        style={[s.rowVal, { color: textColor }]}
+        numberOfLines={1}
+      >
         {value}
       </Text>
       <Pressable onPress={handleCopy} hitSlop={10}>
         {copied ? (
-          <Check size={13} color={colors.success.light} />
+          <Check size={14} color={colors.success.solid} />
         ) : (
-          <ClipboardIcon size={13} color={primaryColor} />
+          <ClipboardIcon size={14} color={primaryColor} />
         )}
       </Pressable>
     </View>
   )
 }
-
-const ci = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  val: { fontSize: 13, fontWeight: '600' },
-})
-
-// ─── InfoRow ──────────────────────────────────────────────────────────────────
-
-function InfoRow({
-  label,
-  subColor,
-  children,
-}: {
-  label: string
-  subColor: string
-  children: React.ReactNode
-}) {
-  return (
-    <View style={ir.row}>
-      <Text style={[ir.label, { color: subColor }]}>{label}</Text>
-      <View style={ir.right}>{children}</View>
-    </View>
-  )
-}
-
-const ir = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 13,
-    paddingHorizontal: 16,
-  },
-  label: { fontSize: 13 },
-  right: { flexShrink: 1, marginLeft: 12, alignItems: 'flex-end' },
-})
 
 // ─── OrderItemRow ─────────────────────────────────────────────────────────────
 
@@ -206,33 +134,20 @@ const OrderItemRow = memo(function OrderItemRow({
   const productName = item.variant?.product?.name ?? '—'
   const sizeName = item.variant?.size?.name ?? ''
   const label = sizeName ? `${productName} (${sizeName})` : productName
-
   return (
-    <View style={oi.row}>
-      <Text style={[oi.dot, { color: subColor }]}>·</Text>
-      <Text style={[oi.name, { color: textColor }]} numberOfLines={1}>
+    <View style={s.itemRow}>
+      <Text style={[s.itemName, { color: textColor }]} numberOfLines={1}>
         {label}
       </Text>
-      <Text style={[oi.qty, { color: subColor }]}>×{item.quantity}</Text>
-      <Text style={[oi.price, { color: textColor }]}>
+      <Text style={[s.itemQty, { color: subColor }]}>×{item.quantity}</Text>
+      <Text
+        className="font-sans-semibold"
+        style={[s.itemPrice, { color: textColor }]}
+      >
         {formatCurrency(item.subtotal)}
       </Text>
     </View>
   )
-})
-
-const oi = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 16,
-    paddingVertical: 3,
-  },
-  dot: { fontSize: 13, width: 10 },
-  name: { flex: 1, fontSize: 13 },
-  qty: { fontSize: 12, minWidth: 26, textAlign: 'right' },
-  price: { fontSize: 13, fontWeight: '600', minWidth: 70, textAlign: 'right' },
 })
 
 // ─── Props ────────────────────────────────────────────────────────────────────
@@ -301,34 +216,19 @@ export const LoyaltyPointDetailHistoryDialog = memo(
       )
     }, [orderSlug, queryClient, handleClose])
 
-    // ── Derived ──────────────────────────────────────────────────────────────────
-    const cfg = history
-      ? (TYPE_CFG[history.type as LoyaltyPointHistoryType] ??
-        TYPE_CFG[LoyaltyPointHistoryType.ADD])
-      : TYPE_CFG[LoyaltyPointHistoryType.ADD]
+    // ── Derived ──────────────────────────────────────────────────────────────
 
-    const typeColor = isDark ? cfg.darkColor : cfg.color
-    const iconBg = isDark ? cfg.bgD : cfg.bgL
-    const textColor = isDark ? colors.gray[50] : colors.gray[900]
+    // Cùng icon / dấu / màu với dòng ở danh sách điểm
+    const look = loyaltyTxLook(history?.type ?? '', isDark)
+    const textColor = isDark ? colors.foreground.dark : colors.foreground.light
     const subColor = isDark ? colors.gray[400] : colors.gray[500]
-    const borderColor = isDark ? colors.border.dark : colors.gray[200]
-    const cardBg = isDark ? colors.background.dark : colors.gray[50]
-
-    const TypeIcon = cfg.Icon
 
     const formattedDate = useMemo(
       () => (history ? dayjs(history.date).format('HH:mm · DD/MM/YYYY') : '—'),
       [history],
     )
-
     const typeLabel = useMemo(() => {
-      const map: Record<string, string> = {
-        [LoyaltyPointHistoryType.ADD]: 'profile.points.add',
-        [LoyaltyPointHistoryType.USE]: 'profile.points.use',
-        [LoyaltyPointHistoryType.RESERVE]: 'profile.points.reserve',
-        [LoyaltyPointHistoryType.REFUND]: 'profile.points.refund',
-      }
-      const key = history?.type ? map[history.type] : undefined
+      const key = history?.type ? TYPE_LABEL_KEY[history.type] : undefined
       return key ? t(key) : (history?.type ?? '—')
     }, [history, t])
 
@@ -336,21 +236,23 @@ export const LoyaltyPointDetailHistoryDialog = memo(
     const hasOrder = !!orderSlug
     const orderItems = order?.orderItems ?? []
 
-    const orderStatusCfg = useMemo(() => {
+    const orderStatus = useMemo(() => {
       if (!order) return null
-      const statusColors = getOrderStatusColors(isDark)
-      const cfg = statusColors[order.status]
-      const statusLabelMap: Record<string, string> = {
-        [OrderStatus.PAID]: t('profile.orderStatus.completed'),
-        [OrderStatus.COMPLETED]: t('profile.orderStatus.completed'),
-        [OrderStatus.PENDING]: t('profile.orderStatus.pending'),
-        [OrderStatus.SHIPPING]: t('profile.orderStatus.shipping'),
-        [OrderStatus.FAILED]: t('profile.orderStatus.failed'),
+      const labelKey: Record<string, string> = {
+        [OrderStatus.PAID]: 'profile.orderStatus.completed',
+        [OrderStatus.COMPLETED]: 'profile.orderStatus.completed',
+        [OrderStatus.PENDING]: 'profile.orderStatus.pending',
+        [OrderStatus.SHIPPING]: 'profile.orderStatus.shipping',
+        [OrderStatus.FAILED]: 'profile.orderStatus.failed',
       }
-      return cfg
-        ? { ...cfg, label: statusLabelMap[order.status] ?? order.status }
-        : { bg: cardBg, text: subColor, label: order.status }
-    }, [order, isDark, t, cardBg, subColor])
+      const tone = ORDER_STATUS_TONE[order.status]
+      return {
+        label: labelKey[order.status]
+          ? t(labelKey[order.status])
+          : order.status,
+        color: tone ? orderStatusBg(tone) : subColor,
+      }
+    }, [order, t, subColor])
 
     const orderTypeLabel = useMemo(() => {
       if (!order) return ''
@@ -361,6 +263,14 @@ export const LoyaltyPointDetailHistoryDialog = memo(
       }
       return typeMap[order.type] ?? order.type
     }, [order, t])
+
+    const statusColor = isPending
+      ? isDark
+        ? colors.warning.textDark
+        : colors.warning.textLight
+      : isDark
+        ? colors.success.dark
+        : colors.success.solid
 
     return (
       <BottomSheetModal
@@ -386,151 +296,87 @@ export const LoyaltyPointDetailHistoryDialog = memo(
             />
           ) : (
             <>
-              {/* ── Hero — căn giữa ────────────────────────────────────── */}
-              <View style={s.hero}>
-                <View style={[s.heroCircle, { backgroundColor: iconBg }]}>
-                  <TypeIcon size={26} color={typeColor} />
-                </View>
-                <Text style={[s.heroTitle, { color: textColor }]}>
-                  {typeLabel}
-                </Text>
-                <Text style={[s.heroAmount, { color: typeColor }]}>
-                  {cfg.prefix}
-                  {formatPoints(history.points)} {t('profile.points.point')}
-                </Text>
-                <Text style={[s.heroSub, { color: subColor }]}>
-                  <Coins size={12} color={subColor} />{' '}
-                  {t('profile.points.lastPoints')}:{' '}
-                  {formatPoints(history.lastPoints)} {t('profile.points.point')}
-                </Text>
-              </View>
+              <DetailHero
+                Icon={look.Icon}
+                color={look.color}
+                title={typeLabel}
+                amount={`${look.sign}${formatPoints(Math.abs(history.points))} ${t(
+                  'profile.points.point',
+                  { count: history.points },
+                )}`}
+                sub={`${t('profile.points.lastPoints')}: ${formatPoints(
+                  history.lastPoints,
+                )} ${t('profile.points.point', { count: history.lastPoints })}`}
+                isDark={isDark}
+              />
 
-              {/* ── Info card ──────────────────────────────────────────── */}
-              <View style={[s.card, { backgroundColor: cardBg, borderColor }]}>
-                {/* Trạng thái */}
-                <InfoRow label={t('profile.points.status')} subColor={subColor}>
-                  <View
-                    style={[
-                      s.badge,
-                      {
-                        backgroundColor: isPending
-                          ? isDark
-                            ? colors.warning.iconBgDark
-                            : colors.warning.iconBgLight
-                          : isDark
-                            ? colors.success.iconBgDark
-                            : colors.success.iconBgLight,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        s.badgeText,
-                        {
-                          color: isPending
-                            ? isDark
-                              ? colors.warning.textDark
-                              : colors.warning.textLight
-                            : isDark
-                              ? '#86efac'
-                              : '#16a34a',
-                        },
-                      ]}
-                    >
-                      {isPending
-                        ? t('profile.points.pendingStatus')
-                        : t('profile.points.confirmedStatus')}
-                    </Text>
-                  </View>
-                </InfoRow>
-
-                <View style={[s.divider, { backgroundColor: borderColor }]} />
-
-                {/* Ngày giao dịch */}
-                <InfoRow
-                  label={t('profile.points.transactionDate')}
-                  subColor={subColor}
+              <DetailGroup isDark={isDark}>
+                <DetailRow
+                  label={t('profile.points.status')}
+                  first
+                  isDark={isDark}
                 >
-                  <Text style={[s.rowVal, { color: textColor }]}>
+                  <StatusPill
+                    label={
+                      isPending
+                        ? t('profile.points.pendingStatus')
+                        : t('profile.points.confirmedStatus')
+                    }
+                    color={statusColor}
+                  />
+                </DetailRow>
+                <DetailRow
+                  label={t('profile.points.transactionDate')}
+                  isDark={isDark}
+                >
+                  <Text
+                    className="font-sans-semibold"
+                    style={[s.rowVal, { color: textColor }]}
+                  >
                     {formattedDate}
                   </Text>
-                </InfoRow>
-
-                {/* Mã đơn hàng */}
+                </DetailRow>
                 {hasOrder && (
-                  <>
-                    <View
-                      style={[s.divider, { backgroundColor: borderColor }]}
+                  <DetailRow
+                    label={t('profile.points.orderSlug')}
+                    isDark={isDark}
+                  >
+                    <CopyableInline
+                      value={orderSlug}
+                      primaryColor={primaryColor}
+                      textColor={textColor}
                     />
-                    <InfoRow
-                      label={t('profile.points.orderSlug')}
-                      subColor={subColor}
-                    >
-                      <CopyableInline
-                        value={orderSlug}
-                        primaryColor={primaryColor}
-                        textColor={textColor}
-                      />
-                    </InfoRow>
-                  </>
+                  </DetailRow>
                 )}
-              </View>
+              </DetailGroup>
 
-              {/* ── Order section ──────────────────────────────────────── */}
               {hasOrder && (
                 <>
-                  <Text style={[s.sectionTitle, { color: subColor }]}>
+                  <Text
+                    className="font-sans-semibold"
+                    style={[s.sectionTitle, { color: textColor }]}
+                  >
                     {t('profile.points.relatedOrder')}
                   </Text>
-
                   {loadingOrder ? (
-                    <View
-                      style={[s.card, { backgroundColor: cardBg, borderColor }]}
-                    >
+                    <DetailGroup isDark={isDark}>
                       <ActivityIndicator
                         size="small"
                         color={primaryColor}
-                        style={{ paddingVertical: 16 }}
+                        style={s.loading}
                       />
-                    </View>
-                  ) : order && orderStatusCfg ? (
+                    </DetailGroup>
+                  ) : order && orderStatus ? (
                     <>
-                      <View
-                        style={[
-                          s.card,
-                          { backgroundColor: cardBg, borderColor },
-                        ]}
-                      >
-                        {/* Order header */}
-                        <View
-                          style={[
-                            s.orderHeader,
-                            { borderBottomColor: borderColor },
-                          ]}
-                        >
-                          <Text style={[s.orderType, { color: subColor }]}>
-                            {orderTypeLabel}
-                          </Text>
-                          <View
-                            style={[
-                              s.badge,
-                              { backgroundColor: orderStatusCfg.bg },
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                s.badgeText,
-                                { color: orderStatusCfg.text },
-                              ]}
-                            >
-                              {orderStatusCfg.label}
-                            </Text>
-                          </View>
-                        </View>
-
-                        {/* Items */}
+                      <DetailGroup isDark={isDark}>
+                        <DetailRow label={orderTypeLabel} first isDark={isDark}>
+                          <StatusPill
+                            label={orderStatus.label}
+                            color={orderStatus.color}
+                          />
+                        </DetailRow>
                         {orderItems.length > 0 && (
-                          <View style={s.itemsWrap}>
+                          <View style={s.items}>
                             {orderItems.map((item) => (
                               <OrderItemRow
                                 key={item.slug}
@@ -541,74 +387,65 @@ export const LoyaltyPointDetailHistoryDialog = memo(
                             ))}
                           </View>
                         )}
-
-                        <View
-                          style={[s.divider, { backgroundColor: borderColor }]}
-                        />
-
-                        {/* Total */}
-                        <InfoRow
+                        <DetailRow
                           label={t('profile.points.orderTotal')}
-                          subColor={subColor}
+                          isDark={isDark}
                         >
-                          <Text style={[s.rowVal, { color: textColor }]}>
+                          <Text
+                            className="font-sans-semibold"
+                            style={[s.rowVal, { color: textColor }]}
+                          >
                             {formatCurrency(order.subtotal)}
                           </Text>
-                        </InfoRow>
-
+                        </DetailRow>
                         {(order.accumulatedPointsToUse ?? 0) > 0 && (
-                          <>
-                            <View
+                          <DetailRow
+                            label={t('profile.points.pointsUsedInOrder')}
+                            isDark={isDark}
+                          >
+                            {/* Nhãn là "Điểm đã dùng" — hiện điểm, không tiền */}
+                            <Text
+                              className="font-sans-semibold"
                               style={[
-                                s.divider,
-                                { backgroundColor: borderColor },
+                                s.rowVal,
+                                {
+                                  color: isDark
+                                    ? colors.destructive.dark
+                                    : colors.destructive.light,
+                                },
                               ]}
-                            />
-                            <InfoRow
-                              label={t('profile.points.pointsUsedInOrder')}
-                              subColor={subColor}
                             >
-                              <Text
-                                style={[
-                                  s.rowVal,
-                                  {
-                                    color: isDark
-                                      ? colors.destructive.light
-                                      : colors.destructive.dark,
-                                  },
-                                ]}
-                              >
-                                -{formatCurrency(order.accumulatedPointsToUse)}
-                              </Text>
-                            </InfoRow>
-                          </>
+                              −{formatPoints(order.accumulatedPointsToUse)}{' '}
+                              {t('profile.points.point', {
+                                count: order.accumulatedPointsToUse,
+                              })}
+                            </Text>
+                          </DetailRow>
                         )}
-                      </View>
+                      </DetailGroup>
 
-                      {/* View detail button */}
-                      <Pressable
+                      {/* Style tĩnh — Pressable style dạng hàm mất bố cục
+                          trên máy thật */}
+                      <TouchableOpacity
                         onPress={handleViewOrder}
-                        style={({ pressed }) => [
-                          s.viewBtn,
-                          {
-                            borderColor: primaryColor,
-                            opacity: pressed ? 0.7 : 1,
-                          },
-                        ]}
+                        activeOpacity={0.7}
+                        accessibilityRole="button"
+                        style={[s.viewBtn, { borderColor: primaryColor }]}
                       >
-                        <Text style={[s.viewBtnText, { color: primaryColor }]}>
+                        <Text
+                          className="font-sans-semibold"
+                          style={[s.viewBtnText, { color: primaryColor }]}
+                        >
                           {t('profile.points.viewOrderDetail')}
                         </Text>
-                      </Pressable>
+                      </TouchableOpacity>
                     </>
                   ) : (
-                    <View
-                      style={[s.card, { backgroundColor: cardBg, borderColor }]}
-                    >
+                    <DetailGroup isDark={isDark}>
                       <Text style={[s.notFound, { color: subColor }]}>
                         {t('profile.points.orderNotFound')}
                       </Text>
-                    </View>
+                    </DetailGroup>
                   )}
                 </>
               )}
@@ -624,72 +461,22 @@ export const LoyaltyPointDetailHistoryDialog = memo(
 
 const s = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 8, gap: 12 },
-
-  // Hero
-  hero: { alignItems: 'center', paddingVertical: 20, gap: 6 },
-  heroCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
-  },
-  heroTitle: { fontSize: 15, fontWeight: '600' },
-  heroAmount: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
-  heroSub: { fontSize: 12 },
-
-  // Card
-  card: { borderRadius: 14, borderWidth: 1, overflow: 'hidden' },
-  divider: { height: StyleSheet.hairlineWidth },
-
-  // Info rows
-  rowVal: { fontSize: 13, fontWeight: '600' },
-
-  // Badge
-  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
-  badgeText: { fontSize: 11, fontWeight: '700' },
-
-  // Section
-  sectionTitle: {
-    fontSize: 11,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    paddingHorizontal: 4,
-  },
-
-  // Order header
-  orderHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  orderType: { fontSize: 12 },
-
-  // Order items
-  itemsWrap: { paddingVertical: 8 },
-
-  // Not found
-  notFound: {
-    fontSize: 13,
-    textAlign: 'center',
-    paddingVertical: 16,
-    paddingHorizontal: 16,
-  },
-
-  // View order button
+  rowVal: { fontSize: 14 },
+  copyRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  sectionTitle: { fontSize: 16, marginTop: 8 },
+  loading: { paddingVertical: 16 },
+  items: { paddingHorizontal: 16, paddingBottom: 10, gap: 6 },
+  itemRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  itemName: { flex: 1, fontSize: 13 },
+  itemQty: { fontSize: 12, minWidth: 26, textAlign: 'right' },
+  itemPrice: { fontSize: 13, minWidth: 70, textAlign: 'right' },
+  notFound: { fontSize: 13, textAlign: 'center', paddingVertical: 16 },
   viewBtn: {
-    flexDirection: 'row',
+    minHeight: 46,
+    borderRadius: 14,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    height: 46,
-    borderRadius: 12,
-    borderWidth: 1,
   },
-  viewBtnText: { fontSize: 14, fontWeight: '600' },
+  viewBtnText: { fontSize: 15 },
 })

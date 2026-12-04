@@ -26,6 +26,7 @@ import {
   HighlightMenuCarousel,
   HomeActionGrid,
   HomeGreeting,
+  RecentOrders,
   SwiperBanner,
 } from '@/components/home'
 import { TabScreenLayout, useTabBarBottomPadding } from '@/components/layout'
@@ -123,6 +124,7 @@ export default function HomeScreen() {
         queryKey: [QUERYKEY.profile, 'balance'],
       }),
       queryClient.invalidateQueries({ queryKey: [QUERYKEY.loyaltyPoints] }),
+      queryClient.invalidateQueries({ queryKey: ['orders', 'history'] }),
     ])
     setRefreshing(false)
   }, [refetchBanners, queryClient])
@@ -195,7 +197,10 @@ export default function HomeScreen() {
         <BalanceCard />
         <HomeActionGrid />
 
-        {/* 5. Sản phẩm nổi bật */}
+        {/* 5. Đơn hàng gần đây — chung kiểu dòng với giao dịch xu ở ví */}
+        <RecentOrders ready={ready} />
+
+        {/* 6. Sản phẩm nổi bật */}
         {ready && (
           <Animated.View
             style={s.sectionSpacing}

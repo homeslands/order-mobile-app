@@ -1,10 +1,4 @@
-import {
-  Clock,
-  Coins,
-  RefreshCw,
-  TrendingDown,
-  TrendingUp,
-} from 'lucide-react-native'
+import { Clock, RefreshCw, TrendingDown, TrendingUp } from 'lucide-react-native'
 import { memo, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Pressable, StyleSheet, View } from 'react-native'
@@ -111,7 +105,6 @@ function areEqual(
 export const LoyaltyPointTransactionCard = memo(
   function LoyaltyPointTransactionCard({
     item,
-    primaryColor,
     isDark,
     onPress,
   }: LoyaltyPointTransactionCardProps) {
@@ -188,7 +181,7 @@ export const LoyaltyPointTransactionCard = memo(
               ]}
             >
               <Text style={[s.pendingText, { color: subColor }]}>
-                {t('profile.points.pending')}
+                {t('profile.points.pendingStatus')}
               </Text>
             </View>
           )}
@@ -202,11 +195,12 @@ export const LoyaltyPointTransactionCard = memo(
         </View>
 
         {/* Points */}
+        {/* Không thêm icon xu — icon loại giao dịch ở hàng trên đã đủ */}
         <View style={s.pointsRow}>
-          <Coins size={15} color={pointsColor} />
           <Text style={[s.pointsText, { color: pointsColor }]}>
             {cfg.prefix}
-            {formatPoints(item.points)} {t('profile.points.point')}
+            {formatPoints(item.points)}{' '}
+            {t('profile.points.point', { count: item.points })}
           </Text>
         </View>
 
@@ -216,7 +210,8 @@ export const LoyaltyPointTransactionCard = memo(
             {t('profile.points.lastPoints')}:{' '}
           </Text>
           <Text style={[s.infoVal, { color: textColor }]}>
-            {formatPoints(item.lastPoints)} {t('profile.points.point')}
+            {formatPoints(item.lastPoints)}{' '}
+            {t('profile.points.point', { count: item.lastPoints })}
           </Text>
         </View>
 
@@ -226,10 +221,8 @@ export const LoyaltyPointTransactionCard = memo(
             <Text style={[s.infoLabel, { color: subColor }]}>
               {t('profile.points.orderSlug')}:{' '}
             </Text>
-            <Text
-              style={[s.infoVal, { color: primaryColor }]}
-              numberOfLines={1}
-            >
+            {/* Màu chữ thường — màu cam trông như link nhưng bấm không mở đơn */}
+            <Text style={[s.infoVal, { color: textColor }]} numberOfLines={1}>
               {item.orderSlug}
             </Text>
           </View>

@@ -18,7 +18,7 @@
     "backToMenu": "Back to menu"
   },
   "qrGenerate": {
-    "title": "Pay with Points",
+    "title": "Pay with coins",
     "generating": "Generating QR...",
     "expiresIn": "Expires in",
     "retry": "Retry",

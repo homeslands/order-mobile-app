@@ -3,7 +3,6 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 
 import { IUserInfo, IUserStore } from '@/types'
 import { createSafeStorage } from '@/utils/storage'
-import { useGiftCardStore } from './gift-card.store'
 
 export const useUserStore = create<IUserStore>()(
   persist(
@@ -26,7 +25,6 @@ export const useUserStore = create<IUserStore>()(
         // Clear deviceToken so the next login re-registers FCM for the new account.
         // If this is omitted, token === storedToken on next login → registration skipped.
         set({ userInfo: null, deviceToken: null })
-        useGiftCardStore.getState().clearGiftCard(false)
       },
       setIsVerifyingEmail: (isVerifyingEmail: boolean) =>
         set({ isVerifyingEmail }),

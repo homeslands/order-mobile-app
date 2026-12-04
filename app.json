@@ -61,6 +61,12 @@
         }
       ],
       [
+        "expo-contacts",
+        {
+          "contactsPermission": "Ứng dụng dùng danh bạ để bạn chọn số điện thoại người nhận thẻ quà."
+        }
+      ],
+      [
         "expo-local-authentication",
         {
           "faceIDPermission": "Ứng dụng dùng Face ID để bạn đăng nhập nhanh mà không cần nhập mật khẩu."

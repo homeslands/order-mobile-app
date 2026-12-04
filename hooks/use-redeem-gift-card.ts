@@ -26,6 +26,14 @@ export const useRedeemGiftCard = () => {
       void queryClient.invalidateQueries({
         queryKey: [QUERYKEY.profile, 'balance', variables.userSlug],
       })
+      // Ví xu (số dư + lịch sử) và chi tiết thẻ — để trong cache thì ví xu
+      // còn số dư cũ, thẻ vừa nạp vẫn hiện "Khả dụng" + nút nạp
+      void queryClient.invalidateQueries({
+        queryKey: [QUERYKEY.pointTransactions],
+      })
+      void queryClient.invalidateQueries({
+        queryKey: [QUERYKEY.giftCardDetail],
+      })
     },
   })
 }
