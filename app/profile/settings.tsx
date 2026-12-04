@@ -14,13 +14,14 @@ import {
   KeyRound,
   Languages,
   ScanFace,
+  Sparkles,
   SunMoon,
   Trash2,
   Type,
 } from 'lucide-react-native'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Alert, ScrollView, View, useColorScheme } from 'react-native'
+import { Alert, ScrollView, Switch, View, useColorScheme } from 'react-native'
 
 import { FloatingHeader } from '@/components/navigation'
 import {
@@ -42,6 +43,8 @@ import {
 } from '@/lib/biometric-login'
 import { endSession } from '@/lib/end-session'
 import { useUserStore } from '@/stores'
+import { useSeasonalEffectsStore } from '@/stores/seasonal-effects.store'
+import { useSeasonalThemeStore } from '@/stores/seasonal-theme.store'
 
 /** Màu chip icon — giữ đúng màu từng mục đã dùng ở màn Tài khoản. */
 const ICON_COLORS = {
@@ -57,6 +60,19 @@ export default function SettingsScreen() {
   const userPhone = useUserStore((s) => s.userInfo?.phonenumber)
   const isLoggedIn = useUserStore((s) => !!s.userInfo)
   const { t: tAuth } = useTranslation('auth')
+  // Trong mùa lễ thì luôn hiện công tắc (kể cả khi đã tắt — để bật lại)
+  const hasSeasonalTheme = useSeasonalThemeStore(
+    (s) => s.seasonThemeId !== null,
+  )
+  const effectsEnabled = useSeasonalEffectsStore((s) => s.effectsEnabled)
+  const toggleEffects = useCallback(() => {
+    const { effectsEnabled: current, setEffectsEnabled } =
+      useSeasonalEffectsStore.getState()
+    setEffectsEnabled(!current)
+  }, [])
+  const setEffects = useCallback((on: boolean) => {
+    useSeasonalEffectsStore.getState().setEffectsEnabled(on)
+  }, [])
 
   // Đăng nhập bằng Face ID/vân tay: chỉ hiện khi đang bật cho ĐÚNG tài khoản
   // này. Bật ở lời mời sau khi đăng nhập bằng mật khẩu, ở đây chỉ để tắt.
@@ -188,6 +204,31 @@ export default function SettingsScreen() {
             textColor={theme.text}
             textMuted={theme.textMuted}
           />
+          {hasSeasonalTheme ? (
+            <>
+              {divider}
+              <ProfileMenuItem
+                icon={Sparkles}
+                iconColor={ICON_COLORS.teal}
+                title={t('profile.seasonalEffects.title', 'Hiệu ứng lễ hội')}
+                onPress={toggleEffects}
+                accessory={
+                  <Switch
+                    testID="seasonal-effects-switch"
+                    value={effectsEnabled}
+                    onValueChange={setEffects}
+                    trackColor={{ true: primaryColor }}
+                    accessibilityLabel={t(
+                      'profile.seasonalEffects.title',
+                      'Hiệu ứng lễ hội',
+                    )}
+                  />
+                }
+                textColor={theme.text}
+                textMuted={theme.textMuted}
+              />
+            </>
+          ) : null}
           {isLoggedIn ? (
             <>
               {divider}

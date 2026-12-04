@@ -103,4 +103,10 @@ describe('HomeGreeting', () => {
     expect(bell.width).toBeGreaterThanOrEqual(44)
     expect(bell.height).toBeGreaterThanOrEqual(44)
   })
+
+  it('GR6 showBell={false}: không có chuông (chuông nằm trong hero)', () => {
+    render(<HomeGreeting showBell={false} />)
+    expect(screen.queryByTestId('home-bell')).toBeNull()
+    expect(screen.queryByText('[BELL]')).toBeNull()
+  })
 })

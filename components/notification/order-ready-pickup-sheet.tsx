@@ -37,6 +37,7 @@ import {
   useOrderReadyQueue,
   type PendingOrder,
 } from '@/hooks/use-order-ready-queue'
+import { useSeasonalThemeKey } from '@/hooks/use-seasonal-theme-key'
 import { navigateNative, scheduleTransitionTask } from '@/lib/navigation'
 import { showToastInternal } from '@/providers/toast-provider'
 import { GlassSheetBackground } from '@/components/ui/glass-sheet-background'
@@ -51,6 +52,7 @@ const NEXT_ORDER_DELAY_MS = 400
 export const OrderReadyPickupSheet = memo(function OrderReadyPickupSheet() {
   const pathname = usePathname()
   const isDark = useColorScheme() === 'dark'
+  const themeKey = useSeasonalThemeKey()
   const { bottom: bottomInset } = useSafeAreaInsets()
 
   const { activeOrder, pendingCount, markDone, suppressFor } =
@@ -161,6 +163,7 @@ export const OrderReadyPickupSheet = memo(function OrderReadyPickupSheet() {
     [],
   )
 
+  /* eslint-disable react-hooks/exhaustive-deps -- themeKey: colors.primary đọc chủ đề đang bật */
   const theme = useMemo(
     () => ({
       successColor: isDark ? colors.success.dark : colors.success.light,
@@ -172,8 +175,9 @@ export const OrderReadyPickupSheet = memo(function OrderReadyPickupSheet() {
       badgeBorder: 'rgba(232,184,75,0.35)',
       badgeText: isDark ? '#E8B84B' : '#966c00',
     }),
-    [isDark],
+    [isDark, themeKey],
   )
+  /* eslint-enable react-hooks/exhaustive-deps */
 
   return (
     <BottomSheetModal

@@ -447,6 +447,9 @@
       "large": "Large",
       "preview": "Sample text"
     },
+    "seasonalEffects": {
+      "title": "Festive effects"
+    },
     "glass": {
       "title": "Glass transparency",
       "subtitle": "Drag to set how transparent headers, sheets and dialogs look.",

@@ -36,9 +36,14 @@ it('ô đang chọn đúng vị trí: Trang chủ 0, Thực đơn 1, Tài khoả
   expect(activeTabIndex(none)).toBe(-1)
 })
 
-it('iOS 26: giỏ vẫn là nút tách (role="search")', () => {
-  expect(read('app/(tabs)/_layout.tsx')).toMatch(
-    /NativeTabs\.Trigger name="cart" role="search"/,
+// Góp ý trên máy: với ba tab, iOS không còn tách giỏ thành nút tròn mà để
+// nó trong thanh với nhãn hệ thống "Search" (tiếng Anh, sai nghĩa) — giỏ là
+// tab thường, nhãn "Giỏ hàng".
+it('iOS 26: giỏ là tab thường, không role="search", nhãn Giỏ hàng', () => {
+  const src = read('app/(tabs)/_layout.tsx')
+  expect(src).not.toMatch(/Trigger name="cart" role=/)
+  expect(src).toMatch(
+    /<NativeTabs\.Trigger name="cart">[\s\S]*?t\('tabs\.cart', 'Giỏ hàng'\)/,
   )
 })
 

@@ -18,6 +18,7 @@ const FILES = [
   'components/home/balance-card.tsx',
   'components/home/home-action-grid.tsx',
   'components/home/home-greeting.tsx',
+  'components/home/home-banner-card.tsx',
 ]
 const FONT_SIZES = new Set([12, 14, 16, 18, 24])
 const SPACING_STEPS = new Set(['0', '1', '2', '3', '4', '5', '6', '8'])

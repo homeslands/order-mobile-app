@@ -17,6 +17,7 @@ import {
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 
+import { SeasonalThemeRoot } from '@/components/layout/seasonal-theme-root'
 import LoginSheetPortal from '@/components/auth/login-sheet-portal'
 import SessionExpiryHandler from '@/components/auth/session-expiry-handler'
 import LogoutSheetPortal from '@/components/profile/logout-sheet-portal'
@@ -29,6 +30,7 @@ import {
   useNavigationBarFixed,
 } from '@/hooks/use-navigation-bar-fixed'
 import '@/lib/http-setup'
+import '@/lib/seasonal-theme/setup'
 import { NavigationEngineProvider } from '@/lib/navigation'
 import { queryClient } from '@/lib/query-client'
 import '@/lib/query-persist-setup'
@@ -124,24 +126,26 @@ function AppContent() {
       <GestureHandlerRootView style={{ flex: 1 }}>
         <SafeAreaProvider>
           <QueryClientProvider client={queryClient}>
-            <BottomSheetModalProvider>
-              <LoginSheetPortal />
-              <SessionExpiryHandler />
-              <LogoutSheetPortal />
-              <ScanSheetPortal />
-              <NotificationProvider />
-              <I18nProvider>
-                <NavigationEngineProvider>
-                  <MasterTransitionProvider>
-                    <AppToastProvider>
-                      <SharedElementProvider>
-                        <NativeStackWithMasterTransition />
-                      </SharedElementProvider>
-                    </AppToastProvider>
-                  </MasterTransitionProvider>
-                </NavigationEngineProvider>
-              </I18nProvider>
-            </BottomSheetModalProvider>
+            <SeasonalThemeRoot>
+              <BottomSheetModalProvider>
+                <LoginSheetPortal />
+                <SessionExpiryHandler />
+                <LogoutSheetPortal />
+                <ScanSheetPortal />
+                <NotificationProvider />
+                <I18nProvider>
+                  <NavigationEngineProvider>
+                    <MasterTransitionProvider>
+                      <AppToastProvider>
+                        <SharedElementProvider>
+                          <NativeStackWithMasterTransition />
+                        </SharedElementProvider>
+                      </AppToastProvider>
+                    </MasterTransitionProvider>
+                  </NavigationEngineProvider>
+                </I18nProvider>
+              </BottomSheetModalProvider>
+            </SeasonalThemeRoot>
           </QueryClientProvider>
         </SafeAreaProvider>
       </GestureHandlerRootView>

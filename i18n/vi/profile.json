@@ -254,7 +254,7 @@
       "txLabel": {
         "orderPayment": "Thanh toán đơn hàng",
         "giftCardRedeem": "Nạp thẻ quà tặng",
-        "cardOrderTopUp": "Nạp xu từ đơn mua thẻ",
+        "cardOrderTopUp": "Xu từ đơn mua thẻ",
         "campaign": "Xu khuyến mãi"
       }
     },
@@ -444,6 +444,9 @@
       "normal": "Vừa",
       "large": "Lớn",
       "preview": "Văn bản mẫu"
+    },
+    "seasonalEffects": {
+      "title": "Hiệu ứng lễ hội"
     },
     "glass": {
       "title": "Độ trong của kính",

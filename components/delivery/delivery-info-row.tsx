@@ -3,6 +3,7 @@ import { memo } from 'react'
 import { Pressable, StyleSheet } from 'react-native'
 
 import { colors } from '@/constants'
+import { hexToRgba } from '@/lib/utils'
 import { Text } from '@/components/ui/text'
 
 interface DeliveryInfoRowProps {
@@ -40,8 +41,8 @@ export const DeliveryInfoRow = memo(function DeliveryInfoRow({
               ? colors.gray[800]
               : colors.gray[50]
             : isDark
-              ? 'rgba(214,137,16,0.08)'
-              : 'rgba(247,167,55,0.06)',
+              ? hexToRgba(colors.primary.dark, 0.08)
+              : hexToRgba(colors.primary.light, 0.06),
         },
       ]}
     >

@@ -80,7 +80,7 @@
     "expiresAt": "Expires",
     "usedAt": "Used at",
     "daysLeft": "{{days}} days left",
-    "redeemNow": "Add to wallet"
+    "redeemNow": "Redeem"
   },
   "filter": {
     "title": "Filters",
@@ -93,12 +93,12 @@
   "typeSelector": {
     "title": "Gift Card Type",
     "self": {
-      "label": "Top up my coins",
-      "description": "Coins go to your wallet once paid"
+      "label": "Gift card for me",
+      "description": "Added to your account once paid"
     },
     "gift": {
       "label": "Gift by phone number",
-      "description": "Coins go to the recipient's wallet"
+      "description": "Added to the recipient's account"
     },
     "buy": {
       "label": "Buy card codes",
@@ -124,7 +124,7 @@
     "confirm": {
       "title": "Confirm Gift Card Order",
       "typeLabel": "Type",
-      "typeSelf": "Top up my coins",
+      "typeSelf": "Gift card for me",
       "typeGift": "Gift by phone number",
       "typeBuy": "Buy card codes",
       "quantityWithRecipients": "{{cards}} · {{count}} recipients",
@@ -158,11 +158,11 @@
     "codePlaceholder": "e.g. 635657315046",
     "serialRequired": "Enter card serial",
     "codeRequired": "Enter card code",
-    "submitButton": "Add to wallet",
+    "submitButton": "Redeem",
     "doneBtn": "Done",
     "success": {
       "title": "Card redeemed",
-      "subtitle": "Coins have been added to your wallet",
+      "subtitle": "Coins have been added to your account",
       "pointsLabel": "Coins received",
       "pointsValue": "+{{points}} coins",
       "cardName": "Card name",
@@ -185,7 +185,7 @@
     "payNow": "Pay now",
     "notCharged": "Not charged",
     "notifyRecipient": "Tell the recipient",
-    "notifyMessage": "{{sender}} just sent you {{coins}} coins on the Trend Coffee app. Open the app to see your coins.",
+    "notifyMessage": "{{sender}} just sent you a {{coins}}-coin gift card on the Trend Coffee app. Open the app to see your coins.",
     "notifyMessageNote": "Message: “{{message}}”"
   },
   "orderSuccess": {
@@ -320,8 +320,8 @@
   },
   "wallet": {
     "buy": "Buy card",
-    "topUp": "Top up coins",
-    "gift": "Gift coins",
+    "topUp": "Buy a card",
+    "gift": "Gift a card",
     "pendingCard": "Gift card {{value}}",
     "pending": "Expires in {{time}}",
     "pendingMore": "and {{count}} more",
@@ -333,26 +333,26 @@
     "recentError": "Couldn't load transactions"
   },
   "buy": {
-    "titleSelf": "Top up coins",
-    "titleGift": "Gift coins",
+    "titleSelf": "Buy a gift card",
+    "titleGift": "Send a gift card",
     "denomination": "Choose a value",
     "method": "How to gift",
-    "methodWallet": "Send to their wallet",
-    "methodWalletDesc": "Coins land in their wallet as soon as you pay. They need a Trend account.",
+    "methodWallet": "Add to their account",
+    "methodWalletDesc": "The card is added to their account as soon as you pay. They need a Trend account.",
     "methodCode": "Send card codes",
     "methodCodeDesc": "Get serial + code to send to anyone, even people without an account.",
     "quantity": "Quantity",
     "maxBalanceHint": "Max balance {{max}} coins",
     "atCapHint": "Max balance reached — no more cards",
     "overCapHint": "Greyed-out values would take your balance over {{max}} coins",
-    "footerSelf": "+{{coins}} coins to your wallet",
+    "footerSelf": "+{{coins}} coins to your account",
     "footerWallet": "{{cards}} cards · {{people}} recipients",
     "footerWallet_one": "{{cards}} card · {{people}} recipient",
     "footerCode": "{{cards}} card codes",
     "footerCode_one": "{{cards}} card code",
     "continue": "Continue",
     "locked": "Paused",
-    "lockedSelf": "Top up is paused",
+    "lockedSelf": "Card purchase is paused",
     "lockedGift": "Gifting is paused",
     "recipients": "Recipients",
     "placeAndPay": "Place & get QR",

@@ -46,6 +46,7 @@ import { Skeleton } from '@/components/ui'
 import { Text } from '@/components/ui/text'
 import { MOTION, SPRING_CONFIGS, colors } from '@/constants'
 import { useCoinBalance, useLoyaltyPoints } from '@/hooks'
+import { useSeasonalThemeKey } from '@/hooks/use-seasonal-theme-key'
 import { navigateNative } from '@/lib/navigation'
 import { hexToRgba } from '@/lib/utils'
 import { useUserStore } from '@/stores'
@@ -78,7 +79,9 @@ type CardTheme = {
 
 // Mọi màu đi từ design token — thẻ ví mang màu thương hiệu (primary). Chữ
 // phụ trắng đặc: trắng mờ trên cam càng khó đọc.
-const COIN_THEME: Record<'light' | 'dark', CardTheme> = {
+// Hàm, không phải hằng: màu chính đổi theo chủ đề lễ (Noel/Tết) nên phải đọc
+// lúc vẽ — hằng cấp module đóng băng màu cam.
+const getCoinThemes = (): Record<'light' | 'dark', CardTheme> => ({
   light: {
     gradient: [colors.primary.light, colors.primary.dark],
     label: colors.white.light,
@@ -95,6 +98,16 @@ const COIN_THEME: Record<'light' | 'dark', CardTheme> = {
     footerText: colors.white.light,
     skeleton: hexToRgba(colors.white.light, 0.3),
   },
+})
+
+function useCoinTheme(isDark: boolean): CardTheme {
+  // themeKey: chủ đề lễ bật / tắt lúc app đang mở thì tính lại màu
+  const themeKey = useSeasonalThemeKey()
+  return useMemo(
+    () => getCoinThemes()[isDark ? 'dark' : 'light'],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- themeKey: chủ đề lễ
+    [isDark, themeKey],
+  )
 }
 
 /**
@@ -304,7 +317,7 @@ const SignedInBalance = memo(function SignedInBalance({
   const retryCoin = useCallback(() => void refetchCoin(), [refetchCoin])
   const retryPoints = useCallback(() => void refetchPoints(), [refetchPoints])
 
-  const theme = COIN_THEME[isDark ? 'dark' : 'light']
+  const theme = useCoinTheme(isDark)
   const EyeIcon = hidden ? EyeOff : Eye
 
   // Thao tác ẩn / hiện đặt trên cột (cột `accessible` gộp cây con trên iOS —
@@ -514,6 +527,7 @@ const SignInPrompt = memo(function SignInPrompt({
   isDark: boolean
 }) {
   const { t } = useTranslation('home')
+  const theme = useCoinTheme(isDark)
   const openLogin = useCallback(() => {
     navigateNative.push('/auth/login')
   }, [])
@@ -521,7 +535,7 @@ const SignInPrompt = memo(function SignInPrompt({
   return (
     <View className="mx-4 mt-3 flex-row">
       <BalanceTile
-        theme={COIN_THEME[isDark ? 'dark' : 'light']}
+        theme={theme}
         flex={1}
         onPress={openLogin}
         footer={t('balance.loginAction')}
