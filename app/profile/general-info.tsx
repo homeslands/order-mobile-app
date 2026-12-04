@@ -1,582 +1,397 @@
 /**
- * Thông tin cá nhân — UI giống Profile: avatar, 2 nút header, các trường thông tin bên dưới.
+ * Thông tin cá nhân — một màn xem + sửa (spec profile-info-merge): chạm dòng
+ * nào sửa dòng đó trong sheet nhỏ, lưu ngay riêng trường ấy. Đổi ảnh đại diện
+ * tại chỗ. Liên hệ: chưa xác thực / chưa có thì mở màn xác thực; đã xác thực
+ * thì chỉ đọc (app chưa có luồng đổi số). Không còn màn Sửa riêng và nút Đăng
+ * xuất ở đây (đã có ở tab Tài khoản).
+ *
+ * `?edit=dob` (từ lời nhắc ngày sinh) mở sẵn bánh xe ngày sinh.
  */
-import { FloatingHeader, GlassHeaderButton } from '@/components/navigation'
-import { colors, publicFileURL, QUERYKEY } from '@/constants'
-import { ROUTE } from '@/constants/route.contstant'
-import { STATIC_TOP_INSET } from '@/constants/status-bar'
-import { navigateNative } from '@/lib/navigation'
-import { cleanupTokenOnLogout } from '@/lib/fcm-token-manager'
-import { useQueryClient } from '@tanstack/react-query'
-import { useAuthStore, useUserStore } from '@/stores'
-import { useNotificationStore } from '@/stores/notification.store'
-import { resetHttpState } from '@/utils/http'
-import { useLogoutSheetStore } from '@/stores/logout-sheet.store'
-import { showToast } from '@/utils'
 import dayjs from 'dayjs'
-import customParseFormat from 'dayjs/plugin/customParseFormat'
 import { Image } from 'expo-image'
-import { useRouter } from 'expo-router'
-
-dayjs.extend(customParseFormat)
-
-function formatDob(dob: string | undefined | null): string | null {
-  if (!dob) return null
-  const d = dayjs(dob, ['DD/MM/YYYY', 'YYYY-MM-DD'], true)
-  return d.isValid() ? d.format('DD/MM/YYYY') : dob
-}
+import { useFocusEffect, useLocalSearchParams } from 'expo-router'
 import {
-  Calendar,
+  Cake,
+  Camera,
   Mail,
   MapPin,
   Phone,
-  Shield,
+  Store,
   User as UserIcon,
 } from 'lucide-react-native'
-import React, { useCallback, useEffect, useMemo, useRef } from 'react'
+import {
+  memo,
+  type ReactNode,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
-  View,
   useColorScheme,
-  useWindowDimensions,
+  View,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+
+import { FloatingHeader } from '@/components/navigation/floating-header'
+import { AvatarPickerSheet } from '@/components/profile/avatar-picker-sheet'
+import {
+  DateOfBirthWheelPicker,
+  type DateOfBirthWheelPickerRef,
+} from '@/components/profile/date-of-birth-wheel-picker'
+import { AddressSheet } from '@/components/profile/info/address-sheet'
+import { NameSheet } from '@/components/profile/info/name-sheet'
+import { ProfileInfoRow } from '@/components/profile/info/profile-info-row'
 import { Text } from '@/components/ui/text'
+import { ROUTE, colors, publicFileURL } from '@/constants'
+import { STATIC_TOP_INSET } from '@/constants/status-bar'
+import { useAvatarPicker } from '@/hooks/use-avatar-picker'
+import { useRunAfterTransition } from '@/hooks/use-run-after-transition'
+import { useUpdateProfileField } from '@/hooks/use-update-profile-field'
+import { navigateNative } from '@/lib/navigation'
+import { useUserStore } from '@/stores'
+import { fromUserDob, toDobPayload } from '@/utils/profile-fields'
 
-const AVATAR_SIZE = 100
-const HEADER_HEIGHT = 240
+type Route = Parameters<typeof navigateNative.push>[0]
 
-const PROFILE_THEME = {
-  light: {
-    bg: colors.background.light,
-    card: '#ffffff',
-    text: colors.foreground.light,
-    textMuted: colors.mutedForeground.light,
-    editBtn: colors.border.light,
-    divider: 'rgba(0,0,0,0.06)',
-    avatarFallback: colors.border.light,
-  },
-  dark: {
-    bg: '#1F2B3E',
-    card: '#2B3B4C',
-    text: colors.foreground.dark,
-    textMuted: '#8B9BB2',
-    editBtn: '#3D4F66',
-    divider: 'rgba(255,255,255,0.08)',
-    avatarFallback: '#2B3B4C',
-  },
-} as const
+const AVATAR = 84
+const CAMERA = 28
 
-const ICON_COLORS = {
-  blue: '#5DA8E8',
-  red: '#E85D5D',
-  green: '#4CAF50',
+function avatarUri(image: string): string {
+  return /^https?:\/\//i.test(image)
+    ? image
+    : `${publicFileURL}/${image.replace(/^\//, '')}`
 }
-
-const hStyles = StyleSheet.create({
-  editText: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-})
-
-// ─── Info row ─────────────────────────────────────────────────────────────────
-
-const InfoRow = React.memo(function InfoRow({
-  icon: Icon,
-  iconColor,
-  label,
-  value,
-  theme,
-}: {
-  icon: React.ElementType
-  iconColor: string
-  label: string
-  value: string
-  theme: (typeof PROFILE_THEME)[keyof typeof PROFILE_THEME]
-}) {
-  return (
-    <View style={styles.infoRow}>
-      <View style={[styles.infoIconWrap, { backgroundColor: iconColor }]}>
-        <Icon size={18} color="#ffffff" />
-      </View>
-      <View style={styles.infoContent}>
-        <Text style={[styles.infoLabel, { color: theme.textMuted }]}>
-          {label}
-        </Text>
-        <Text
-          style={[styles.infoValue, { color: theme.text }]}
-          numberOfLines={2}
-        >
-          {value}
-        </Text>
-      </View>
-    </View>
-  )
-})
-
-const VerifiableInfoRow = React.memo(function VerifiableInfoRow({
-  icon: Icon,
-  iconColor,
-  label,
-  value,
-  theme,
-  isVerified,
-  onVerify,
-  verifyLabel,
-  successColor,
-}: {
-  icon: React.ElementType
-  iconColor: string
-  label: string
-  value: string
-  theme: (typeof PROFILE_THEME)[keyof typeof PROFILE_THEME]
-  isVerified: boolean
-  onVerify: () => void
-  verifyLabel: string
-  successColor: string
-}) {
-  const { t } = useTranslation('profile')
-  return (
-    <View style={[styles.infoRow, { alignItems: 'center' }]}>
-      <View style={[styles.infoIconWrap, { backgroundColor: iconColor }]}>
-        <Icon size={18} color="#ffffff" />
-      </View>
-      <View style={styles.infoContent}>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 4,
-            marginBottom: 2,
-          }}
-        >
-          <Text style={[styles.infoLabel, { color: theme.textMuted }]}>
-            {label}
-          </Text>
-          {isVerified && (
-            <Text style={[styles.infoLabel, { color: successColor }]}>
-              {t('profile.contactInfo.verified')}
-            </Text>
-          )}
-          {!isVerified && (
-            <Text style={[styles.infoLabel, { color: '#CA8A04' }]}>
-              {t('profile.contactInfo.notVerified')}
-            </Text>
-          )}
-        </View>
-        <Text
-          style={[styles.infoValue, { color: theme.text }]}
-          numberOfLines={1}
-        >
-          {value}
-        </Text>
-      </View>
-      {!isVerified && (
-        <TouchableOpacity
-          onPress={onVerify}
-          hitSlop={8}
-          style={[styles.verifyBtn, { borderColor: colors.primary.light }]}
-        >
-          <Text style={[styles.verifyBtnText, { color: colors.primary.light }]}>
-            {verifyLabel}
-          </Text>
-        </TouchableOpacity>
-      )}
-    </View>
-  )
-})
 
 export default function GeneralInfo() {
-  const router = useRouter()
-  const { width: screenWidth } = useWindowDimensions()
-  const { bottom } = useSafeAreaInsets()
-  const colorScheme = useColorScheme()
-  const isDark = colorScheme === 'dark'
-  const theme = PROFILE_THEME[isDark ? 'dark' : 'light']
   const { t } = useTranslation('profile')
-  const { t: tToast } = useTranslation('toast')
+  const isDark = useColorScheme() === 'dark'
+  const { bottom } = useSafeAreaInsets()
+  const { edit } = useLocalSearchParams<{ edit?: string }>()
+  const userInfo = useUserStore((s) => s.userInfo)
+  const avatar = useAvatarPicker()
+  const { save } = useUpdateProfileField()
 
-  const queryClient = useQueryClient()
-  const userInfo = useUserStore((state) => state.userInfo)
-  const setLogout = useAuthStore((state) => state.setLogout)
-  const removeUserInfo = useUserStore((state) => state.removeUserInfo)
-  const handleBack = useCallback(() => router.back(), [router])
-  const handleEdit = useCallback(() => router.push('/profile/edit'), [router])
-  const isLoggingOutRef = useRef(false)
-  const openLogoutSheet = useLogoutSheetStore((s) => s.open)
+  const [sheet, setSheet] = useState<'name' | 'address' | null>(null)
+  const wheelRef = useRef<DateOfBirthWheelPickerRef>(null)
 
-  const handleLogoutConfirm = useCallback(async () => {
-    resetHttpState()
-    queryClient.removeQueries({ queryKey: [QUERYKEY.loyaltyPoints] })
-    isLoggingOutRef.current = true
-    const capturedToken = useUserStore.getState().deviceToken ?? undefined
-    await Promise.race([
-      cleanupTokenOnLogout(capturedToken),
-      new Promise<void>((r) => setTimeout(r, 3000)),
-    ]).catch(() => {})
-    useNotificationStore.getState().clearAll()
-    setLogout()
-    removeUserInfo()
-    // dismissTo thay vì replace: general-info.tsx nằm ở root stack,
-    // replace('/(tabs)/…') ở root stack sẽ push thêm một bộ tab mới thay vì
-    // đổi tab hiện có.
-    router.dismissTo('/(tabs)/home' as never)
-    showToast(tToast('logoutSuccess', 'Đăng xuất thành công'))
-  }, [queryClient, removeUserInfo, router, setLogout, tToast])
+  // Hết phiên / đăng xuất ở nơi khác: rời màn đúng một lần — chỉ khi màn đang
+  // focus (đang nằm dưới màn xác thực thì back sẽ pop nhầm màn trên)
+  const leftRef = useRef(false)
+  useFocusEffect(
+    useCallback(() => {
+      if (!userInfo && !leftRef.current) {
+        leftRef.current = true
+        navigateNative.back()
+      }
+    }, [userInfo]),
+  )
 
-  const handleLogoutPress = useCallback(() => {
-    openLogoutSheet(handleLogoutConfirm)
-  }, [openLogoutSheet, handleLogoutConfirm])
+  // Từ lời nhắc ngày sinh: mở sẵn bánh xe sau khi chuyển màn xong
+  useRunAfterTransition(() => {
+    if (edit === 'dob') wheelRef.current?.open()
+  }, [])
 
-  const initials = useMemo(() => {
-    const first = userInfo?.firstName?.charAt(0) || ''
-    const last = userInfo?.lastName?.charAt(0) || ''
-    return `${first}${last}`.toUpperCase()
-  }, [userInfo?.firstName, userInfo?.lastName])
+  const openName = useCallback(() => setSheet('name'), [])
+  const openAddress = useCallback(() => setSheet('address'), [])
+  const closeSheet = useCallback(() => setSheet(null), [])
+  const openDob = useCallback(() => wheelRef.current?.open(), [])
+  const saveDob = useCallback(
+    (ymd: string) => save({ dob: toDobPayload(ymd) }),
+    [save],
+  )
+  const openVerifyPhone = useCallback(
+    () =>
+      navigateNative.push(ROUTE.CLIENT_PROFILE_VERIFY_PHONE_NUMBER as Route),
+    [],
+  )
+  const openVerifyEmail = useCallback(
+    () => navigateNative.push(ROUTE.CLIENT_PROFILE_VERIFY_EMAIL as Route),
+    [],
+  )
 
-  useEffect(() => {
-    // Khi đăng xuất, handleLogoutConfirm đã gọi router.replace — không gọi back() để tránh lỗi "GO_BACK was not handled"
-    if (!userInfo && !isLoggingOutRef.current) {
-      router.back()
-    }
-  }, [userInfo, router])
+  const dobYmd = fromUserDob(userInfo?.dob)
+  const fullName = useMemo(
+    () =>
+      [userInfo?.lastName, userInfo?.firstName]
+        .map((s) => s?.trim())
+        .filter(Boolean)
+        .join(' '),
+    [userInfo?.lastName, userInfo?.firstName],
+  )
 
+  const pageBg = isDark ? colors.background.dark : colors.background.light
+
+  // Không còn tài khoản: giữ khung có header (nút back) — không để màn trắng
   if (!userInfo) {
-    return null
+    return (
+      <View style={[s.container, { backgroundColor: pageBg }]}>
+        <FloatingHeader title={t('profile.generalInfo.title')} disableBlur />
+      </View>
+    )
   }
 
-  const successColor = isDark ? colors.success.dark : colors.success.light
+  const textColor = isDark ? colors.foreground.dark : colors.foreground.light
+  const subColor = isDark ? colors.gray[400] : colors.gray[500]
+  const add = t('profile.info.add')
+  const verifiedTag = (ok: boolean) =>
+    ok
+      ? { text: t('profile.contactInfo.verified'), tone: 'ok' as const }
+      : { text: t('profile.contactInfo.notVerified'), tone: 'warn' as const }
+  const phoneOk = !!userInfo.isVerifiedPhonenumber
+  const hasEmail = !!userInfo.email?.trim()
+  const emailOk = hasEmail && !!userInfo.isVerifiedEmail
+  const initials = (
+    (userInfo.lastName?.trim().charAt(0) ?? '') +
+    (userInfo.firstName?.trim().charAt(0) ?? '')
+  ).toUpperCase()
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.bg }]}>
-      {/* Avatar tròn giữa */}
-      <View
-        style={[
-          styles.avatarWrap,
-          {
-            width: AVATAR_SIZE,
-            height: AVATAR_SIZE,
-            left: (screenWidth - AVATAR_SIZE) / 2,
-            top: STATIC_TOP_INSET + 60,
-          },
-        ]}
-      >
-        {userInfo.image ? (
-          <Image
-            source={{
-              uri: /^https?:\/\//i.test(userInfo.image)
-                ? userInfo.image
-                : `${publicFileURL}/${userInfo.image.replace(/^\//, '')}`,
-              width: AVATAR_SIZE * 2,
-              height: AVATAR_SIZE * 2,
-            }}
-            style={styles.avatarImage}
-            contentFit="cover"
-            cachePolicy="disk"
-          />
-        ) : (
-          <View
-            style={[
-              styles.avatarFallback,
-              { backgroundColor: theme.avatarFallback },
-            ]}
-          >
-            <Text
-              style={[styles.avatarFallbackText, { color: theme.textMuted }]}
-            >
-              {initials || 'U'}
-            </Text>
-          </View>
-        )}
-      </View>
-
-      {/* Tên và SĐT dưới avatar */}
-      <View
-        style={[
-          styles.namePhoneWrap,
-          { top: STATIC_TOP_INSET + 60 + AVATAR_SIZE + 12 },
-        ]}
-        pointerEvents="none"
-      >
-        <View style={styles.nameRow}>
-          <Text
-            style={[styles.nameText, { color: theme.text }]}
-            numberOfLines={1}
-          >
-            {userInfo.firstName} {userInfo.lastName}
-          </Text>
-          {(userInfo.isVerifiedEmail || userInfo.isVerifiedPhonenumber) && (
-            <Shield size={16} color={successColor} fill={successColor} />
-          )}
-        </View>
-        <Text
-          style={[styles.phoneText, { color: theme.textMuted }]}
-          numberOfLines={1}
-        >
-          {userInfo.phonenumber ||
-            t('profile.contactInfo.noPhone', 'Chưa cập nhật số điện thoại')}
-        </Text>
-      </View>
-
-      {/* Các trường thông tin cá nhân */}
+    <View style={[s.container, { backgroundColor: pageBg }]}>
       <ScrollView
-        style={styles.scrollView}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[
-          styles.scrollContent,
-          {
-            paddingTop: HEADER_HEIGHT + STATIC_TOP_INSET + 12,
-            paddingBottom: bottom + 40,
-          },
-        ]}
+        contentContainerStyle={{
+          // Dưới vùng chuyển màu của header (STATIC_TOP_INSET + 78) — avatar
+          // không bị phủ; cuộn lên thì trượt dưới header như tab Tài khoản
+          paddingTop: STATIC_TOP_INSET + 80,
+          paddingBottom: bottom + 32,
+        }}
       >
-        <View style={[styles.card, { backgroundColor: theme.card }]}>
-          <Text style={[styles.sectionTitle, { color: theme.textMuted }]}>
-            {t('profile.contactInfo.title', 'Thông tin liên hệ')}
-          </Text>
-
-          <InfoRow
-            icon={UserIcon}
-            iconColor={ICON_COLORS.blue}
-            label={t('profile.contactInfo.name', 'Họ và tên')}
-            value={
-              `${userInfo.firstName || ''} ${userInfo.lastName || ''}`.trim() ||
-              t('profile.contactInfo.notUpdated', 'Chưa cập nhật')
-            }
-            theme={theme}
-          />
-          <View style={[styles.divider, { backgroundColor: theme.divider }]} />
-
-          <VerifiableInfoRow
-            icon={Phone}
-            iconColor={ICON_COLORS.green}
-            label={t('profile.contactInfo.phone', 'Số điện thoại')}
-            value={
-              userInfo.phonenumber ||
-              t('profile.contactInfo.notUpdated', 'Chưa cập nhật')
-            }
-            theme={theme}
-            isVerified={!!userInfo.isVerifiedPhonenumber}
-            onVerify={() =>
-              navigateNative.push(ROUTE.CLIENT_PROFILE_VERIFY_PHONE_NUMBER)
-            }
-            verifyLabel={t('profile.contactInfo.verify', 'Xác thực')}
-            successColor={successColor}
-          />
-          <View style={[styles.divider, { backgroundColor: theme.divider }]} />
-
-          <VerifiableInfoRow
-            icon={Mail}
-            iconColor={ICON_COLORS.red}
-            label={t('profile.contactInfo.email', 'Email')}
-            value={
-              userInfo.email ||
-              t('profile.contactInfo.notUpdated', 'Chưa cập nhật')
-            }
-            theme={theme}
-            isVerified={!!userInfo.isVerifiedEmail}
-            onVerify={() =>
-              navigateNative.push(ROUTE.CLIENT_PROFILE_VERIFY_EMAIL)
-            }
-            verifyLabel={t('profile.contactInfo.verify', 'Xác thực')}
-            successColor={successColor}
-          />
-          <View style={[styles.divider, { backgroundColor: theme.divider }]} />
-
-          <InfoRow
-            icon={MapPin}
-            iconColor={ICON_COLORS.blue}
-            label={t('profile.contactInfo.address', 'Địa chỉ')}
-            value={
-              userInfo.address ||
-              t('profile.contactInfo.notUpdated', 'Chưa cập nhật')
-            }
-            theme={theme}
-          />
-          <View style={[styles.divider, { backgroundColor: theme.divider }]} />
-
-          <InfoRow
-            icon={Calendar}
-            iconColor="#a78bfa"
-            label={t('profile.dobInfo', 'Ngày sinh')}
-            value={
-              formatDob(userInfo.dob) ||
-              t('profile.contactInfo.notUpdated', 'Chưa cập nhật')
-            }
-            theme={theme}
-          />
-        </View>
-
-        {userInfo.branch && (
-          <View style={[styles.card, { backgroundColor: theme.card }]}>
-            <Text style={[styles.sectionTitle, { color: theme.textMuted }]}>
-              {t('profile.contactInfo.branch', 'Chi nhánh đang phục vụ')}
-            </Text>
-            <Text style={[styles.branchName, { color: theme.text }]}>
-              {userInfo.branch.name}
-            </Text>
-            <Text style={[styles.branchAddress, { color: theme.textMuted }]}>
-              {userInfo.branch.address}
-            </Text>
-          </View>
-        )}
-
-        <TouchableOpacity
-          style={[
-            styles.logoutButton,
-            {
-              backgroundColor: colors.destructive[isDark ? 'dark' : 'light'],
-            },
-          ]}
-          onPress={handleLogoutPress}
-        >
-          <Text style={styles.logoutText}>
-            {t('profile.logout.title', 'Đăng xuất')}
-          </Text>
-        </TouchableOpacity>
-      </ScrollView>
-
-      <FloatingHeader
-        title={t('profile.generalInfo.title', 'Thông tin cá nhân')}
-        disableBlur
-        onBack={handleBack}
-        rightElement={
-          <GlassHeaderButton
-            isDark={isDark}
-            onPress={handleEdit}
-            paddingHorizontal={16}
-            solidColor={isDark ? colors.gray[800] : colors.white.light}
-          >
-            <Text
+        {/* Đầu trang cuộn cùng nội dung */}
+        <View style={s.hero}>
+          <View style={s.avatarWrap}>
+            <View
               style={[
-                hStyles.editText,
-                { color: isDark ? colors.gray[50] : colors.gray[900] },
+                s.avatar,
+                {
+                  backgroundColor: isDark
+                    ? colors.card.dark
+                    : colors.border.light,
+                },
               ]}
             >
-              {t('profile.edit', 'Sửa')}
+              {userInfo.image ? (
+                <Image
+                  source={{ uri: avatarUri(userInfo.image) }}
+                  style={s.avatarImage}
+                  contentFit="cover"
+                  cachePolicy="disk"
+                />
+              ) : (
+                <Text
+                  className="font-sans-bold"
+                  style={[s.initials, { color: subColor }]}
+                >
+                  {initials || 'U'}
+                </Text>
+              )}
+            </View>
+            <TouchableOpacity
+              onPress={avatar.open}
+              activeOpacity={0.7}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={t('profile.info.changePhoto')}
+              style={[
+                s.camera,
+                {
+                  backgroundColor: isDark
+                    ? colors.card.dark
+                    : colors.card.light,
+                  borderColor: pageBg,
+                },
+              ]}
+            >
+              <Camera size={14} color={textColor} />
+            </TouchableOpacity>
+          </View>
+          {!!fullName && (
+            <Text
+              className="font-sans-semibold"
+              style={[s.name, { color: textColor }]}
+              numberOfLines={1}
+            >
+              {fullName}
             </Text>
-          </GlassHeaderButton>
-        }
+          )}
+        </View>
+
+        <Group title={t('profile.info.profileGroup')} isDark={isDark}>
+          <ProfileInfoRow
+            testID="info-name"
+            Icon={UserIcon}
+            label={t('profile.contactInfo.name')}
+            value={fullName}
+            emptyLabel={add}
+            onPress={openName}
+            first
+            isDark={isDark}
+          />
+          <ProfileInfoRow
+            testID="info-dob"
+            Icon={Cake}
+            label={t('profile.dobInfo')}
+            value={dobYmd ? dayjs(dobYmd).format('DD/MM/YYYY') : ''}
+            emptyLabel={add}
+            onPress={openDob}
+            first={false}
+            isDark={isDark}
+          />
+          <ProfileInfoRow
+            testID="info-address"
+            Icon={MapPin}
+            label={t('profile.contactInfo.address')}
+            value={userInfo.address}
+            emptyLabel={add}
+            onPress={openAddress}
+            first={false}
+            isDark={isDark}
+          />
+        </Group>
+        {!dobYmd && (
+          <Text style={[s.note, { color: subColor }]}>
+            {t('profile.info.dobNudge')}
+          </Text>
+        )}
+
+        <Group title={t('profile.contactInfo.title')} isDark={isDark}>
+          <ProfileInfoRow
+            testID="info-phone"
+            Icon={Phone}
+            label={t('profile.contactInfo.phone')}
+            value={userInfo.phonenumber}
+            emptyLabel={add}
+            tag={verifiedTag(phoneOk)}
+            onPress={phoneOk ? undefined : openVerifyPhone}
+            first
+            isDark={isDark}
+          />
+          <ProfileInfoRow
+            testID="info-email"
+            Icon={Mail}
+            label={t('profile.contactInfo.email')}
+            value={userInfo.email}
+            emptyLabel={add}
+            tag={hasEmail ? verifiedTag(emailOk) : undefined}
+            onPress={emailOk ? undefined : openVerifyEmail}
+            first={false}
+            isDark={isDark}
+          />
+        </Group>
+
+        {!!userInfo.branch && (
+          <Group title={t('profile.contactInfo.branch')} isDark={isDark}>
+            <ProfileInfoRow
+              testID="info-branch"
+              Icon={Store}
+              label={userInfo.branch.name}
+              value={userInfo.branch.address}
+              emptyLabel=""
+              first
+              isDark={isDark}
+            />
+          </Group>
+        )}
+      </ScrollView>
+
+      {/* Header như tab Tài khoản: lớp chuyển màu + nút kính, không blur */}
+      <FloatingHeader title={t('profile.generalInfo.title')} disableBlur />
+
+      <NameSheet
+        visible={sheet === 'name'}
+        onDismiss={closeSheet}
+        lastName={userInfo.lastName}
+        firstName={userInfo.firstName}
+        onSave={save}
       />
+      <AddressSheet
+        visible={sheet === 'address'}
+        onDismiss={closeSheet}
+        address={userInfo.address}
+        onSave={save}
+      />
+      <DateOfBirthWheelPicker
+        ref={wheelRef}
+        value={dobYmd}
+        onSelect={saveDob}
+      />
+      <AvatarPickerSheet {...avatar.sheetProps} isDark={isDark} />
     </View>
   )
 }
 
-const styles = StyleSheet.create({
+/** Nhóm kiểu iOS: tiêu đề nhỏ + thẻ trắng (viền ở chế độ tối). */
+const Group = memo(function Group({
+  title,
+  isDark,
+  children,
+}: {
+  title: string
+  isDark: boolean
+  children: ReactNode
+}) {
+  return (
+    <>
+      <Text
+        style={[
+          s.groupTitle,
+          { color: isDark ? colors.gray[400] : colors.gray[500] },
+        ]}
+      >
+        {title}
+      </Text>
+      <View
+        style={[
+          s.group,
+          {
+            backgroundColor: isDark ? colors.card.dark : colors.card.light,
+            borderWidth: isDark ? 1 : 0,
+            borderColor: colors.border.dark,
+          },
+        ]}
+      >
+        {children}
+      </View>
+    </>
+  )
+})
+
+const s = StyleSheet.create({
   container: { flex: 1 },
-  avatarWrap: {
-    position: 'absolute',
-    borderRadius: 999,
+  hero: { alignItems: 'center', paddingHorizontal: 24 },
+  avatarWrap: { width: AVATAR, height: AVATAR },
+  avatar: {
+    width: AVATAR,
+    height: AVATAR,
+    borderRadius: AVATAR / 2,
     overflow: 'hidden',
-  },
-  avatarImage: {
-    width: '100%',
-    height: '100%',
-  },
-  avatarFallback: {
-    width: '100%',
-    height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarFallbackText: {
-    fontSize: 36,
-    fontWeight: '700',
-  },
-  namePhoneWrap: {
+  avatarImage: { width: '100%', height: '100%' },
+  initials: { fontSize: 24 },
+  camera: {
     position: 'absolute',
-    left: 24,
-    right: 24,
-    alignItems: 'center',
-  },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 4,
-  },
-  nameText: {
-    fontSize: 22,
-    fontWeight: '700',
-  },
-  phoneText: {
-    fontSize: 15,
-  },
-  scrollView: { flex: 1 },
-  scrollContent: {
-    paddingHorizontal: 16,
-  },
-  card: {
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 12,
-  },
-  sectionTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    marginBottom: 12,
-  },
-  infoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 10,
-  },
-  infoIconWrap: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
+    right: -2,
+    bottom: -2,
+    width: CAMERA,
+    height: CAMERA,
+    borderRadius: CAMERA / 2,
+    borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 14,
   },
-  infoContent: {
-    flex: 1,
-  },
-  infoLabel: {
+  name: { fontSize: 18, marginTop: 12 },
+  groupTitle: {
     fontSize: 12,
-    marginBottom: 2,
-  },
-  infoValue: {
-    fontSize: 15,
-    fontWeight: '400',
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    marginLeft: 46,
-  },
-  branchName: {
-    fontSize: 15,
-    fontWeight: '500',
-  },
-  logoutButton: {
+    paddingHorizontal: 32,
     marginTop: 24,
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
+    marginBottom: 8,
   },
-  logoutText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#ffffff',
-  },
-  branchAddress: {
-    fontSize: 13,
-    marginTop: 4,
-  },
-  verifyBtn: {
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  verifyBtnText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
+  group: { marginHorizontal: 16, borderRadius: 16, overflow: 'hidden' },
+  note: { fontSize: 12, paddingHorizontal: 32, marginTop: 8 },
 })

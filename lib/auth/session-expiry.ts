@@ -1,8 +1,7 @@
 import { create } from 'zustand'
 
-import { QUERYKEY } from '@/constants'
+import { clearAccountData } from '@/lib/end-session'
 import { cleanupTokenOnLogout } from '@/lib/fcm-token-manager'
-import { queryClient } from '@/lib/query-client'
 import { useAuthStore, useUserStore } from '@/stores'
 import { useNotificationStore } from '@/stores/notification.store'
 
@@ -27,9 +26,10 @@ async function run(silent: boolean): Promise<void> {
   const deviceToken = useUserStore.getState().deviceToken
   // Synchronous on purpose: callers rely on logout being done on return
   useAuthStore.getState().setLogout()
-  // Silent: no UI owns userInfo, clear it now so nothing sees it without a token
-  if (silent) useUserStore.getState().removeUserInfo()
-  queryClient.removeQueries({ queryKey: [QUERYKEY.loyaltyPoints] })
+  // Dọn dữ liệu tài khoản như đăng xuất tay (cache, chủ đơn + voucher trong
+  // giỏ, mã xác minh chờ). Silent: no UI owns userInfo, clear it now so nothing
+  // sees it without a token; otherwise session-expiry-ui owns that removal.
+  clearAccountData({ keepUserInfo: !silent })
   if (!silent) useSessionExpiryStore.getState().markExpired()
 
   let timer: ReturnType<typeof setTimeout> | undefined

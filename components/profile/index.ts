@@ -3,10 +3,6 @@ export {
   type BirthdayPickerRef,
   type ProfileThemeColors,
 } from './birthday-picker'
-export {
-  ConfirmUpdateProfileBottomSheet,
-  type ConfirmUpdateProfileBottomSheetRef,
-} from './confirm-update-profile-bottom-sheet'
 export { LogoutConfirmBottomSheet } from './logout-confirm-bottom-sheet'
 export {
   DateOfBirthWheelPicker,
@@ -29,3 +25,4 @@ export {
   profileCardStyles,
   type ProfileMenuItemProps,
 } from './profile-menu-item'
+export { AvatarPickerSheet } from './avatar-picker-sheet'

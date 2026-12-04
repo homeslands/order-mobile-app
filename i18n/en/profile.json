@@ -23,11 +23,9 @@
       "title": "Verify Email",
       "otpInputTitle": "Enter verification code",
       "description": {
-        "otp": "Enter the 6-character OTP (letters and numbers) sent to your email",
         "email": "We will send a verification code to your email"
       },
       "otpHint": "OTP contains both letters and numbers (case insensitive)",
-      "backToEdit": "Re-enter email",
       "label": {
         "email": "Email"
       },
@@ -39,7 +37,15 @@
       "toast": {
         "sent": "Verification code sent to your email",
         "resendSuccess": "OTP resent, please check your email"
-      }
+      },
+      "sentToPrevious": "The code was re-sent to the email you entered last time",
+      "pendingOther": "Your previous code is still valid and was sent to {{email}}. Use it, or wait for it to expire (10 minutes) to change your email.",
+      "heroEmail": "Verify your email",
+      "heroOtp": "Check your email",
+      "emailHelp": "The code is valid for 10 minutes. Check your spam folder if you don't see it.",
+      "enterCodeSentTo": "Enter the 6-character code sent to",
+      "change": "Change",
+      "noCode": "Didn't get the code?"
     },
     "security": {
       "title": "Security"
@@ -516,6 +522,16 @@
       "title": "Verify phone number",
       "subtitle": "Verify your phone number to keep your account secure",
       "cta": "Verify now"
+    },
+    "info": {
+      "profileGroup": "Profile",
+      "add": "Add",
+      "dobNudge": "Add your birthday to get a birthday gift",
+      "nameRequired": "Please enter your first name",
+      "optional": "(optional)",
+      "save": "Save",
+      "changePhoto": "Change photo",
+      "addressPlaceholder": "Street, ward, district"
     }
   }
 }

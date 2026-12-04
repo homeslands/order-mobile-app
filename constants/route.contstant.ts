@@ -22,8 +22,6 @@ export const ROUTE = {
   CLIENT_ORDER_HISTORY: '/history',
 
   CLIENT_PROFILE: '/profile',
-  CLIENT_PROFILE_INFO: '/profile/info',
-  CLIENT_PROFILE_EDIT: '/profile/edit',
   CLIENT_PROFILE_VERIFY_EMAIL: '/profile/verify-email',
   CLIENT_PROFILE_VERIFY_PHONE_NUMBER: '/profile/verify-phone-number',
   CLIENT_PROFILE_CHANGE_PASSWORD: '/profile/change-password',

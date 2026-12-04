@@ -23,11 +23,9 @@
       "title": "Xác minh email",
       "otpInputTitle": "Nhập mã xác thực",
       "description": {
-        "otp": "Nhập mã OTP 6 ký tự (chữ và số) đã được gửi đến email của bạn",
         "email": "Chúng tôi sẽ gửi mã xác minh đến email của bạn"
       },
       "otpHint": "Mã OTP gồm cả chữ cái và chữ số (không phân biệt hoa thường)",
-      "backToEdit": "Nhập lại email",
       "label": {
         "email": "Email"
       },
@@ -39,7 +37,15 @@
       "toast": {
         "sent": "Đã gửi mã xác minh đến email của bạn",
         "resendSuccess": "Đã gửi lại mã OTP, vui lòng kiểm tra email"
-      }
+      },
+      "sentToPrevious": "Mã đã được gửi lại tới email bạn nhập lần trước",
+      "pendingOther": "Mã trước đó vẫn còn hiệu lực và đã gửi tới {{email}}. Dùng mã đó, hoặc chờ mã hết hạn (10 phút) để đổi email.",
+      "heroEmail": "Xác minh email của bạn",
+      "heroOtp": "Kiểm tra email",
+      "emailHelp": "Mã có hiệu lực 10 phút. Kiểm tra cả hộp thư rác nếu không thấy.",
+      "enterCodeSentTo": "Nhập mã 6 ký tự đã gửi tới",
+      "change": "Đổi",
+      "noCode": "Không nhận được mã?"
     },
     "security": {
       "title": "Bảo mật"
@@ -515,6 +521,16 @@
       "title": "Xác minh số điện thoại",
       "subtitle": "Xác minh số điện thoại để bảo vệ tài khoản của bạn",
       "cta": "Xác minh ngay"
+    },
+    "info": {
+      "profileGroup": "Hồ sơ",
+      "add": "Thêm",
+      "dobNudge": "Thêm ngày sinh để nhận quà sinh nhật",
+      "nameRequired": "Vui lòng nhập tên",
+      "optional": "(không bắt buộc)",
+      "save": "Lưu",
+      "changePhoto": "Đổi ảnh đại diện",
+      "addressPlaceholder": "Số nhà, đường, phường, quận"
     }
   }
 }

@@ -17,7 +17,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Images } from '@/assets/images'
-import { colors, ROUTE } from '@/constants'
+import { colors } from '@/constants'
 import { navigateNative } from '@/lib/navigation'
 import { useUserStore } from '@/stores'
 import { getSyncItem, setSyncItem } from '@/utils/storage'
@@ -54,7 +54,8 @@ export const ProfileNudgePopup = memo(function ProfileNudgePopup() {
 
   const handleCTA = useCallback(() => {
     sheetRef.current?.dismiss()
-    navigateNative.push(ROUTE.CLIENT_PROFILE_EDIT as never)
+    // Mở Thông tin cá nhân với bánh xe ngày sinh mở sẵn
+    navigateNative.push('/profile/general-info?edit=dob' as never)
   }, [])
 
   const renderBackdrop = useCallback(

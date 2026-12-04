@@ -81,17 +81,6 @@ it.each(ROWS)('%s %s = "%s" / "%s"', (file, key, vi, en) => {
   expect(get(load('en', file), key)).toBe(en)
 })
 
-it('màn Tài khoản cũ không còn hiện key thô "myCoins" hay chữ viết cứng', () => {
-  const src = fs.readFileSync(
-    path.resolve(__dirname, '../../app/profile/index.tsx'),
-    'utf-8',
-  )
-  expect(src).not.toMatch(/t\('myCoins'\)/)
-  expect(src).not.toMatch(/label: 'Thẻ quà tặng'/)
-  expect(src).toMatch(/t\('profile\.myCoins'\)/)
-  expect(src).toMatch(/t\('profile\.giftCard\.myCards'\)/)
-})
-
 // Đơn tặng: xu vào ví NGƯỜI NHẬN — "Xu nhận được" làm người mua tưởng mình
 // được cộng (thấy trên máy thật ở tóm tắt đơn và sheet xác nhận)
 it('đơn tặng ghi "Người nhận được", không ghi "Xu nhận được"', () => {

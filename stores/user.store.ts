@@ -35,6 +35,7 @@ export const useUserStore = create<IUserStore>()(
       setEmailVerificationStatus: (
         emailVerificationStatus: {
           expiresAt: string // ISO string timestamp when OTP expires
+          email?: string // email đã gửi mã tới (BE không trả)
           slug?: string // verification slug from response
         } | null,
       ) => set({ emailVerificationStatus }),

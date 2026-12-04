@@ -441,6 +441,7 @@
     "pointQrMissingData": "Thiếu dữ liệu mã QR",
     "pointQrCreateFailed": "Không tạo được mã thanh toán xu",
     "pointQrInvalid": "Mã QR không hợp lệ",
-    "pointQrMismatch": "Mã QR không khớp với đơn"
+    "pointQrMismatch": "Mã QR không khớp với đơn",
+    "updateProfileNetwork": "Không có kết nối, vui lòng thử lại"
   }
 }

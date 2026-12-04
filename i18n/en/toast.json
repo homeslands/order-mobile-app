@@ -441,6 +441,7 @@
     "pointQrMissingData": "Missing QR code data",
     "pointQrCreateFailed": "Couldn't create the coin payment code",
     "pointQrInvalid": "Invalid QR code",
-    "pointQrMismatch": "QR code doesn't match the order"
+    "pointQrMismatch": "QR code doesn't match the order",
+    "updateProfileNetwork": "No connection, please try again"
   }
 }
