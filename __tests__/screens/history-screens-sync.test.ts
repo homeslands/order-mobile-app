@@ -16,9 +16,11 @@ describe.each([
 ])('%s', (_name, file) => {
   const src = read(file)
 
-  it('header nổi + thẻ số dư dùng chung, không còn khối cam cao', () => {
+  // Trang chủ đã có thẻ ví to — màn lịch sử chỉ còn một dòng số dư
+  it('header nổi + số dư một dòng (không lặp thẻ to của Trang chủ)', () => {
     expect(src).toMatch(/<FloatingHeader/)
-    expect(src).toMatch(/<BalanceHeroCard/)
+    expect(src).toMatch(/<BalanceSummaryRow/)
+    expect(src).not.toMatch(/BalanceHeroCard/)
     expect(src).not.toMatch(/HERO_HEIGHT|s\.hero\b/)
   })
 
@@ -37,7 +39,7 @@ describe.each([
       ''
     expect(listStyle).toBeTruthy()
     expect(listStyle).not.toMatch(/paddingHorizontal/)
-    const filterBar = src.match(/  filterBar: \{[^}]*\}/)?.[0] ?? ''
+    const filterBar = src.match(/ {2}filterBar: \{[^}]*\}/)?.[0] ?? ''
     expect(filterBar).not.toMatch(/borderBottomWidth/)
     expect(src).toMatch(/<ListTitle/)
   })

@@ -20,26 +20,13 @@ describe('Nạp xu / Tặng xu', () => {
   })
 })
 
-describe('Tab ví xu', () => {
-  it('tab không còn là cửa hàng: không giỏ thẻ, không danh sách mệnh giá', () => {
-    const tab = read('app/(tabs)/gift-card.tsx')
-    expect(tab).not.toMatch(/useGiftCardStore|ShoppingCart|GiftCardListItem/)
-    expect(tab).toMatch(/useTabBarBottomPadding\(\)/)
-  })
-})
-
 // Mọi lối vào xu trỏ về tab ví; hub "Thẻ quà tặng & Xu" bỏ — route cũ chuyển
 // hướng về tab để link / màn đang giữ trong stack không gãy (spec 5.9)
 describe('Lối vào ví xu', () => {
-  it('Tài khoản (tab): mục Thẻ quà & Xu mở tab, không còn hub', () => {
-    const src = read('app/(tabs)/profile/index.tsx')
-    expect(src).not.toMatch(/gift-card-hub/)
-    expect(src).toMatch(/navigateNative\.navigate\('\/\(tabs\)\/gift-card'\)/)
-  })
-
-  it('route hub cũ chỉ còn chuyển hướng về tab', () => {
+  // Tab Thẻ quà đã bỏ — hub cũ về Trang chủ (ví xu ở đó)
+  it('route hub cũ chỉ còn chuyển hướng về Trang chủ', () => {
     const hub = read('app/profile/gift-card-hub.tsx')
-    expect(hub).toMatch(/dismissTo\(\s*'\/\(tabs\)\/gift-card'/)
+    expect(hub).toMatch(/dismissTo\(\s*'\/\(tabs\)\/home'/)
     expect(hub).not.toMatch(/<ScrollView|useCoinBalance/)
   })
 

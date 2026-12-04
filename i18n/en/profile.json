@@ -25,7 +25,7 @@
       "description": {
         "email": "We will send a verification code to your email"
       },
-      "otpHint": "OTP contains both letters and numbers (case insensitive)",
+      "otpHint": "Letters and numbers, not case sensitive",
       "label": {
         "email": "Email"
       },
@@ -55,7 +55,6 @@
     },
     "verifyPhone": {
       "title": "Verify Phone Number",
-      "description": "We will send an OTP to your phone number via Zalo / SMS",
       "otpDescription": "Enter the 6-digit OTP sent to your phone number",
       "otpSent": "Verification code sent to your phone number.",
       "otpInvalid": "Invalid OTP code",
@@ -63,14 +62,18 @@
       "otpResent": "OTP resent, please check Zalo / SMS.",
       "sendTo": "OTP will be sent to phone number:",
       "smsWillBeSentTo": "OTP will be sent via Zalo / SMS to",
-      "enterOtp": "Enter the 6-digit OTP sent to your phone number.",
       "otpInputTitle": "Enter verification code",
       "otpExpired": "Verification code has expired",
-      "backToEdit": "Re-enter phone number",
       "sendFailed": "Failed to send verification code. Please try again",
       "sending": "Sending...",
       "verifying": "Verifying...",
-      "resending": "Resending..."
+      "resending": "Resending...",
+      "heroOtp": "Check your messages",
+      "codeSentTo": "Enter the 6-character code sent to",
+      "sendHint": "The code is sent via Zalo / SMS and is valid for 10 minutes.",
+      "otpHint": "Letters and numbers, not case sensitive",
+      "noCode": "Didn't get the code?",
+      "resend": "Resend code"
     },
     "changePassword": {
       "title": "Change Password",
@@ -194,10 +197,6 @@
       "fromDate": "From Date",
       "toDate": "To Date",
       "apply": "Apply",
-      "totalSpent": "Total Spent",
-      "balance": "Balance",
-      "currentBalance": "Current Balance",
-      "countTransactions": "{{count}} transactions",
       "emptyTitle": "No Transactions Yet",
       "emptyFiltered": "No transactions match your filters",
       "emptyHint": "Your loyalty point transactions will appear here",
@@ -216,7 +215,6 @@
     "clearFilter": "Clear Filter",
     "close": "Close",
     "loyaltyPoint": {
-      "title": "Loyalty Points",
       "hub": {
         "balance": "Your Loyalty Points",
         "history": "History",
@@ -224,7 +222,6 @@
         "giftCard": "Gift Card",
         "transactionHistory": "Transaction History",
         "howToEarn": "Earn Points",
-        "useHint": "Use points to pay at checkout · 1 point = 1đ",
         "myOrders": "My Orders",
         "giftCards": "Gift Cards"
       }
@@ -314,7 +311,6 @@
     "hideBalance": "Hide Balance",
     "showBalance": "Show Balance",
     "giftCard": {
-      "title": "Gift Cards & Coins",
       "code": "Gift Card Code",
       "copyCode": "Copy Code",
       "createdAt": "Created At",
@@ -379,7 +375,6 @@
     "resend": "Resend",
     "resendOtp": "Resend OTP",
     "resendVerificationEmail": "Resend Verification Email",
-    "resendVerificationPhoneNumber": "Resend Verification Code",
     "resendAfter": "Resend in {{seconds}}s",
     "seconds": "seconds",
     "sendVerifyEmail": "Send Verification Email",
@@ -388,7 +383,6 @@
     "shipping": "Shipping",
     "title": "Profile",
     "toDate": "To Date",
-    "totalEarned": "Total Points Earned",
     "totalSpent": "Total Spent",
     "totalSpentCoin": "Total Points Used",
     "totalEarnedCoin": "Total Points Earned",
@@ -492,14 +486,9 @@
       "title": "My QR Code",
       "subtitle": "Show this code to staff to verify your account",
       "notLoggedIn": "Not logged in",
-      "selectTitle": "Select QR Type",
-      "selectSubtitle": "Choose the right QR for your needs",
       "memberId": "Member ID",
-      "memberIdDesc": "Staff scans code at the counter",
       "coinPayment": "Pay coins",
-      "coinPaymentDesc": "Show this code to staff to pay with coins",
-      "scanPay": "Scan to pay",
-      "scanPayDesc": "Pay an order at the counter with your coins"
+      "scanPay": "Scan to pay"
     },
     "orderStatus": {
       "completed": "Completed",
@@ -532,6 +521,8 @@
       "save": "Save",
       "changePhoto": "Change photo",
       "addressPlaceholder": "Street, ward, district"
-    }
+    },
+    "giftCardCodes": "Purchased codes",
+    "giftCardOrders": "Card orders"
   }
 }

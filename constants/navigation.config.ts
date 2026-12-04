@@ -15,7 +15,6 @@ export const TAB_ROUTES = {
   HOME: '/(tabs)/home',
   MENU: '/(tabs)/menu',
   CART: '/(tabs)/cart',
-  GIFT_CARD: '/(tabs)/gift-card',
   PROFILE: '/(tabs)/profile',
 } as const
 

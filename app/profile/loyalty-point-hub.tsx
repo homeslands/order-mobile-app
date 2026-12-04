@@ -41,7 +41,7 @@ import {
   shouldShowQueryError,
 } from '@/components/ui/query-error-state'
 import { FloatingHeader } from '@/components/navigation/floating-header'
-import { BalanceHeroCard } from '@/components/ui/balance-hero-card'
+import { BalanceSummaryRow } from '@/components/ui/balance-summary-row'
 import {
   INSET_ROW_HEIGHT,
   InsetListItem,
@@ -154,7 +154,7 @@ const tf = StyleSheet.create({
 
 export default function LoyaltyPointHubScreen() {
   const { t } = useTranslation('profile')
-  const { t: tGift } = useTranslation('giftCard')
+  const { t: tCommon } = useTranslation('common')
   const isDark = useColorScheme() === 'dark'
   const primaryColor = usePrimaryColor()
   const { bottom } = useSafeAreaInsets()
@@ -395,20 +395,17 @@ export default function LoyaltyPointHubScreen() {
     <View style={[s.container, { backgroundColor: bg }]}>
       <FloatingHeader title={t('profile.points.title')} />
 
-      {/* ── Số dư — cố định dưới header nổi, cùng thẻ gradient với tab Thẻ
-          quà / ví xu (trước: khối cam cao) ─────────────────────────────── */}
+      {/* ── Số dư một dòng — Trang chủ đã có thẻ ví to, không lặp lại ──── */}
       <View style={[s.top, { paddingTop: STATIC_TOP_INSET + 84 }]}>
-        {/* Điểm dùng để làm gì — BE trừ thẳng vào tiền đơn, 1 điểm = 1đ.
-            Tỉ lệ tích là cấu hình hệ thống app không đọc được nên không ghi. */}
-        <BalanceHeroCard
+        <BalanceSummaryRow
           label={t('profile.loyaltyPoint.hub.balance')}
           value={totalPoints}
           unit={t('profile.points.point')}
-          hint={t('profile.loyaltyPoint.hub.useHint')}
-          toggleLabel={tGift('wallet.toggleBalance')}
           loading={loadingTotal && !totalError}
           error={totalError}
           onRetry={refetchTotal}
+          retryLabel={tCommon('common.loadError.retry')}
+          isDark={isDark}
         />
       </View>
 

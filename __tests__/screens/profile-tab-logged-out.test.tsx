@@ -91,11 +91,6 @@ jest.mock('@/stores/logout-sheet.store', () => ({
     selector({ open: jest.fn() }),
 }))
 
-jest.mock('@/stores/qr-selection-sheet.store', () => ({
-  useQRSelectionSheetStore: (selector: (s: unknown) => unknown) =>
-    selector({ open: jest.fn() }),
-}))
-
 import { render } from '@testing-library/react-native'
 
 import ProfileTest from '@/app/(tabs)/profile/index'

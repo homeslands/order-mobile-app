@@ -24,8 +24,7 @@ import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Platform, View, useColorScheme } from 'react-native'
 
-import { getGiftCards } from '@/api'
-import { QUERYKEY, TAB_ROUTES, tabsScreenOptions } from '@/constants'
+import { TAB_ROUTES, tabsScreenOptions } from '@/constants'
 import { colors as palette } from '@/constants'
 import { STATIC_BOTTOM_INSET } from '@/constants/status-bar'
 import { useGlassEnabled } from '@/hooks/use-glass'
@@ -104,7 +103,6 @@ export function CustomTabsNavigator() {
     () => ({
       home: TAB_ROUTES.HOME,
       menu: TAB_ROUTES.MENU,
-      giftCard: TAB_ROUTES.GIFT_CARD,
       profile: TAB_ROUTES.PROFILE,
     }),
     [],
@@ -119,7 +117,6 @@ export function CustomTabsNavigator() {
     return {
       isHomeActive: p === '/' || p === '/home' || p.startsWith('/home/'),
       isMenuActive: p === '/menu' || p.startsWith('/menu/'),
-      isGiftCardActive: p === '/gift-card' || p.startsWith('/gift-card/'),
       isProfileActive: p === '/profile' || p.startsWith('/profile/'),
     }
   }, [pathname])
@@ -131,17 +128,6 @@ export function CustomTabsNavigator() {
       // No catalog list is available here to build a matching key, so a
       // single-key prefetch would just populate a cache entry the Menu
       // screen never reads.
-      if (href?.includes('/gift-card') && isAuthenticated) {
-        const giftCardKey = [QUERYKEY.giftCards, undefined]
-        if (!queryClient.getQueryData(giftCardKey)) {
-          queryClient
-            .prefetchQuery({
-              queryKey: giftCardKey,
-              queryFn: () => getGiftCards(),
-            })
-            .catch(() => {})
-        }
-      }
       if (href?.includes('/profile') && userSlug) {
         // Qua factory, không tự dựng key + queryFn: chỗ này từng ghi
         // `res.result` trong khi mọi chỗ đọc chờ nguyên response.
@@ -151,7 +137,7 @@ export function CustomTabsNavigator() {
         }
       }
     },
-    [isAuthenticated, userSlug, queryClient],
+    [userSlug, queryClient],
   )
 
   // Các màn từng cần thanh tab trượt ra (chi tiết món, thanh toán, sửa đơn,
@@ -264,7 +250,6 @@ export function CustomTabsNavigator() {
           name="cart"
           options={{ title: t('tabs.cart'), lazy: false }}
         />
-        <Tabs.Screen name="gift-card" options={{ title: t('tabs.giftCard') }} />
         <Tabs.Screen name="profile" options={{ title: t('tabs.profile') }} />
       </Tabs>
     </View>

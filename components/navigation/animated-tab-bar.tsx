@@ -2,7 +2,7 @@
  * AnimatedTabBar — Pill full width, sliding indicator khi chuyển tab.
  */
 import type { TFunction } from 'i18next'
-import { Gift, Home, Menu, User } from 'lucide-react-native'
+import { Home, Menu, User } from 'lucide-react-native'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { LayoutChangeEvent, StyleSheet, View } from 'react-native'
 import Animated, {
@@ -15,6 +15,7 @@ import Animated, {
 import { SPRING_CONFIGS } from '@/constants'
 import { GlassSurface } from '@/components/ui/glass-surface'
 import { AnimatedTabButton } from './animated-tab-button'
+import { activeTabIndex, type TabActiveState } from './tab-index'
 
 const ICON_SIZE = 32
 const ITEM_WIDTH = 70
@@ -33,16 +34,10 @@ type Colors = {
 type AnimatedTabBarProps = {
   t: TFunction<'tabs'>
   colors: Colors
-  tabState: {
-    isHomeActive: boolean
-    isMenuActive: boolean
-    isGiftCardActive: boolean
-    isProfileActive: boolean
-  }
+  tabState: TabActiveState
   tabRoutes: {
     home: string
     menu: string
-    giftCard: string
     profile: string
   }
   /** Gọi ngay khi finger down — prefetch không block. */
@@ -75,17 +70,25 @@ export const AnimatedTabBar = React.memo(function AnimatedTabBar({
   // activeIndex = -1 khi user ở route không thuộc tab nào (vd: /cart,
   // /update-order/xxx, /payment/xxx). Trong trường hợp đó, indicator giữ
   // position cũ thay vì nhảy về Home (fallback behavior cũ gây desync).
-  const activeIndex = tabState.isHomeActive
-    ? 0
-    : tabState.isMenuActive
-      ? 1
-      : tabState.isGiftCardActive
-        ? 2
-        : tabState.isProfileActive
-          ? 3
-          : -1
+  const activeIndex = activeTabIndex(tabState)
 
-  const itemWidth = pillWidth > 0 ? (pillWidth - 2 * paddingH) / 4 : ITEM_WIDTH
+  // Static config — no tabState dep; rebuilds only when routes/translations change
+  const tabConfigs = useMemo(
+    () => [
+      { Icon: Home, href: tabRoutes.home, label: t('tabs.home', 'Trang chủ') },
+      { Icon: Menu, href: tabRoutes.menu, label: t('tabs.menu', 'Thực đơn') },
+      {
+        Icon: User,
+        href: tabRoutes.profile,
+        label: t('tabs.profile', 'Tài khoản'),
+      },
+    ],
+    [tabRoutes, t],
+  )
+
+  // Ô chia theo số mục thật (tab Thẻ quà đã bỏ — trước chia cứng 4)
+  const itemWidth =
+    pillWidth > 0 ? (pillWidth - 2 * paddingH) / tabConfigs.length : ITEM_WIDTH
 
   /**
    * Chạy trên UI thread. Gọi từ hai nơi: lúc ngón tay nhả ra (chạy ngay, không
@@ -135,30 +138,10 @@ export const AnimatedTabBar = React.memo(function AnimatedTabBar({
     transform: [{ translateX: indicatorX.value }],
   }))
 
-  // Static config — no tabState dep; rebuilds only when routes/translations change
-  const tabConfigs = useMemo(
-    () => [
-      { Icon: Home, href: tabRoutes.home, label: t('tabs.home', 'Trang chủ') },
-      { Icon: Menu, href: tabRoutes.menu, label: t('tabs.menu', 'Thực đơn') },
-      {
-        Icon: Gift,
-        href: tabRoutes.giftCard,
-        label: t('tabs.giftCard', 'Thẻ quà'),
-      },
-      {
-        Icon: User,
-        href: tabRoutes.profile,
-        label: t('tabs.profile', 'Tài khoản'),
-      },
-    ],
-    [tabRoutes, t],
-  )
-
   // Active flags indexed to match tabConfigs order
   const isActive = [
     tabState.isHomeActive,
     tabState.isMenuActive,
-    tabState.isGiftCardActive,
     tabState.isProfileActive,
   ]
 

@@ -4,7 +4,6 @@ import { act, renderHook } from '@testing-library/react-native'
 
 import { useQrActions } from '@/hooks/use-qr-actions'
 import { scheduleTransitionTask } from '@/lib/navigation'
-import { useQRSelectionSheetStore } from '@/stores/qr-selection-sheet.store'
 import { useScanSheetStore } from '@/stores/scan-sheet.store'
 
 const mockPush = jest.fn()
@@ -41,14 +40,13 @@ function setRefreshing() {
   mockAuth.tokenValid = true
 }
 
-// Hai store sheet dùng bản THẬT — test cần đọc `visible` để chứng minh
-// sheet nào được mở/đóng.
+// Store sheet quét dùng bản THẬT — test cần đọc `visible` để chứng minh
+// sheet có được mở/đóng. (Sheet chọn QR ở tab Tài khoản đã bỏ.)
 
 beforeEach(() => {
   jest.clearAllMocks()
   mockAuth.authed = true
   mockAuth.tokenValid = true
-  useQRSelectionSheetStore.setState({ visible: true })
   useScanSheetStore.setState({ visible: false })
 })
 
@@ -63,13 +61,12 @@ function runScheduledTask() {
 }
 
 describe('useQrActions', () => {
-  it('A1 memberId đã đăng nhập: mở scan sheet, đóng sheet chọn, không push', () => {
+  it('A1 memberId đã đăng nhập: mở scan sheet, không push', () => {
     const { result } = renderHook(() => useQrActions())
     act(() => {
       result.current.openMemberId()
     })
     expect(useScanSheetStore.getState().visible).toBe(true)
-    expect(useQRSelectionSheetStore.getState().visible).toBe(false)
     expect(scheduleTransitionTask).not.toHaveBeenCalled()
     expect(mockPush).not.toHaveBeenCalled()
   })
@@ -94,7 +91,6 @@ describe('useQrActions', () => {
     })
     runScheduledTask()
     expect(mockPush).toHaveBeenCalledWith('/payment/qr-generate')
-    expect(useQRSelectionSheetStore.getState().visible).toBe(false)
   })
 
   it('B2 coinPayment chưa đăng nhập: push /auth/login', () => {
@@ -152,30 +148,6 @@ describe('useQrActions', () => {
     act(() => {
       result.current.openCoinPayment()
     })
-    runScheduledTask()
-    expect(mockPush).toHaveBeenCalledWith('/auth/login')
-  })
-
-  it('F1 vào từ Home khi sheet chọn chưa mở: không lỗi, visible vẫn false', () => {
-    useQRSelectionSheetStore.setState({ visible: false })
-    const { result } = renderHook(() => useQrActions())
-    act(() => {
-      result.current.openScanPay()
-    })
-    expect(useQRSelectionSheetStore.getState().visible).toBe(false)
-    runScheduledTask()
-    expect(mockPush).toHaveBeenCalledWith('/payment/scan-point')
-  })
-  it('G1 memberId chưa đăng nhập: ĐÓNG sheet chọn trước khi sang login', () => {
-    // Nếu không đóng, `/auth/login` bị push XUỐNG DƯỚI sheet đang mở
-    // (QRSelectionSheet mount ở app/_layout.tsx:131, ngoài stack navigator
-    // nên vẽ trên mọi screen). Khách thấy sheet y nguyên, tưởng chạm không ăn.
-    setLoggedOut()
-    const { result } = renderHook(() => useQrActions())
-    act(() => {
-      result.current.openMemberId()
-    })
-    expect(useQRSelectionSheetStore.getState().visible).toBe(false)
     runScheduledTask()
     expect(mockPush).toHaveBeenCalledWith('/auth/login')
   })

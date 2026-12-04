@@ -20,7 +20,6 @@ import {
 import { showToast } from '@/utils'
 import { useQueryClient } from '@tanstack/react-query'
 import { FlashList } from '@shopify/flash-list'
-import { useRouter } from 'expo-router'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -49,7 +48,6 @@ const listStyles = StyleSheet.create({
 // ─── Main Content ────────────────────────────────────────────────────────────
 
 export default function CartContent() {
-  const router = useRouter()
   const { t } = useTranslation('menu')
   const { t: tToast } = useTranslation('toast')
   const isDark = useColorScheme() === 'dark'
@@ -131,10 +129,6 @@ export default function CartContent() {
   // Sheet đổi size chỉ dựng khi mở lần đầu.
   const sizeSheetMounted = useMountOnFirstOpen(sizeSheetItemId != null)
 
-  const handleBrowse = useCallback(() => {
-    router.replace('/(tabs)/menu')
-  }, [router])
-
   const handleDelete = useCallback(
     (cartKey?: string) => {
       if (cartKey) removeItem(cartKey)
@@ -187,9 +181,9 @@ export default function CartContent() {
     return (
       <CartEmpty
         isDark={isDark}
-        onBrowse={handleBrowse}
         browseLabel={t('menu.viewMenu')}
         emptyText={t('menu.emptyCart')}
+        hintText={t('menu.emptyCartHint')}
       />
     )
   }

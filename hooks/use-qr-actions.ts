@@ -1,10 +1,6 @@
 /**
- * Ba lối vào QR, dùng chung giữa sheet chọn QR ở màn Profile và khối lối tắt
- * trên Home.
- *
- * Rút ra khỏi `components/profile/qr-selection-sheet.tsx` khi Home thành
- * consumer thứ hai: ba handler này mang theo tri thức về thứ tự rAF giữa hai
- * sheet (xem comment trong `openMemberId`), nên một bản copy sẽ phân kỳ.
+ * Ba lối vào QR (Mã định danh, Trả bằng xu, Quét trả) ở tấm nút quầy Trang
+ * chủ. (Sheet chọn QR ở tab Tài khoản đã bỏ — Trang chủ có sẵn ba lối.)
  *
  * `useAuthStore` import từ `@/stores` (không phải `@/stores/auth.store`) vì
  * test `__tests__/screens/point-qr/entry-and-dialog.test.tsx` mock đường đó.
@@ -14,7 +10,6 @@ import { useCallback, useRef } from 'react'
 
 import { scheduleTransitionTask } from '@/lib/navigation'
 import { useAuthStore } from '@/stores'
-import { useQRSelectionSheetStore } from '@/stores/qr-selection-sheet.store'
 import { useScanSheetStore } from '@/stores/scan-sheet.store'
 
 /**
@@ -51,7 +46,6 @@ export function useQrActions(): {
   openScanPay: () => void
 } {
   const router = useRouter()
-  const closeSelection = useQRSelectionSheetStore((s) => s.close)
   const openScanSheet = useScanSheetStore((s) => s.open)
   const closeScanSheet = useScanSheetStore((s) => s.close)
   // Một ref dùng chung cho cả ba hàm: "chạm tile 1 rồi tile 2" cũng phải chặn.
@@ -79,18 +73,6 @@ export function useQrActions(): {
 
   const openMemberId = useCallback(() => {
     if (!claimTap()) return
-    // Đóng sheet chọn TRƯỚC khi phân nhánh, không phải sau. Nếu nhánh chưa
-    // đăng nhập return sớm, `/auth/login` bị push XUỐNG DƯỚI sheet đang mở:
-    // QRSelectionSheet mount ở `app/_layout.tsx:131`, ngoài stack navigator,
-    // nên nó vẽ trên mọi screen được push — khách thấy sheet y nguyên và
-    // tưởng cú chạm không ăn.
-    //
-    // Thứ tự vẫn giữ nguyên tính chất cũ: closeSelection() → useEffect →
-    // dismiss() → willUnmountSheet(QRS) chạy đồng bộ. openScanSheet() →
-    // useEffect → present(SSP) xếp hàng qua rAF. rAF chạy sau toàn bộ code
-    // đồng bộ, nên willUnmount=true trên QRS trước khi mountSheet(SSP) chạy —
-    // provider bỏ qua minimize(SSP), không chồng sheet, không delay.
-    closeSelection()
     if (!hasUsableSession()) {
       // KHÔNG gọi openScanSheet ở nhánh này: ScanSheetPortal mount toàn cục
       // nên nó sẽ bật lên chồng trên màn login với ô QR rỗng.
@@ -98,11 +80,10 @@ export function useQrActions(): {
       return
     }
     openScanSheet()
-  }, [claimTap, pushLogin, closeSelection, openScanSheet])
+  }, [claimTap, pushLogin, openScanSheet])
 
   const openCoinPayment = useCallback(() => {
     if (!claimTap()) return
-    closeSelection()
     closeScanSheet()
     if (!hasUsableSession()) {
       pushLogin()
@@ -111,11 +92,10 @@ export function useQrActions(): {
     scheduleTransitionTask(() => router.push('/payment/qr-generate'))
     // router intentionally omitted — push destination is a string literal
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [claimTap, pushLogin, closeSelection, closeScanSheet])
+  }, [claimTap, pushLogin, closeScanSheet])
 
   const openScanPay = useCallback(() => {
     if (!claimTap()) return
-    closeSelection()
     closeScanSheet()
     // Chưa đăng nhập thì sang login trước, để khỏi mở camera rồi nhận 401.
     if (!hasUsableSession()) {
@@ -125,7 +105,7 @@ export function useQrActions(): {
     scheduleTransitionTask(() => router.push('/payment/scan-point'))
     // router intentionally omitted — same reason as openCoinPayment
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [claimTap, pushLogin, closeSelection, closeScanSheet])
+  }, [claimTap, pushLogin, closeScanSheet])
 
   return { openMemberId, openCoinPayment, openScanPay }
 }

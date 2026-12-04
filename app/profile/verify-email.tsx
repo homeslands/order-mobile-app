@@ -12,14 +12,7 @@
  */
 import { useQueryClient } from '@tanstack/react-query'
 import { Mail, MailCheck } from 'lucide-react-native'
-import React, {
-  type ComponentType,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   ActivityIndicator,
@@ -35,7 +28,7 @@ import { AnimatedCountdownText, OTPInput } from '@/components/auth'
 import { FormInput } from '@/components/form'
 import { FloatingHeader } from '@/components/navigation/floating-header'
 import { Button, Skeleton } from '@/components/ui'
-import { txIconTone } from '@/components/ui/recent-list-section'
+import { OtpHero, ResendLine } from '@/components/profile/otp-step-parts'
 import { Text } from '@/components/ui/text'
 import { colors } from '@/constants'
 import { FOOTER_BOTTOM_EXTRA, STATIC_TOP_INSET } from '@/constants/status-bar'
@@ -119,7 +112,7 @@ const OTPStepEmail = React.memo(function OTPStepEmail({
 
   return (
     <>
-      <Hero
+      <OtpHero
         Icon={MailCheck}
         title={t('profile.verifyEmailScreen.heroOtp')}
         isDark={isDark}
@@ -171,7 +164,7 @@ const OTPStepEmail = React.memo(function OTPStepEmail({
             </TouchableOpacity>
           </View>
         )}
-      </Hero>
+      </OtpHero>
 
       <OTPInput
         value={otp}
@@ -192,32 +185,15 @@ const OTPStepEmail = React.memo(function OTPStepEmail({
         </Text>
       )}
 
-      {/* Gửi lại: một dòng chữ — đang chờ thì đếm giây, hết chờ thành link */}
-      <View style={s.resendRow}>
-        <Text style={[s.body, { color: subColor }]}>
-          {t('profile.verifyEmailScreen.noCode')}
-        </Text>
-        {isResending ? (
-          <ActivityIndicator size="small" color={primary} />
-        ) : canResend ? (
-          <TouchableOpacity
-            onPress={onResend}
-            hitSlop={8}
-            accessibilityRole="button"
-          >
-            <Text
-              className="font-sans-semibold"
-              style={[s.body, { color: primary }]}
-            >
-              {t('profile.verifyEmailScreen.button.resend')}
-            </Text>
-          </TouchableOpacity>
-        ) : (
-          <Text style={[s.body, { color: subColor }]}>
-            {t('profile.resendAfter', { seconds: resendSeconds })}
-          </Text>
-        )}
-      </View>
+      <ResendLine
+        noCodeLabel={t('profile.verifyEmailScreen.noCode')}
+        resendLabel={t('profile.verifyEmailScreen.button.resend')}
+        waitLabel={t('profile.resendAfter', { seconds: resendSeconds })}
+        canResend={canResend}
+        isResending={isResending}
+        onResend={onResend}
+        isDark={isDark}
+      />
 
       {!otpExpired && (
         <Text style={[s.small, s.center, { color: subColor }]}>
@@ -225,38 +201,6 @@ const OTPStepEmail = React.memo(function OTPStepEmail({
         </Text>
       )}
     </>
-  )
-})
-
-/** Đầu màn: vòng icon trung tính + tiêu đề lớn + mô tả (kiểu app ngân hàng). */
-const Hero = React.memo(function Hero({
-  Icon,
-  title,
-  isDark,
-  children,
-}: {
-  Icon: ComponentType<{ size?: number; color?: string }>
-  title: string
-  isDark: boolean
-  children: ReactNode
-}) {
-  const tone = txIconTone(isDark)
-  return (
-    <View style={s.hero}>
-      <View style={[s.heroDot, { backgroundColor: tone.bg }]}>
-        <Icon size={26} color={tone.fg} />
-      </View>
-      <Text
-        className="font-sans-bold"
-        style={[
-          s.heroTitle,
-          { color: isDark ? colors.foreground.dark : colors.foreground.light },
-        ]}
-      >
-        {title}
-      </Text>
-      {children}
-    </View>
   )
 })
 
@@ -518,7 +462,7 @@ function VerifyEmailContent() {
       >
         {!showOtpStep ? (
           <>
-            <Hero
+            <OtpHero
               Icon={Mail}
               title={t('profile.verifyEmailScreen.heroEmail')}
               isDark={isDark}
@@ -532,7 +476,7 @@ function VerifyEmailContent() {
               >
                 {t('profile.verifyEmailScreen.description.email')}
               </Text>
-            </Hero>
+            </OtpHero>
             <View
               style={[
                 s.card,
@@ -635,27 +579,11 @@ const s = StyleSheet.create({
   body: { fontSize: 14 },
   small: { fontSize: 12 },
   center: { textAlign: 'center' },
-  hero: { alignItems: 'center', gap: 6, marginBottom: 8 },
-  heroDot: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 6,
-  },
-  heroTitle: { fontSize: 18 },
   sentRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     flexWrap: 'wrap',
-    gap: 6,
-  },
-  resendRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
     gap: 6,
   },
   card: { borderRadius: 16, padding: 16, gap: 8 },

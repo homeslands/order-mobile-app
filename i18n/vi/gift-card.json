@@ -27,7 +27,7 @@
     "useCard": "Sử dụng thẻ"
   },
   "list": {
-    "title": "Thẻ quà tặng",
+    "title": "Mã thẻ đã mua",
     "countCards": "{{count}} thẻ",
     "dateFrom": "Từ {{date}}",
     "dateTo": "Đến {{date}}",
@@ -251,7 +251,7 @@
     "successSubtitleCard": "Đơn thẻ quà \"{{cardTitle}}\" đã được thanh toán.",
     "successSubtitleOrder": "Đơn hàng #{{slug}} đã được thanh toán.",
     "viewDetail": "Xem chi tiết đơn",
-    "buyMore": "Mua thẻ",
+    "goHome": "Về trang chủ",
     "orderInfo": "Chi tiết đơn hàng",
     "cardLabel": "Thẻ quà tặng",
     "pointsPerCard": "Xu / thẻ",
@@ -312,15 +312,8 @@
   },
   "wallet": {
     "buy": "Mua thẻ",
-    "title": "Thẻ quà & Xu",
-    "balance": "Số dư xu",
-    "unit": "xu",
-    "rateHint": "1 xu = 1đ khi thanh toán đơn",
     "topUp": "Nạp xu",
     "gift": "Tặng xu",
-    "enterCode": "Nhập mã",
-    "payWithCoins": "Trả bằng xu",
-    "toggleBalance": "Ẩn / hiện số dư",
     "pendingCard": "Thẻ quà {{value}}",
     "pending": "Hết hạn sau {{time}}",
     "pendingMore": "và {{count}} đơn khác",
@@ -329,11 +322,7 @@
     "recent": "Giao dịch gần đây",
     "seeAll": "Xem tất cả",
     "recentEmpty": "Chưa có giao dịch xu",
-    "recentError": "Không tải được giao dịch",
-    "cardsSection": "Thẻ & đơn mua",
-    "boughtCodes": "Mã thẻ đã mua",
-    "orders": "Đơn mua thẻ",
-    "pendingCount": "{{count}} chờ thanh toán"
+    "recentError": "Không tải được giao dịch"
   },
   "buy": {
     "titleSelf": "Nạp xu",

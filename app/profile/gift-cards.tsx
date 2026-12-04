@@ -57,7 +57,10 @@ import { navigateNative } from '@/lib/navigation'
 import { useUserStore } from '@/stores'
 import type { IGiftCardDetail } from '@/types'
 import { formatPoints } from '@/utils'
+import { StatusPill } from '@/components/ui/detail-sheet-parts'
+import { txIconTone } from '@/components/ui/recent-list-section'
 import { Text } from '@/components/ui/text'
+import { FONT } from '@/constants/fonts'
 
 // ─── Stats strip ──────────────────────────────────────────────────────────────
 
@@ -82,9 +85,17 @@ const StatsStrip = memo(function StatsStrip({
   const borderColor = isDark ? colors.border.dark : colors.gray[100]
 
   const stats = [
-    { label: t('status.available'), count: available, color: '#16a34a' },
+    {
+      label: t('status.available'),
+      count: available,
+      color: isDark ? colors.success.dark : colors.success.solid,
+    },
     { label: t('status.used'), count: used, color: subColor },
-    { label: t('status.expired'), count: expired, color: '#dc2626' },
+    {
+      label: t('status.expired'),
+      count: expired,
+      color: isDark ? colors.destructive.dark : colors.destructive.light,
+    },
   ]
 
   return (
@@ -116,8 +127,8 @@ const ss = StyleSheet.create({
     marginBottom: 4,
   },
   cell: { flex: 1, alignItems: 'center', paddingVertical: 10, gap: 2 },
-  count: { fontSize: 18, fontWeight: '800' },
-  label: { fontSize: 11, fontWeight: '500' },
+  count: { fontSize: 18, fontFamily: FONT.bold },
+  label: { fontSize: 11, fontFamily: FONT.medium },
 })
 
 // ─── Status quick filter ──────────────────────────────────────────────────────
@@ -166,7 +177,7 @@ const StatusQuickFilter = memo(function StatusQuickFilter({
                 sqf.chipText,
                 {
                   color: active ? colors.white.light : inactiveText,
-                  fontWeight: active ? '700' : '500',
+                  fontFamily: active ? FONT.bold : FONT.medium,
                 },
               ]}
             >
@@ -223,49 +234,37 @@ function ActiveDateBar({
 const adb = StyleSheet.create({
   row: { flexDirection: 'row', gap: 6, paddingBottom: 6 },
   chip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-  chipText: { fontSize: 12, fontWeight: '600' },
+  chipText: { fontSize: 12, fontFamily: FONT.semibold },
 })
 
 // ─── Status pill ──────────────────────────────────────────────────────────────
 
-function StatusPill({ status, isDark }: { status: string; isDark: boolean }) {
+/** Nhãn trạng thái thẻ — StatusPill chung, màu từ bảng màu. */
+function CardStatusPill({
+  status,
+  isDark,
+}: {
+  status: string
+  isDark: boolean
+}) {
   const { t } = useTranslation('giftCard')
   const config =
     status === GiftCardUsageStatus.AVAILABLE
       ? {
-          bg: isDark ? '#14532d' : '#dcfce7',
-          text: isDark ? '#86efac' : '#16a34a',
+          color: isDark ? colors.success.dark : colors.success.solid,
           label: t('status.available'),
         }
       : status === GiftCardUsageStatus.USED
         ? {
-            bg: isDark ? colors.border.dark : colors.gray[200],
-            text: isDark ? colors.gray[400] : colors.gray[500],
+            color: isDark ? colors.gray[400] : colors.gray[500],
             label: t('status.used'),
           }
         : {
-            bg: isDark ? '#7f1d1d' : '#fee2e2',
-            text: isDark ? '#fca5a5' : '#dc2626',
+            color: isDark ? colors.destructive.dark : colors.destructive.light,
             label: t('status.expired'),
           }
-
-  return (
-    <View style={[pill.wrap, { backgroundColor: config.bg }]}>
-      <Text style={[pill.text, { color: config.text }]}>{config.label}</Text>
-    </View>
-  )
+  return <StatusPill label={config.label} color={config.color} />
 }
-
-const pill = StyleSheet.create({
-  wrap: {
-    width: 72,
-    paddingVertical: 4,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  text: { fontSize: 11, fontWeight: '700' },
-})
 
 // ─── Card list item ───────────────────────────────────────────────────────────
 
@@ -288,6 +287,7 @@ const CardListItem = memo(function CardListItem({
   const subColor = isDark ? colors.gray[400] : colors.gray[500]
   const bg = isDark ? colors.card.dark : colors.white.light
   const borderColor = isDark ? colors.border.dark : colors.gray[100]
+  const tone = txIconTone(isDark)
 
   const handlePress = useCallback(
     () => onPress(item.slug),
@@ -327,10 +327,10 @@ const CardListItem = memo(function CardListItem({
     >
       {/* Top row: icon + status + date */}
       <View style={s.itemTopRow}>
-        <View style={[s.itemIcon, { backgroundColor: `${primaryColor}15` }]}>
-          <Gift size={15} color={primaryColor} />
+        <View style={[s.itemIcon, { backgroundColor: tone.bg }]}>
+          <Gift size={15} color={tone.fg} />
         </View>
-        <StatusPill status={item.status} isDark={isDark} />
+        <CardStatusPill status={item.status} isDark={isDark} />
         <View style={s.itemTopSpacer} />
         <View style={s.itemDateRow}>
           <Clock size={10} color={subColor} />
@@ -349,7 +349,10 @@ const CardListItem = memo(function CardListItem({
           {t('list.item.points') + ' '}
         </Text>
         <Text
-          style={[s.itemInfoVal, { color: primaryColor, fontWeight: '700' }]}
+          style={[
+            s.itemInfoVal,
+            { color: primaryColor, fontFamily: FONT.bold },
+          ]}
         >
           {formatPoints(item.cardPoints)}
         </Text>
@@ -375,7 +378,10 @@ const CardListItem = memo(function CardListItem({
         </Text>
         <Pressable onPress={handleCopyCode} hitSlop={8}>
           {codeCopied ? (
-            <Check size={14} color="#16a34a" />
+            <Check
+              size={14}
+              color={isDark ? colors.success.dark : colors.success.solid}
+            />
           ) : (
             <Copy size={14} color={subColor} />
           )}
@@ -708,7 +714,7 @@ const s = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: 'white',
   },
-  totalText: { fontSize: 12, fontWeight: '500', paddingBottom: 4 },
+  totalText: { fontSize: 12, fontFamily: FONT.medium, paddingBottom: 4 },
   item: { padding: 14, borderRadius: 14, borderWidth: 1, gap: 6 },
   itemTopRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   itemIcon: {
@@ -721,7 +727,7 @@ const s = StyleSheet.create({
   itemTopSpacer: { flex: 1 },
   itemDateRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   itemDate: { fontSize: 10 },
-  itemName: { fontSize: 13, fontWeight: '700' },
+  itemName: { fontSize: 13, fontFamily: FONT.bold },
   itemInfoRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   itemInfoLabel: { fontSize: 12 },
   itemInfoVal: { fontSize: 12 },
@@ -735,8 +741,8 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  emptyBtnText: { fontSize: 14, fontWeight: '600' },
-  emptyTitle: { fontSize: 16, fontWeight: '700' },
+  emptyBtnText: { fontSize: 14, fontFamily: FONT.semibold },
+  emptyTitle: { fontSize: 16, fontFamily: FONT.bold },
   emptyHint: {
     fontSize: 13,
     textAlign: 'center',

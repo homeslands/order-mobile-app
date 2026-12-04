@@ -1,6 +1,6 @@
 // Giao dịch điểm tích luỹ → dòng danh sách dùng chung (màn điểm tích luỹ),
 // cùng kiểu với giao dịch xu.
-import { Clock, Coffee, RotateCcw, Ticket } from 'lucide-react-native'
+import { Clock, RotateCcw, Star, Ticket } from 'lucide-react-native'
 
 import {
   loyaltyTxLook,
@@ -63,7 +63,8 @@ it('đang chờ xử lý: chú thích dưới số điểm', () => {
 
 describe('loyaltyTxLook — icon theo nguồn, chỉ điểm vào màu xanh', () => {
   it.each([
-    ['add', Coffee, colors.success.solid],
+    // Ngôi sao = điểm thưởng (ly cà phê trùng "Thanh toán đơn hàng" bên xu)
+    ['add', Star, colors.success.solid],
     ['use', Ticket, colors.foreground.light],
     ['reserve', Clock, colors.gray[500]],
     ['refund', RotateCcw, colors.success.solid],

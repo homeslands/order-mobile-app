@@ -61,7 +61,9 @@ import { useUserStore } from '@/stores'
 import type { ICardOrderResponse } from '@/types'
 import { formatCurrency } from '@/utils'
 import { GlassSheetBackground } from '@/components/ui/glass-sheet-background'
+import { StatusPill } from '@/components/ui/detail-sheet-parts'
 import { Text } from '@/components/ui/text'
+import { FONT } from '@/constants/fonts'
 
 // ─── Filter bar ───────────────────────────────────────────────────────────────
 
@@ -129,49 +131,30 @@ const FilterBar = memo(function FilterBar({
 
 // ─── Status badge ─────────────────────────────────────────────────────────────
 
+/** Nhãn trạng thái đơn — StatusPill chung, màu từ bảng màu. */
 function StatusBadge({ status, isDark }: { status: string; isDark: boolean }) {
   const { t } = useTranslation('giftCard')
   const upper = (status ?? '').toUpperCase()
-  let bg = isDark ? colors.border.dark : colors.gray[200]
-  let color = isDark ? colors.gray[400] : colors.gray[500]
+  let color: string = isDark ? colors.gray[400] : colors.gray[500]
   let label = status ?? ''
 
   if (upper === 'COMPLETED' || upper === 'PAID') {
-    bg = isDark ? '#14532d' : '#dcfce7'
-    color = isDark ? '#86efac' : '#16a34a'
+    color = isDark ? colors.success.dark : colors.success.solid
     label = t('orderStatus.completedShort')
   } else if (upper === 'PENDING') {
-    bg = isDark ? '#713f12' : '#fef9c3'
-    color = isDark ? '#fde68a' : '#b45309'
+    color = isDark ? colors.warning.textDark : colors.warning.textLight
     label = t('orderStatus.pendingShort')
   } else if (upper === 'CANCELLED') {
-    bg = isDark ? '#7f1d1d' : '#fee2e2'
-    color = isDark ? '#fca5a5' : '#dc2626'
+    color = isDark ? colors.destructive.dark : colors.destructive.light
     label = t('orderStatus.cancelled')
   } else if (upper === 'FAIL' || upper === 'FAILED') {
     // Server trả 'fail' (CardOrderStatus.FAILED) — trước hiện chữ thô "fail"
-    bg = isDark ? '#7f1d1d' : '#fee2e2'
-    color = isDark ? '#fca5a5' : '#dc2626'
+    color = isDark ? colors.destructive.dark : colors.destructive.light
     label = t('orderStatus.failed')
   }
 
-  return (
-    <View style={[sb.wrap, { backgroundColor: bg }]}>
-      <Text style={[sb.text, { color }]}>{label}</Text>
-    </View>
-  )
+  return <StatusPill label={label} color={color} />
 }
-
-const sb = StyleSheet.create({
-  wrap: {
-    width: 68,
-    paddingVertical: 3,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  text: { fontSize: 10, fontWeight: '700' },
-})
 
 // ─── Type icon ────────────────────────────────────────────────────────────────
 
@@ -426,7 +409,7 @@ const DateFilterSheet = memo(function DateFilterSheet({
                           : isDark
                             ? colors.gray[300]
                             : colors.gray[700],
-                        fontWeight: active ? '700' : '500',
+                        fontFamily: active ? FONT.bold : FONT.medium,
                       },
                     ]}
                   >
@@ -461,7 +444,7 @@ const DateFilterSheet = memo(function DateFilterSheet({
                           : isDark
                             ? colors.gray[300]
                             : colors.gray[700],
-                        fontWeight: active ? '700' : '500',
+                        fontFamily: active ? FONT.bold : FONT.medium,
                       },
                     ]}
                   >
@@ -635,10 +618,10 @@ const ds = StyleSheet.create({
     paddingTop: 8,
     justifyContent: 'space-between',
   },
-  title: { fontSize: 17, fontWeight: '700', marginBottom: 20 },
+  title: { fontSize: 17, fontFamily: FONT.bold, marginBottom: 20 },
   sectionLabel: {
     fontSize: 11,
-    fontWeight: '600',
+    fontFamily: FONT.semibold,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
     marginBottom: 10,
@@ -655,8 +638,8 @@ const ds = StyleSheet.create({
     borderWidth: 1,
   },
   dateText: { flex: 1, gap: 2 },
-  dateHint: { fontSize: 10, fontWeight: '500' },
-  dateVal: { fontSize: 13, fontWeight: '600' },
+  dateHint: { fontSize: 10, fontFamily: FONT.medium },
+  dateVal: { fontSize: 13, fontFamily: FONT.semibold },
   footer: { flexDirection: 'row', gap: 10 },
   btnWrap: { flex: 1 },
   btn: {
@@ -665,7 +648,7 @@ const ds = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  btnText: { fontSize: 15, fontWeight: '700' },
+  btnText: { fontSize: 15, fontFamily: FONT.bold },
   typeChipScroll: { flexDirection: 'row', gap: 8, paddingBottom: 14 },
   typeChip: {
     paddingHorizontal: 14,
@@ -1054,7 +1037,7 @@ const s = StyleSheet.create({
     borderRadius: 8,
     borderWidth: 1,
   },
-  dateChipText: { fontSize: 11, fontWeight: '600' },
+  dateChipText: { fontSize: 11, fontFamily: FONT.semibold },
   filterScroll: { paddingVertical: 12, paddingHorizontal: 12, gap: 8 },
   filterChip: {
     paddingHorizontal: 14,
@@ -1062,7 +1045,7 @@ const s = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
   },
-  filterText: { fontSize: 13, fontWeight: '600' },
+  filterText: { fontSize: 13, fontFamily: FONT.semibold },
   item: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1087,13 +1070,13 @@ const s = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  itemName: { flex: 1, fontSize: 14, fontWeight: '700' },
+  itemName: { flex: 1, fontSize: 14, fontFamily: FONT.bold },
   itemType: { fontSize: 12 },
   itemMeta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   itemDate: { fontSize: 11 },
   itemCode: { fontSize: 11 },
   emptyWrap: { paddingTop: 60, alignItems: 'center', gap: 10 },
-  emptyTitle: { fontSize: 16, fontWeight: '700' },
+  emptyTitle: { fontSize: 16, fontFamily: FONT.bold },
   emptyHint: {
     fontSize: 13,
     textAlign: 'center',

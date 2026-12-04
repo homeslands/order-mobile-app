@@ -25,7 +25,7 @@
       "description": {
         "email": "Chúng tôi sẽ gửi mã xác minh đến email của bạn"
       },
-      "otpHint": "Mã OTP gồm cả chữ cái và chữ số (không phân biệt hoa thường)",
+      "otpHint": "Mã gồm chữ và số, không phân biệt hoa thường",
       "label": {
         "email": "Email"
       },
@@ -55,7 +55,6 @@
     },
     "verifyPhone": {
       "title": "Xác minh số điện thoại",
-      "description": "Chúng tôi sẽ gửi mã OTP đến số điện thoại của bạn qua Zalo / SMS",
       "otpDescription": "Nhập mã OTP 6 chữ số đã được gửi đến số điện thoại của bạn",
       "otpSent": "Đã gửi mã xác minh đến số điện thoại của bạn.",
       "otpInvalid": "Mã OTP không hợp lệ",
@@ -63,14 +62,18 @@
       "otpResent": "Đã gửi lại mã OTP, vui lòng kiểm tra Zalo / SMS.",
       "sendTo": "Mã OTP sẽ được gửi tới số điện thoại:",
       "smsWillBeSentTo": "OTP sẽ được gửi qua Zalo / SMS đến",
-      "enterOtp": "Nhập mã OTP gồm 6 chữ số đã được gửi tới số điện thoại của bạn.",
       "otpInputTitle": "Nhập mã xác thực",
       "otpExpired": "Mã xác thực đã hết hạn",
-      "backToEdit": "Nhập lại số điện thoại",
       "sendFailed": "Gửi mã xác minh thất bại. Vui lòng thử lại",
       "sending": "Đang gửi...",
       "verifying": "Đang xác minh...",
-      "resending": "Đang gửi lại..."
+      "resending": "Đang gửi lại...",
+      "heroOtp": "Kiểm tra tin nhắn",
+      "codeSentTo": "Nhập mã 6 ký tự đã gửi tới",
+      "sendHint": "Mã gửi qua Zalo / SMS, có hiệu lực 10 phút.",
+      "otpHint": "Mã gồm chữ và số, không phân biệt hoa thường",
+      "noCode": "Không nhận được mã?",
+      "resend": "Gửi lại mã"
     },
     "changePassword": {
       "title": "Đổi mật khẩu",
@@ -192,10 +195,6 @@
       "fromDate": "Từ ngày",
       "toDate": "Đến ngày",
       "apply": "Áp dụng",
-      "totalSpent": "Tổng đã dùng",
-      "balance": "Số dư",
-      "currentBalance": "Số dư hiện tại",
-      "countTransactions": "{{count}} giao dịch",
       "emptyTitle": "Chưa có giao dịch",
       "emptyFiltered": "Không có giao dịch phù hợp với bộ lọc",
       "emptyHint": "Các giao dịch điểm tích lũy của bạn sẽ hiển thị ở đây",
@@ -214,7 +213,6 @@
     "clearFilter": "Xóa lọc",
     "close": "Đóng",
     "loyaltyPoint": {
-      "title": "Điểm tích lũy",
       "hub": {
         "balance": "Điểm tích lũy của bạn",
         "history": "Lịch sử",
@@ -222,7 +220,6 @@
         "giftCard": "Thẻ quà",
         "transactionHistory": "Lịch sử giao dịch",
         "howToEarn": "Tích điểm",
-        "useHint": "Dùng điểm để trừ tiền khi thanh toán · 1 điểm = 1đ",
         "myOrders": "Đơn hàng của tôi",
         "giftCards": "Thẻ quà tặng"
       }
@@ -312,7 +309,6 @@
     "hideBalance": "Ẩn số dư",
     "showBalance": "Hiện số dư",
     "giftCard": {
-      "title": "Thẻ quà tặng & Xu",
       "code": "Mã thẻ quà tặng",
       "copyCode": "Sao chép mã",
       "createdAt": "Tạo vào lúc",
@@ -377,7 +373,6 @@
     "resend": "Gửi lại",
     "resendOtp": "Gửi lại OTP",
     "resendVerificationEmail": "Gửi lại email xác minh",
-    "resendVerificationPhoneNumber": "Gửi lại mã xác minh",
     "resendAfter": "Gửi lại sau {{seconds}}s",
     "seconds": "giây",
     "sendVerifyEmail": "Gửi email xác minh",
@@ -386,7 +381,6 @@
     "shipping": "Đang giao",
     "title": "Trang cá nhân",
     "toDate": "Đến ngày",
-    "totalEarned": "Tổng điểm tích lũy",
     "totalSpent": "Tổng chi",
     "totalSpentCoin": "Tổng xu sử dụng",
     "totalEarnedCoin": "Tổng xu vào",
@@ -490,14 +484,9 @@
       "title": "Mã QR của tôi",
       "subtitle": "Xuất trình mã này để nhân viên xác nhận tài khoản",
       "notLoggedIn": "Chưa đăng nhập",
-      "selectTitle": "Chọn loại QR",
-      "selectSubtitle": "Chọn hình thức QR phù hợp với yêu cầu của bạn",
       "memberId": "Mã định danh",
-      "memberIdDesc": "Nhân viên quét mã tại quầy",
       "coinPayment": "Trả bằng xu",
-      "coinPaymentDesc": "Đưa mã cho nhân viên quét để trả bằng xu",
       "scanPay": "Quét trả đơn",
-      "scanPayDesc": "Trả đơn tại quầy bằng xu của bạn",
       "downloadButton": "Lưu QR vào ảnh"
     },
     "orderStatus": {
@@ -531,6 +520,8 @@
       "save": "Lưu",
       "changePhoto": "Đổi ảnh đại diện",
       "addressPlaceholder": "Số nhà, đường, phường, quận"
-    }
+    },
+    "giftCardCodes": "Mã thẻ đã mua",
+    "giftCardOrders": "Đơn mua thẻ"
   }
 }

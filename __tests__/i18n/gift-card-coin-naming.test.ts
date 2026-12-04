@@ -6,7 +6,6 @@ import * as path from 'path'
 
 import enGc from '@/i18n/en/gift-card.json'
 import enPayment from '@/i18n/en/payment.json'
-import enProfile from '@/i18n/en/profile.json'
 import viGc from '@/i18n/vi/gift-card.json'
 
 const get = (o: unknown, p: string): unknown =>
@@ -51,8 +50,8 @@ it('có key chung "{{amount}} xu" / "{{amount}} coins"', () => {
   expect(get(enGc, 'common.coinsAmount')).toBe('{{amount}} coins')
 })
 
-it('tiêu đề hub / trả bằng xu tiếng Anh không dùng "Points"', () => {
-  expect(enProfile.profile.giftCard.title).not.toMatch(/points/i)
+// Mục / hub "Thẻ quà tặng & Xu" đã bỏ (tab Thẻ quà bỏ) — còn trả bằng xu
+it('tiêu đề trả bằng xu tiếng Anh không dùng "Points"', () => {
   expect(enPayment.qrGenerate.title).not.toMatch(/points/i)
 })
 

@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { Gift, Home, Menu, User } from 'lucide-react-native'
+import { Home, Menu, User } from 'lucide-react-native'
 import React, { useCallback, useMemo } from 'react'
 import { View } from 'react-native'
 
@@ -11,7 +11,6 @@ const PILL_PADDING = 6
 type TabState = {
   isHomeActive: boolean
   isMenuActive: boolean
-  isGiftCardActive: boolean
   isProfileActive: boolean
 }
 
@@ -24,7 +23,6 @@ type Colors = {
 type TabRoutes = {
   home: string
   menu: string
-  giftCard: string
   profile: string
 }
 
@@ -64,12 +62,6 @@ const TabBarPill = React.memo(function TabBarPill({
         active: tabState.isMenuActive,
         href: tabRoutes.menu,
         label: t('tabs.menu', 'Thực đơn'),
-      },
-      {
-        Icon: Gift,
-        active: tabState.isGiftCardActive,
-        href: tabRoutes.giftCard,
-        label: t('tabs.giftCard', 'Thẻ quà'),
       },
       {
         Icon: User,

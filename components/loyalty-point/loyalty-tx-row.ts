@@ -1,12 +1,12 @@
 /**
  * Giao dịch điểm tích luỹ → một dòng danh sách dùng chung (RecentListRow),
- * cùng kiểu với giao dịch xu: icon theo nguồn (tích luỹ từ đơn, dùng cho đơn,
- * tạm giữ, hoàn lại), nhãn loại, giờ · ngày, số điểm có dấu — điểm vào màu
+ * cùng kiểu với giao dịch xu: icon theo loại (tích luỹ = ngôi sao điểm thưởng,
+ * sử dụng = vé, tạm giữ = đồng hồ, hoàn lại = mũi tên vòng), nhãn loại, giờ · ngày, số điểm có dấu — điểm vào màu
  * xanh, điểm ra màu chữ thường, tạm giữ mờ; đang chờ xử lý thì ghi chú dưới
  * số điểm.
  */
 import dayjs from 'dayjs'
-import { Clock, Coffee, RotateCcw, Ticket } from 'lucide-react-native'
+import { Clock, RotateCcw, Star, Ticket } from 'lucide-react-native'
 
 import type { RecentListRow } from '@/components/ui/recent-list-section'
 import { colors } from '@/constants'
@@ -47,7 +47,7 @@ export function loyaltyTxLook(type: string, isDark: boolean) {
       }
     default:
       return {
-        Icon: Coffee,
+        Icon: Star,
         sign: '+',
         color: isDark ? colors.success.dark : colors.success.solid,
       }

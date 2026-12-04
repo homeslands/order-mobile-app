@@ -2,6 +2,7 @@
   "menu": {
     "addMenuItem": "Add menu item",
     "emptyCart": "Your cart is empty",
+    "emptyCartHint": "Add items from the menu to place an order",
     "addMenuItemDescription": "Please confirm information before adding to menu",
     "addToCart": "Add to cart",
     "all": "All",

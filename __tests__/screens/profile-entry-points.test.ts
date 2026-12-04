@@ -23,8 +23,9 @@ it('nút bút tab Tài khoản mở Thông tin cá nhân', () => {
   const src = read('app/(tabs)/profile/index.tsx')
   expect(src).not.toMatch(/'\/profile\/edit'/)
   expect(src).toMatch(
-    /openEdit = useCallback\(\(\) => \{\s*router\.push\('\/profile\/general-info'\)/,
+    /openGeneralInfo = useCallback\(\(\) => \{\s*router\.push\('\/profile\/general-info'\)/,
   )
+  expect(src).toMatch(/<ProfileHeader onEdit=\{openGeneralInfo\}/)
 })
 
 it('nhắc ngày sinh mở Thông tin cá nhân với edit=dob', () => {
