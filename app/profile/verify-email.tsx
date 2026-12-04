@@ -1,29 +1,42 @@
+/**
+ * Xác minh email: nhập email → gửi mã → nhập mã 6 ký tự.
+ *
+ * BE mỗi tài khoản chỉ có một mã còn hiệu lực (10 phút); gửi mã mới khi mã cũ
+ * còn hạn → 119017, và "gửi lại" luôn gửi tới email của MÃ CŨ (response không
+ * cho biết email nào). Vì vậy app nhớ email đã gửi mã (`emailVerificationStatus
+ * .email`), hiện email đó ở bước nhập mã, và không âm thầm "gửi lại" khi khách
+ * vừa nhập email khác (xem `utils/email-verification.ts`).
+ *
+ * Giao diện đồng bộ Thông tin cá nhân: header chuyển màu như tab Tài khoản
+ * (không blur), chân màn cố định.
+ */
 import { useQueryClient } from '@tanstack/react-query'
-import { LinearGradient } from 'expo-linear-gradient'
-import { ChevronLeft } from 'lucide-react-native'
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { Mail, MailCheck } from 'lucide-react-native'
+import React, {
+  type ComponentType,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
   View,
   useColorScheme,
 } from 'react-native'
-import {
-  interpolate,
-  useAnimatedStyle,
-  useSharedValue,
-  type SharedValue,
-} from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { AnimatedCountdownText, OTPInput } from '@/components/auth'
 import { FormInput } from '@/components/form'
+import { FloatingHeader } from '@/components/navigation/floating-header'
 import { Button, Skeleton } from '@/components/ui'
-import { GlassHeaderButton } from '@/components/navigation/glass-header-button'
+import { txIconTone } from '@/components/ui/recent-list-section'
+import { Text } from '@/components/ui/text'
 import { colors } from '@/constants'
 import { FOOTER_BOTTOM_EXTRA, STATIC_TOP_INSET } from '@/constants/status-bar'
 import {
@@ -37,12 +50,14 @@ import {
   useVerifyEmail,
   useZodForm,
 } from '@/hooks'
-import { navigateNative } from '@/lib/navigation'
+import { navigateNative, scheduleTransitionTask } from '@/lib/navigation'
 import { verifyEmailSchema, type TVerifyEmailSchema } from '@/schemas'
 import { useAuthStore, useUserStore } from '@/stores'
 import { showErrorToast, showToast } from '@/utils'
-import { AnimatedText } from '@/components/ui/animated-text'
-import { Text } from '@/components/ui/text'
+import { isPendingFor, onTokenExists } from '@/utils/email-verification'
+
+/** Mã lỗi BE: tài khoản đang có mã xác minh email còn hiệu lực. */
+const TOKEN_EXISTS = 119017
 
 function applyOtpBuffer(expiresAt: string): string {
   const expiresMs = new Date(expiresAt).getTime()
@@ -51,99 +66,18 @@ function applyOtpBuffer(expiresAt: string): string {
   return new Date(expiresMs - 30_000).toISOString()
 }
 
+function errorCode(err: unknown): number | undefined {
+  const data = (
+    err as { response?: { data?: { code?: number; statusCode?: number } } }
+  )?.response?.data
+  return data?.code ?? data?.statusCode
+}
+
 type TVerifyEmailFormSchema = Pick<TVerifyEmailSchema, 'email'>
 const verifyEmailFormSchema = verifyEmailSchema.pick({ email: true })
 
-const HEADER_FADE_DISTANCE = 60
-
-const VerifyEmailHeader = React.memo(function VerifyEmailHeader({
-  title,
-  onBack,
-  isDark,
-  scrollY,
-}: {
-  title: string
-  onBack: () => void
-  isDark: boolean
-  scrollY: SharedValue<number>
-}) {
-  const pageBg = isDark ? colors.background.dark : colors.background.light
-  const gradientColors = useMemo(
-    () => [`${pageBg}F0`, `${pageBg}AA`, `${pageBg}00`] as const,
-    [pageBg],
-  )
-  const titleAnimStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(
-      scrollY.value,
-      [0, HEADER_FADE_DISTANCE],
-      [0.6, 1],
-      'clamp',
-    ),
-  }))
-
-  return (
-    <View style={headerStyles.container} pointerEvents="box-none">
-      <LinearGradient
-        colors={gradientColors}
-        locations={[0, 0.5, 1]}
-        style={StyleSheet.absoluteFill}
-      />
-      <View
-        style={[headerStyles.row, { paddingTop: STATIC_TOP_INSET + 10 }]}
-        pointerEvents="auto"
-      >
-        <GlassHeaderButton isDark={isDark} onPress={onBack}>
-          <ChevronLeft
-            size={20}
-            color={isDark ? colors.gray[50] : colors.gray[900]}
-          />
-        </GlassHeaderButton>
-        <AnimatedText
-          style={[
-            headerStyles.title,
-            { color: isDark ? colors.gray[50] : colors.gray[900] },
-            titleAnimStyle,
-          ]}
-          numberOfLines={1}
-        >
-          {title}
-        </AnimatedText>
-        {/* Ô giữ chỗ cùng cỡ nút back, giữ tiêu đề ở chính giữa. */}
-        <View style={headerStyles.rightPlaceholder} />
-      </View>
-    </View>
-  )
-})
-
-const headerStyles = StyleSheet.create({
-  container: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 20,
-    paddingBottom: 24,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-  },
-  rightPlaceholder: {
-    width: 44,
-    height: 44,
-  },
-  title: {
-    fontSize: 17,
-    fontWeight: '700',
-    flex: 1,
-    textAlign: 'center',
-    marginHorizontal: 8,
-  },
-})
-
 const OTPStepEmail = React.memo(function OTPStepEmail({
+  sentTo,
   expiresAt,
   resendAvailableAt,
   otp,
@@ -155,6 +89,8 @@ const OTPStepEmail = React.memo(function OTPStepEmail({
   onExpired,
   isDark,
 }: {
+  /** Email đã gửi mã tới; undefined = không rõ (gửi lại tới email lần trước). */
+  sentTo?: string
   expiresAt: string
   resendAvailableAt: string
   otp: string
@@ -172,7 +108,10 @@ const OTPStepEmail = React.memo(function OTPStepEmail({
   const resendSeconds = useCountdown({ expiresAt: resendAvailableAt })
   const otpShared = useAnimatedCountdown({ expiresAt, enabled: true })
   const otpExpired = otpSeconds === 0
-  const canResend = resendSeconds <= 0
+  const canResend = resendSeconds <= 0 && !isConfirming
+  const subColor = isDark ? colors.gray[400] : colors.gray[500]
+  const textColor = isDark ? colors.foreground.dark : colors.foreground.light
+  const primary = isDark ? colors.primary.dark : colors.primary.light
 
   useEffect(() => {
     if (otpExpired) onExpired()
@@ -180,22 +119,66 @@ const OTPStepEmail = React.memo(function OTPStepEmail({
 
   return (
     <>
+      <Hero
+        Icon={MailCheck}
+        title={t('profile.verifyEmailScreen.heroOtp')}
+        isDark={isDark}
+      >
+        {sentTo ? (
+          <>
+            <Text style={[s.body, s.center, { color: subColor }]}>
+              {t('profile.verifyEmailScreen.enterCodeSentTo')}
+            </Text>
+            <View style={s.sentRow}>
+              <Text
+                className="font-sans-semibold"
+                style={[s.body, { color: textColor }]}
+                numberOfLines={1}
+              >
+                {sentTo}
+              </Text>
+              <Text style={[s.body, { color: subColor }]}>·</Text>
+              <TouchableOpacity
+                onPress={onBack}
+                hitSlop={8}
+                accessibilityRole="button"
+              >
+                <Text
+                  className="font-sans-semibold"
+                  style={[s.body, { color: primary }]}
+                >
+                  {t('profile.verifyEmailScreen.change')}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </>
+        ) : (
+          <View style={s.sentRow}>
+            <Text style={[s.body, s.center, { color: subColor }]}>
+              {t('profile.verifyEmailScreen.sentToPrevious')}
+            </Text>
+            <TouchableOpacity
+              onPress={onBack}
+              hitSlop={8}
+              accessibilityRole="button"
+            >
+              <Text
+                className="font-sans-semibold"
+                style={[s.body, { color: primary }]}
+              >
+                {t('profile.verifyEmailScreen.change')}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+      </Hero>
+
       <OTPInput
         value={otp}
         onChange={onOtpChange}
         characterSet="alphanumeric"
         disabled={otpExpired}
       />
-      {!otpExpired && (
-        <Text
-          style={{
-            fontSize: 12,
-            color: isDark ? colors.gray[400] : colors.gray[500],
-          }}
-        >
-          {t('profile.verifyEmailScreen.otpHint')}
-        </Text>
-      )}
       {!otpExpired ? (
         <AnimatedCountdownText
           countdownShared={otpShared}
@@ -208,65 +191,99 @@ const OTPStepEmail = React.memo(function OTPStepEmail({
           {t('profile.verifyPhone.otpExpired')}
         </Text>
       )}
-      <Button
-        variant={otpExpired ? 'primary' : 'secondary'}
-        className="h-11 rounded-lg"
-        disabled={isResending || isConfirming || !canResend}
-        onPress={onResend}
-      >
+
+      {/* Gửi lại: một dòng chữ — đang chờ thì đếm giây, hết chờ thành link */}
+      <View style={s.resendRow}>
+        <Text style={[s.body, { color: subColor }]}>
+          {t('profile.verifyEmailScreen.noCode')}
+        </Text>
         {isResending ? (
-          <ActivityIndicator color={otpExpired ? '#fff' : undefined} />
-        ) : (
-          <Text
-            className={`font-sans-semibold text-sm ${
-              !canResend
-                ? 'text-muted-foreground'
-                : otpExpired
-                  ? 'text-primary-foreground'
-                  : 'text-foreground'
-            }`}
+          <ActivityIndicator size="small" color={primary} />
+        ) : canResend ? (
+          <TouchableOpacity
+            onPress={onResend}
+            hitSlop={8}
+            accessibilityRole="button"
           >
-            {resendSeconds > 0
-              ? t('profile.resendAfter', { seconds: resendSeconds })
-              : t('profile.verifyEmailScreen.button.resend')}
+            <Text
+              className="font-sans-semibold"
+              style={[s.body, { color: primary }]}
+            >
+              {t('profile.verifyEmailScreen.button.resend')}
+            </Text>
+          </TouchableOpacity>
+        ) : (
+          <Text style={[s.body, { color: subColor }]}>
+            {t('profile.resendAfter', { seconds: resendSeconds })}
           </Text>
         )}
-      </Button>
-      <TouchableOpacity onPress={onBack} className="py-2">
-        <Text className="text-center font-sans-medium text-sm text-primary">
-          {t('profile.verifyEmailScreen.backToEdit')}
+      </View>
+
+      {!otpExpired && (
+        <Text style={[s.small, s.center, { color: subColor }]}>
+          {t('profile.verifyEmailScreen.otpHint')}
         </Text>
-      </TouchableOpacity>
+      )}
     </>
+  )
+})
+
+/** Đầu màn: vòng icon trung tính + tiêu đề lớn + mô tả (kiểu app ngân hàng). */
+const Hero = React.memo(function Hero({
+  Icon,
+  title,
+  isDark,
+  children,
+}: {
+  Icon: ComponentType<{ size?: number; color?: string }>
+  title: string
+  isDark: boolean
+  children: ReactNode
+}) {
+  const tone = txIconTone(isDark)
+  return (
+    <View style={s.hero}>
+      <View style={[s.heroDot, { backgroundColor: tone.bg }]}>
+        <Icon size={26} color={tone.fg} />
+      </View>
+      <Text
+        className="font-sans-bold"
+        style={[
+          s.heroTitle,
+          { color: isDark ? colors.foreground.dark : colors.foreground.light },
+        ]}
+      >
+        {title}
+      </Text>
+      {children}
+    </View>
   )
 })
 
 const VerifyEmailSkeleton = React.memo(function VerifyEmailSkeleton() {
   const isDark = useColorScheme() === 'dark'
-  const scrollY = useSharedValue(0)
   const { t } = useTranslation('profile')
 
   return (
     <View
-      style={{
-        flex: 1,
-        backgroundColor: isDark
-          ? colors.background.dark
-          : colors.background.light,
-      }}
+      style={[
+        s.flex,
+        {
+          backgroundColor: isDark
+            ? colors.background.dark
+            : colors.background.light,
+        },
+      ]}
     >
-      <VerifyEmailHeader
-        title={t('profile.verifyEmailScreen.title')}
-        onBack={() => navigateNative.back()}
-        isDark={isDark}
-        scrollY={scrollY}
-      />
-      <View style={{ padding: 24, paddingTop: STATIC_TOP_INSET + 72, gap: 16 }}>
-        <Skeleton style={{ height: 32, width: 200, borderRadius: 8 }} />
+      <View style={s.skeleton}>
         <Skeleton style={{ height: 20, borderRadius: 6 }} />
         <Skeleton style={{ height: 56, borderRadius: 12 }} />
-        <Skeleton style={{ height: 44, borderRadius: 10 }} />
+        <Skeleton style={{ height: 48, borderRadius: 12 }} />
       </View>
+      <FloatingHeader
+        title={t('profile.verifyEmailScreen.title')}
+        disableBlur
+      />
     </View>
   )
 })
@@ -276,22 +293,26 @@ function VerifyEmailContent() {
   const isDark = useColorScheme() === 'dark'
   const insets = useSafeAreaInsets()
   const queryClient = useQueryClient()
-  const scrollY = useSharedValue(0)
 
-  const token = useAuthStore((s) => s.token)
-  const userInfo = useUserStore((s) => s.userInfo)
-  const emailVerificationStatus = useUserStore((s) => s.emailVerificationStatus)
-  const setEmailVerificationStatus = useUserStore(
-    (s) => s.setEmailVerificationStatus,
-  )
-  const setUserInfo = useUserStore((s) => s.setUserInfo)
+  const token = useAuthStore((st) => st.token)
+  const userInfo = useUserStore((st) => st.userInfo)
+  const status = useUserStore((st) => st.emailVerificationStatus)
+  const setStatus = useUserStore((st) => st.setEmailVerificationStatus)
+  const setUserInfo = useUserStore((st) => st.setUserInfo)
 
   const [otp, setOtp] = useState('')
   const [otpExpired, setOtpExpired] = useState(false)
+  // Bước hiển thị tách khỏi trạng thái mã: "Nhập lại email" chỉ đổi bước,
+  // vẫn nhớ mã đang chờ (cần để xử lý 119017 cho đúng email)
+  const [step, setStep] = useState<'email' | 'otp'>(() =>
+    status && new Date(status.expiresAt).getTime() > Date.now()
+      ? 'otp'
+      : 'email',
+  )
   const { resendAvailableAt, restartResendCooldown } = useResendCooldown()
 
-  const expiresAt = emailVerificationStatus?.expiresAt
-  const showOtpStep = !!expiresAt
+  const expiresAt = status?.expiresAt
+  const showOtpStep = step === 'otp' && !!expiresAt
 
   const { control, handleSubmit, reset } = useZodForm<TVerifyEmailFormSchema>(
     verifyEmailFormSchema,
@@ -306,21 +327,16 @@ function VerifyEmailContent() {
     if (!userInfo) navigateNative.back()
   }, [userInfo])
 
-  // Clear persisted OTP status if already expired when screen mounts
+  // Mở màn khi mã đã hết hạn: xoá trạng thái cũ
   useEffect(() => {
     if (expiresAt && new Date(expiresAt).getTime() <= Date.now()) {
-      setEmailVerificationStatus(null)
+      setStatus(null)
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     reset({ email: userInfo?.email ?? '' })
   }, [userInfo?.email, reset])
-
-  // Reset otpExpired when OTP step changes
-  useEffect(() => {
-    if (!showOtpStep) setOtpExpired(false)
-  }, [showOtpStep])
 
   const { refetch: refetchProfile } = useProfile()
   const { mutate: verifyEmail, isPending: isSending } = useVerifyEmail()
@@ -329,52 +345,46 @@ function VerifyEmailContent() {
   const { mutate: resendOtp, isPending: isResending } =
     useResendEmailVerification()
 
-  const handleScroll = useCallback(
-    (e: { nativeEvent: { contentOffset: { y: number } } }) => {
-      scrollY.value = e.nativeEvent.contentOffset.y
-    },
-    // SharedValue is a stable ref — does not need to be in deps
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  )
-
   const handleBack = useCallback(() => {
     if (showOtpStep) {
-      setEmailVerificationStatus(null)
+      setStep('email')
       setOtp('')
+      setOtpExpired(false)
     } else {
       navigateNative.back()
     }
-  }, [showOtpStep, setEmailVerificationStatus])
+  }, [showOtpStep])
+
+  const toOtp = useCallback(
+    (expiresAtIso: string, email: string | undefined) => {
+      setStatus({ expiresAt: applyOtpBuffer(expiresAtIso), email })
+      setOtp('')
+      setOtpExpired(false)
+      setStep('otp')
+    },
+    [setStatus],
+  )
+
+  const showFailure = useCallback(
+    (err: unknown) => {
+      const code = errorCode(err)
+      if (typeof code === 'number') showErrorToast(code)
+      else showToast(t('profile.verifyEmailFailed'), 'error')
+    },
+    [t],
+  )
 
   const handleResendOtp = useCallback(() => {
     resendOtp(undefined, {
       onSuccess: (res) => {
-        setOtp('')
-        setEmailVerificationStatus({
-          expiresAt: applyOtpBuffer(res.result.expiresAt),
-          slug: res.result.slug,
-        })
+        // BE gửi lại tới email của mã đang có — giữ email đã nhớ
+        toOtp(res.result.expiresAt, status?.email)
         restartResendCooldown()
         showToast(t('profile.verifyEmailScreen.toast.resendSuccess'))
       },
-      onError: (err: unknown) => {
-        const code =
-          (
-            err as {
-              response?: { data?: { code?: number; statusCode?: number } }
-            }
-          )?.response?.data?.code ??
-          (
-            err as {
-              response?: { data?: { code?: number; statusCode?: number } }
-            }
-          )?.response?.data?.statusCode
-        if (typeof code === 'number') showErrorToast(code)
-        else showToast(t('profile.verifyEmailFailed'), 'error')
-      },
+      onError: showFailure,
     })
-  }, [resendOtp, setEmailVerificationStatus, restartResendCooldown, t])
+  }, [resendOtp, toOtp, status?.email, restartResendCooldown, t, showFailure])
 
   const handleSendEmail = useCallback(
     ({ email }: TVerifyEmailFormSchema) => {
@@ -382,78 +392,63 @@ function VerifyEmailContent() {
         navigateNative.back()
         return
       }
+      const target = email.trim()
+      // Còn mã cho đúng email này: dùng mã đó, không gửi lại
+      if (isPendingFor(status, target, Date.now())) {
+        setOtp('')
+        setOtpExpired(false)
+        setStep('otp')
+        return
+      }
       verifyEmail(
-        { email, accessToken: token },
+        { email: target, accessToken: token },
         {
           onSuccess: (res) => {
-            queryClient.invalidateQueries({ queryKey: ['profile'] })
-            setEmailVerificationStatus({
-              expiresAt: applyOtpBuffer(res.result.expiresAt),
-              slug: res.result.slug,
-            })
+            toOtp(res.result.expiresAt, target)
             restartResendCooldown()
             showToast(t('profile.verifyEmailScreen.toast.sent'))
           },
           onError: (err: unknown) => {
-            const code =
-              (
-                err as {
-                  response?: { data?: { code?: number; statusCode?: number } }
-                }
-              )?.response?.data?.code ??
-              (
-                err as {
-                  response?: { data?: { code?: number; statusCode?: number } }
-                }
-              )?.response?.data?.statusCode
-            if (code === 119017) {
-              // Token already exists — resend to get a fresh expiresAt and show OTP step
-              resendOtp(undefined, {
-                onSuccess: (res) => {
-                  setEmailVerificationStatus({
-                    expiresAt: applyOtpBuffer(res.result.expiresAt),
-                    slug: res.result.slug,
-                  })
-                  restartResendCooldown()
-                  setOtp('')
-                  showToast(t('profile.verifyEmailScreen.toast.resendSuccess'))
-                },
-                onError: (resendErr: unknown) => {
-                  const resendCode =
-                    (
-                      resendErr as {
-                        response?: {
-                          data?: { code?: number; statusCode?: number }
-                        }
-                      }
-                    )?.response?.data?.code ??
-                    (
-                      resendErr as {
-                        response?: {
-                          data?: { code?: number; statusCode?: number }
-                        }
-                      }
-                    )?.response?.data?.statusCode
-                  if (typeof resendCode === 'number') showErrorToast(resendCode)
-                  else showToast(t('profile.verifyEmailFailed'), 'error')
-                },
-              })
-            } else if (typeof code === 'number') {
-              showErrorToast(code)
-            } else {
-              showToast(t('profile.verifyEmailFailed'), 'error')
+            if (errorCode(err) !== TOKEN_EXISTS) {
+              showFailure(err)
+              return
             }
+            const next = onTokenExists(status, Date.now())
+            if (next.kind === 'use-pending') {
+              // "Gửi lại" của BE sẽ gửi tới email cũ — báo rõ, không gửi
+              showToast(
+                t('profile.verifyEmailScreen.pendingOther', {
+                  email: next.email,
+                }),
+                'warning',
+              )
+              setOtp('')
+              setOtpExpired(false)
+              setStep('otp')
+              return
+            }
+            // Không biết email của mã đang có: gửi lại và nói thật là gửi
+            // tới email lần trước
+            resendOtp(undefined, {
+              onSuccess: (res) => {
+                toOtp(res.result.expiresAt, undefined)
+                restartResendCooldown()
+                showToast(t('profile.verifyEmailScreen.toast.resendSuccess'))
+              },
+              onError: showFailure,
+            })
           },
         },
       )
     },
     [
       token,
+      status,
       verifyEmail,
       resendOtp,
-      queryClient,
-      setEmailVerificationStatus,
+      toOtp,
       restartResendCooldown,
+      showFailure,
       t,
     ],
   )
@@ -461,35 +456,44 @@ function VerifyEmailContent() {
   const handleVerifyOtp = useCallback(() => {
     const normalizedOtp = otp.toUpperCase()
     if (normalizedOtp.length !== 6) return
+    const verified = status?.email
     confirmOtp(normalizedOtp, {
       onSuccess: () => {
-        setEmailVerificationStatus(null)
+        // Thông tin cá nhân hiện "Đã xác minh" ngay — không chờ tải lại hồ sơ
+        const current = useUserStore.getState().userInfo
+        if (current) {
+          setUserInfo({
+            ...current,
+            ...(verified ? { email: verified } : {}),
+            isVerifiedEmail: true,
+          })
+        }
+        showToast(t('profile.verifyEmailSuccessfully'))
+        navigateNative.back()
+        // Xoá trạng thái sau khi chuyển màn — không nháy về bước nhập email
+        scheduleTransitionTask(() => setStatus(null))
         refetchProfile()
           .then(({ data }) => {
             if (data?.result) setUserInfo(data.result)
           })
           .catch(() => {
-            queryClient.invalidateQueries({ queryKey: ['profile'] })
+            void queryClient.invalidateQueries({ queryKey: ['profile'] })
           })
-        showToast(t('profile.verifyEmailSuccessfully'))
-        navigateNative.back()
       },
-      onError: () => {
-        setOtp('')
-      },
+      onError: () => setOtp(''),
     })
   }, [
     otp,
+    status?.email,
     confirmOtp,
-    setEmailVerificationStatus,
-    refetchProfile,
     setUserInfo,
+    setStatus,
+    refetchProfile,
     queryClient,
     t,
   ])
 
   const handleOtpChange = useCallback((v: string) => setOtp(v), [])
-
   const handleExpired = useCallback(() => setOtpExpired(true), [])
 
   const headerTitle = useMemo(
@@ -502,47 +506,62 @@ function VerifyEmailContent() {
 
   if (!userInfo) return null
 
+  const pageBg = isDark ? colors.background.dark : colors.background.light
+  const busy = isConfirming || isSending || isResending
+
   return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: isDark
-          ? colors.background.dark
-          : colors.background.light,
-      }}
-    >
+    <View style={[s.flex, { backgroundColor: pageBg }]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        scrollEventThrottle={32}
-        onScroll={handleScroll}
-        contentContainerStyle={{
-          paddingTop: STATIC_TOP_INSET + 72,
-          paddingHorizontal: 24,
-          paddingBottom: 24,
-          gap: 16,
-        }}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={s.content}
       >
-        <Text
-          style={{
-            fontSize: 15,
-            color: isDark ? colors.gray[400] : colors.gray[500],
-            marginBottom: 8,
-          }}
-        >
-          {showOtpStep
-            ? t('profile.verifyEmailScreen.description.otp')
-            : t('profile.verifyEmailScreen.description.email')}
-        </Text>
-
         {!showOtpStep ? (
-          <FormInput
-            control={control}
-            name="email"
-            label={t('profile.verifyEmailScreen.label.email')}
-            keyboardType="email-address"
-          />
+          <>
+            <Hero
+              Icon={Mail}
+              title={t('profile.verifyEmailScreen.heroEmail')}
+              isDark={isDark}
+            >
+              <Text
+                style={[
+                  s.body,
+                  s.center,
+                  { color: isDark ? colors.gray[400] : colors.gray[500] },
+                ]}
+              >
+                {t('profile.verifyEmailScreen.description.email')}
+              </Text>
+            </Hero>
+            <View
+              style={[
+                s.card,
+                {
+                  backgroundColor: isDark
+                    ? colors.card.dark
+                    : colors.card.light,
+                },
+              ]}
+            >
+              <FormInput
+                control={control}
+                name="email"
+                label={t('profile.verifyEmailScreen.label.email')}
+                keyboardType="email-address"
+              />
+              <Text
+                style={[
+                  s.small,
+                  { color: isDark ? colors.gray[400] : colors.gray[500] },
+                ]}
+              >
+                {t('profile.verifyEmailScreen.emailHelp')}
+              </Text>
+            </View>
+          </>
         ) : (
           <OTPStepEmail
+            sentTo={status?.email}
             expiresAt={expiresAt}
             resendAvailableAt={resendAvailableAt}
             otp={otp}
@@ -557,20 +576,20 @@ function VerifyEmailContent() {
         )}
       </ScrollView>
 
-      {/* Footer — confirm button */}
+      {/* Chân màn cố định — cùng kiểu chân sheet sửa thông tin */}
       <View
-        style={{
-          paddingHorizontal: 24,
-          paddingBottom: insets.bottom + FOOTER_BOTTOM_EXTRA,
-          paddingTop: 12,
-          backgroundColor: isDark
-            ? colors.background.dark
-            : colors.background.light,
-        }}
+        style={[
+          s.footer,
+          {
+            paddingBottom: insets.bottom + FOOTER_BOTTOM_EXTRA,
+            backgroundColor: isDark ? colors.card.dark : colors.card.light,
+            borderTopColor: isDark ? colors.border.dark : colors.border.light,
+          },
+        ]}
       >
         <Button
           variant="primary"
-          className="h-11 rounded-lg"
+          className="h-12 rounded-full"
           disabled={
             showOtpStep
               ? isConfirming || otp.length !== 6 || otpExpired
@@ -580,8 +599,8 @@ function VerifyEmailContent() {
             showOtpStep ? handleVerifyOtp : handleSubmit(handleSendEmail)
           }
         >
-          {isConfirming || isSending || isResending ? (
-            <ActivityIndicator color="#fff" />
+          {busy ? (
+            <ActivityIndicator color={colors.white.light} />
           ) : (
             <Text className="font-sans-semibold text-sm text-primary-foreground">
               {showOtpStep
@@ -592,12 +611,7 @@ function VerifyEmailContent() {
         </Button>
       </View>
 
-      <VerifyEmailHeader
-        title={headerTitle}
-        onBack={handleBack}
-        isDark={isDark}
-        scrollY={scrollY}
-      />
+      <FloatingHeader title={headerTitle} onBack={handleBack} disableBlur />
     </View>
   )
 }
@@ -607,6 +621,50 @@ function VerifyEmailScreen() {
   if (!isTransitionComplete) return <VerifyEmailSkeleton />
   return <VerifyEmailContent />
 }
+
+const s = StyleSheet.create({
+  flex: { flex: 1 },
+  // Dưới vùng chuyển màu của header (STATIC_TOP_INSET + 78)
+  content: {
+    paddingTop: STATIC_TOP_INSET + 80,
+    paddingHorizontal: 16,
+    paddingBottom: 24,
+    gap: 16,
+  },
+  skeleton: { padding: 16, paddingTop: STATIC_TOP_INSET + 80, gap: 16 },
+  body: { fontSize: 14 },
+  small: { fontSize: 12 },
+  center: { textAlign: 'center' },
+  hero: { alignItems: 'center', gap: 6, marginBottom: 8 },
+  heroDot: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
+  },
+  heroTitle: { fontSize: 18 },
+  sentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  resendRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  card: { borderRadius: 16, padding: 16, gap: 8 },
+  footer: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+})
 
 VerifyEmailScreen.displayName = 'VerifyEmailScreen'
 export default React.memo(VerifyEmailScreen)

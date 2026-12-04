@@ -8,7 +8,6 @@
  * Không có mục "Độ trong của kính": iOS 26 đã có sẵn núm đó ở Cài đặt hệ
  * thống (Clear ↔ Tinted) và app bám theo lựa chọn ấy — xem hooks/use-glass.ts.
  */
-import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
 import {
   Fingerprint,
@@ -32,7 +31,7 @@ import {
   ThemeSheet,
   profileCardStyles,
 } from '@/components/profile'
-import { QUERYKEY, colors } from '@/constants'
+import { colors } from '@/constants'
 import { STATIC_TOP_INSET } from '@/constants/status-bar'
 import {
   biometricLabelKey,
@@ -41,9 +40,8 @@ import {
   getEnabledPhone,
   type BiometricType,
 } from '@/lib/biometric-login'
-import { useAuthStore, useUserStore } from '@/stores'
-import { useNotificationStore } from '@/stores/notification.store'
-import { resetHttpState } from '@/utils/http'
+import { endSession } from '@/lib/end-session'
+import { useUserStore } from '@/stores'
 
 /** Màu chip icon — giữ đúng màu từng mục đã dùng ở màn Tài khoản. */
 const ICON_COLORS = {
@@ -56,9 +54,6 @@ export default function SettingsScreen() {
   const { t } = useTranslation('profile')
   const router = useRouter()
   const isDark = useColorScheme() === 'dark'
-  const queryClient = useQueryClient()
-  const setLogout = useAuthStore((s) => s.setLogout)
-  const removeUserInfo = useUserStore((s) => s.removeUserInfo)
   const userPhone = useUserStore((s) => s.userInfo?.phonenumber)
   const isLoggedIn = useUserStore((s) => !!s.userInfo)
   const { t: tAuth } = useTranslation('auth')
@@ -141,24 +136,11 @@ export default function SettingsScreen() {
     )
   }, [t])
 
-  const handleDeleteSuccess = useCallback(() => {
-    resetHttpState()
-    queryClient.removeQueries({ queryKey: [QUERYKEY.loyaltyPoints] })
-    // Capture token BEFORE removeUserInfo() clears it — avoids race condition
-    // where cleanupTokenOnLogout() reads null and skips server unregister
-    const capturedToken = useUserStore.getState().deviceToken
-    setLogout()
-    removeUserInfo()
-    useNotificationStore.getState().clearAll()
+  const handleDeleteSuccess = useCallback(async () => {
+    // Tài khoản đã xoá: không bắt khách chờ gỡ FCM (chạy nền trong lõi)
+    await endSession({ awaitFcm: false })
     router.replace('/(tabs)/home' as never)
-    // FCM cleanup runs in background — không block navigation
-    void import('@/lib/fcm-token-manager').then(({ cleanupTokenOnLogout }) =>
-      Promise.race([
-        cleanupTokenOnLogout(capturedToken ?? undefined),
-        new Promise<void>((r) => setTimeout(r, 3000)),
-      ]).catch(() => {}),
-    )
-  }, [removeUserInfo, setLogout, router, queryClient])
+  }, [router])
 
   const handleBack = useCallback(() => router.back(), [router])
   const openChangePassword = useCallback(

@@ -13,7 +13,6 @@ export const ORDER_HISTORY_ITEM_HEIGHT = 96
 export const LOYALTY_POINT_ITEM_HEIGHT = 64
 export const GIFT_CARD_ITEM_HEIGHT = 80
 export const GIFT_CARD_ORDER_ITEM_HEIGHT = 96
-export const PROFILE_SETTINGS_ITEM_HEIGHT = 52
 
 // Other screens
 export const NOTIFICATION_ITEM_HEIGHT = 72

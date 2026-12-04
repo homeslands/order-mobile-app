@@ -2,24 +2,20 @@ import { LoginPanel } from '@/components/auth'
 import { ScreenContainer, useTabBarBottomPadding } from '@/components/layout'
 import { GlassHeaderButton } from '@/components/navigation/glass-header-button'
 import { navigateNative } from '@/lib/navigation'
-import { ProfileMenuItem, profileCardStyles } from '@/components/profile'
-import { colors, publicFileURL, QUERYKEY } from '@/constants'
+import {
+  AvatarPickerSheet,
+  ProfileMenuItem,
+  profileCardStyles,
+} from '@/components/profile'
+import { colors, publicFileURL } from '@/constants'
 import { STATIC_TOP_INSET } from '@/constants/status-bar'
-import { useUploadAvatar } from '@/hooks'
+import { useAvatarPicker } from '@/hooks/use-avatar-picker'
+import { useLogout } from '@/hooks/use-logout'
 import { prefetchOrderHistory } from '@/hooks/use-order'
 import { useAuthStore, useUserStore } from '@/stores'
-import { useNotificationStore } from '@/stores/notification.store'
 import { useLogoutSheetStore } from '@/stores/logout-sheet.store'
 import { useQRSelectionSheetStore } from '@/stores/qr-selection-sheet.store'
-import { showToast } from '@/utils'
-import { resetHttpState } from '@/utils/http'
-import {
-  BottomSheetBackdrop,
-  type BottomSheetBackdropProps,
-  BottomSheetModal,
-} from '@gorhom/bottom-sheet'
 import { Image } from 'expo-image'
-import * as ImagePicker from 'expo-image-picker'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useQueryClient } from '@tanstack/react-query'
 import { useFocusEffect, useRouter } from 'expo-router'
@@ -27,17 +23,15 @@ import {
   Camera,
   ClipboardList,
   Gift,
-  ImageIcon,
   ScanLine,
   Settings,
   Trophy,
   User,
 } from 'lucide-react-native'
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   AppState,
-  Platform,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
@@ -49,9 +43,7 @@ import {
   ScrollView as GestureScrollView,
 } from 'react-native-gesture-handler'
 import Animated from 'react-native-reanimated'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useProfileAnimation } from './use-profile-animation'
-import { GlassSheetBackground } from '@/components/ui/glass-sheet-background'
 import { Text } from '@/components/ui/text'
 
 const AVATAR_SIZE = 100
@@ -93,151 +85,6 @@ const ICON_COLORS = {
 }
 
 // ─── Avatar Picker Sheet ──────────────────────────────────────────────────────
-
-const AvatarPickerSheet = React.memo(function AvatarPickerSheet({
-  visible,
-  onClose,
-  onCamera,
-  onLibrary,
-  isDark,
-}: {
-  visible: boolean
-  onClose: () => void
-  onCamera: () => void
-  onLibrary: () => void
-  isDark: boolean
-}) {
-  const { t } = useTranslation('profile')
-  const sheetRef = useRef<BottomSheetModal>(null)
-  const { bottom } = useSafeAreaInsets()
-
-  const snapPoints = useMemo(() => [220 + bottom], [bottom])
-  const renderBackdrop = useCallback(
-    (props: BottomSheetBackdropProps) => (
-      <BottomSheetBackdrop
-        {...props}
-        disappearsOnIndex={-1}
-        appearsOnIndex={0}
-        opacity={0.4}
-        pressBehavior="close"
-      />
-    ),
-    [],
-  )
-
-  useEffect(() => {
-    if (visible) sheetRef.current?.present()
-    else sheetRef.current?.dismiss()
-  }, [visible])
-
-  const primaryColor = isDark ? colors.primary.dark : colors.primary.light
-  const textColor = isDark ? colors.gray[50] : colors.gray[900]
-
-  return (
-    <BottomSheetModal
-      ref={sheetRef}
-      snapPoints={snapPoints}
-      enablePanDownToClose
-      enableDynamicSizing={false}
-      enableContentPanningGesture={false}
-      backdropComponent={renderBackdrop}
-      backgroundComponent={GlassSheetBackground}
-      onDismiss={onClose}
-    >
-      <View style={[apStyles.container, { paddingBottom: bottom + 16 }]}>
-        <Text
-          style={[
-            apStyles.title,
-            { color: isDark ? colors.gray[400] : colors.gray[500] },
-          ]}
-        >
-          {t('profile.avatarPickerTitle')}
-        </Text>
-        <View style={apStyles.optionsCol}>
-          <TouchableOpacity
-            style={apStyles.option}
-            onPress={onCamera}
-            activeOpacity={0.7}
-          >
-            <View
-              style={[
-                apStyles.iconWrap,
-                { backgroundColor: `${primaryColor}18` },
-              ]}
-            >
-              <Camera size={24} color={primaryColor} />
-            </View>
-            <Text style={[apStyles.optionLabel, { color: textColor }]}>
-              {t('profile.avatarPickerCamera')}
-            </Text>
-          </TouchableOpacity>
-          <View
-            style={[
-              apStyles.divider,
-              {
-                backgroundColor: isDark ? colors.border.dark : colors.gray[100],
-              },
-            ]}
-          />
-          <TouchableOpacity
-            style={apStyles.option}
-            onPress={onLibrary}
-            activeOpacity={0.7}
-          >
-            <View
-              style={[
-                apStyles.iconWrap,
-                { backgroundColor: `${primaryColor}18` },
-              ]}
-            >
-              <ImageIcon size={24} color={primaryColor} />
-            </View>
-            <Text style={[apStyles.optionLabel, { color: textColor }]}>
-              {t('profile.avatarPickerLibrary')}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    </BottomSheetModal>
-  )
-})
-
-const apStyles = StyleSheet.create({
-  container: {
-    paddingHorizontal: 24,
-    paddingTop: 8,
-  },
-  title: {
-    fontSize: 13,
-    fontWeight: '500',
-    textAlign: 'center',
-    marginBottom: 20,
-  },
-  optionsCol: {
-    gap: 0,
-  },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    paddingVertical: 14,
-  },
-  iconWrap: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-  },
-  optionLabel: {
-    fontSize: 16,
-    fontWeight: '400',
-    flex: 1,
-  },
-})
 
 // ─── Profile Header — copied 100% from CartHeader, 2 buttons changed ────────
 
@@ -349,11 +196,7 @@ const ProfileTest = () => {
 
   const needsUserInfo = useAuthStore((state) => state.needsUserInfo())
   const userInfo = useUserStore((state) => state.userInfo)
-  const setUserInfo = useUserStore((state) => state.setUserInfo)
-  const setLogout = useAuthStore((state) => state.setLogout)
-  const removeUserInfo = useUserStore((state) => state.removeUserInfo)
   const queryClient = useQueryClient()
-  const { mutate: uploadAvatar } = useUploadAvatar()
 
   const openLogoutSheet = useLogoutSheetStore((s) => s.open)
 
@@ -379,73 +222,11 @@ const ProfileTest = () => {
   const openQRSelection = useQRSelectionSheetStore((s) => s.open)
 
   const openEdit = useCallback(() => {
-    router.push('/profile/edit')
+    router.push('/profile/general-info')
   }, [router])
 
-  const [isAvatarSheetOpen, setIsAvatarSheetOpen] = useState(false)
-  const openAvatarSheet = useCallback(() => setIsAvatarSheetOpen(true), [])
-  const closeAvatarSheet = useCallback(() => setIsAvatarSheetOpen(false), [])
-
-  const uploadAvatarAsset = useCallback(
-    (asset: ImagePicker.ImagePickerAsset) => {
-      if (asset.fileSize && asset.fileSize > 5 * 1024 * 1024) {
-        showToast(t('profile.avatarTooLarge'))
-        return
-      }
-      const formData = new FormData()
-      formData.append('file', {
-        uri: asset.uri,
-        type: asset.mimeType ?? 'image/jpeg',
-        name: asset.fileName ?? `avatar-${Date.now()}.jpg`,
-      } as never)
-      uploadAvatar(formData, {
-        onSuccess: (data) => {
-          if (data.result) setUserInfo(data.result)
-          showToast(t('profile.avatarUpdated'))
-        },
-        onError: () => {
-          showToast(t('profile.avatarUpdateFailed'), 'error')
-        },
-      })
-    },
-    [uploadAvatar, setUserInfo, t],
-  )
-
-  const handleAvatarCamera = useCallback(() => {
-    setIsAvatarSheetOpen(false)
-    // Delay để sheet dismiss animation hoàn tất trước khi mở system dialog
-    setTimeout(async () => {
-      const { status } = await ImagePicker.requestCameraPermissionsAsync()
-      if (status !== 'granted') {
-        showToast(t('profile.cameraPermissionRequired'))
-        return
-      }
-      const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsEditing: Platform.OS === 'ios',
-        aspect: [1, 1],
-        quality: 0.8,
-      })
-      if (result.canceled) return
-      uploadAvatarAsset(result.assets[0])
-    }, 350)
-  }, [uploadAvatarAsset, t])
-
-  const handleAvatarLibrary = useCallback(() => {
-    setIsAvatarSheetOpen(false)
-    setTimeout(async () => {
-      // Android 13+ uses the system photo picker which requires no permissions.
-      // Requesting READ_MEDIA_IMAGES violates Play Store policy for infrequent use.
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsEditing: Platform.OS === 'ios',
-        aspect: [1, 1],
-        quality: 0.8,
-      })
-      if (result.canceled) return
-      uploadAvatarAsset(result.assets[0])
-    }, 350)
-  }, [uploadAvatarAsset])
+  // Đổi ảnh đại diện — luồng dùng chung với màn Thông tin cá nhân
+  const avatar = useAvatarPicker()
 
   const openGeneralInfo = useCallback(() => {
     router.push('/profile/general-info')
@@ -469,27 +250,8 @@ const ProfileTest = () => {
     navigateNative.navigate('/(tabs)/gift-card')
   }, [])
 
-  const { t: tToast } = useTranslation('toast')
-
-  const handleLogoutConfirm = useCallback(async () => {
-    resetHttpState()
-    queryClient.removeQueries({ queryKey: [QUERYKEY.loyaltyPoints] })
-    // Capture token BEFORE removeUserInfo() clears it — avoids race condition
-    // where cleanupTokenOnLogout() reads null and skips server unregister
-    const capturedToken = useUserStore.getState().deviceToken
-    const { cleanupTokenOnLogout } = await import('@/lib/fcm-token-manager')
-    // Race with 3s timeout so slow network doesn't block logout UX
-    await Promise.race([
-      cleanupTokenOnLogout(capturedToken ?? undefined),
-      new Promise<void>((r) => setTimeout(r, 3000)),
-    ]).catch(() => {})
-    // Clear notification store so next login starts with a clean slate
-    useNotificationStore.getState().clearAll()
-    setLogout()
-    removeUserInfo()
-    router.replace('/(tabs)/home' as never)
-    showToast(tToast('logoutSuccess', 'Đăng xuất thành công'))
-  }, [removeUserInfo, setLogout, tToast, router, queryClient])
+  // Lõi đăng xuất chung (dọn cache tài khoản, gỡ chủ đơn / voucher khỏi giỏ)
+  const handleLogoutConfirm = useLogout()
 
   const handleLogoutPress = useCallback(() => {
     openLogoutSheet(handleLogoutConfirm)
@@ -596,7 +358,7 @@ const ProfileTest = () => {
                 icon={Camera}
                 iconColor={ICON_COLORS.blue}
                 title={t('profile.changeAvatar')}
-                onPress={openAvatarSheet}
+                onPress={avatar.open}
                 textColor={theme.text}
                 textMuted={theme.textMuted}
                 variant="primary"
@@ -701,13 +463,7 @@ const ProfileTest = () => {
         </Animated.View>
       </GestureDetector>
 
-      <AvatarPickerSheet
-        visible={isAvatarSheetOpen}
-        onClose={closeAvatarSheet}
-        onCamera={handleAvatarCamera}
-        onLibrary={handleAvatarLibrary}
-        isDark={isDark}
-      />
+      <AvatarPickerSheet {...avatar.sheetProps} isDark={isDark} />
     </View>
   )
 }

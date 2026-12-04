@@ -18,6 +18,7 @@ import React, {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  ActivityIndicator,
   NativeSyntheticEvent,
   NativeScrollEvent,
   ScrollView,
@@ -28,6 +29,7 @@ import {
 } from 'react-native'
 
 import { colors } from '@/constants'
+import { DOB_MIN, clampDob } from '@/utils/profile-fields'
 import { GlassSheetBackground } from '@/components/ui/glass-sheet-background'
 import { Text } from '@/components/ui/text'
 
@@ -44,7 +46,8 @@ function range(start: number, end: number): number[] {
 const DAYS = range(1, 31)
 const MONTH_OPTIONS = range(1, 12)
 const currentYear = new Date().getFullYear()
-const YEARS = range(currentYear - 100, currentYear)
+// 1900 → năm nay: BE chỉ nhận năm 19xx / 20xx
+const YEARS = range(Number(DOB_MIN.slice(0, 4)), currentYear)
 
 export type DateOfBirthWheelPickerRef = {
   open: () => void
@@ -53,7 +56,8 @@ export type DateOfBirthWheelPickerRef = {
 
 type Props = {
   value: string // YYYY-MM-DD
-  onSelect: (date: string) => void
+  /** Trả promise (lưu lên server) thì chờ — chỉ đóng sheet khi `true`. */
+  onSelect: (date: string) => void | Promise<boolean>
 }
 
 export const DateOfBirthWheelPicker = forwardRef<
@@ -126,13 +130,28 @@ export const DateOfBirthWheelPicker = forwardRef<
     [],
   )
 
-  const handleConfirm = useCallback(() => {
+  const [saving, setSaving] = useState(false)
+  const handleConfirm = useCallback(async () => {
+    if (saving) return
     const daysInMonth = dayjs(`${year}-${month}`).daysInMonth()
     const safeDay = Math.min(day, daysInMonth)
-    const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`
-    onSelect(dateStr)
-    close()
-  }, [day, month, year, onSelect, close])
+    // Không gửi ngày tương lai (cột năm có năm nay nhưng tháng / ngày có thể
+    // vượt hôm nay)
+    const dateStr = clampDob(
+      `${year}-${String(month).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`,
+    )
+    const result = onSelect(dateStr)
+    if (!(result instanceof Promise)) {
+      close()
+      return
+    }
+    setSaving(true)
+    try {
+      if (await result) close()
+    } finally {
+      setSaving(false)
+    }
+  }, [day, month, year, onSelect, close, saving])
 
   const onScrollDay = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -233,11 +252,17 @@ export const DateOfBirthWheelPicker = forwardRef<
             },
           ]}
           onPress={handleConfirm}
+          disabled={saving}
           activeOpacity={0.8}
+          accessibilityState={{ disabled: saving, busy: saving }}
         >
-          <Text style={styles.confirmBtnText}>
-            {t('profile.dobPicker.confirm')}
-          </Text>
+          {saving ? (
+            <ActivityIndicator color={colors.white.light} />
+          ) : (
+            <Text style={styles.confirmBtnText}>
+              {t('profile.dobPicker.confirm')}
+            </Text>
+          )}
         </TouchableOpacity>
       </View>
     </BottomSheetModal>

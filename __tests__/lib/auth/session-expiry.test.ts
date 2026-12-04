@@ -13,7 +13,9 @@ jest.mock('@/stores/notification.store', () => ({
 }))
 
 import { expireSession, useSessionExpiryStore } from '@/lib/auth/session-expiry'
-import { useAuthStore, useUserStore } from '@/stores'
+import { QUERYKEY } from '@/constants/query.constant'
+import { USER_SCOPED_QUERY_KEYS } from '@/lib/end-session'
+import { useAuthStore, useOrderFlowStore, useUserStore } from '@/stores'
 
 describe('expireSession', () => {
   let setLogoutSpy: jest.SpyInstance
@@ -110,4 +112,29 @@ describe('expireSession', () => {
     expect(useAuthStore.getState().token).toBeUndefined()
     return p
   })
+
+  // Gộp develop (#88) với lõi đăng xuất chung: hết phiên cũng dọn như đăng
+  // xuất tay — người đăng nhập sau trên cùng máy không thấy dữ liệu / không
+  // tạo đơn dưới tên tài khoản trước.
+  it.each([true, false])(
+    'silent: %s — dọn mọi cache tài khoản, gỡ chủ đơn + voucher ngay',
+    (silent) => {
+      const order = useOrderFlowStore.getState()
+      const customer = jest.spyOn(order, 'removeOrderingCustomer')
+      const voucher = jest.spyOn(order, 'removeOrderingVoucher')
+      const user = useUserStore.getState()
+      const phone = jest.spyOn(user, 'setPhoneNumberVerificationStatus')
+      const p = expireSession({ silent })
+      // đồng bộ — trước await đầu tiên, như setLogout
+      expect(customer).toHaveBeenCalled()
+      expect(voucher).toHaveBeenCalled()
+      expect(phone).toHaveBeenCalledWith(null)
+      const removed = mockRemoveQueries.mock.calls.map(
+        (c) => (c[0] as { queryKey: unknown }).queryKey,
+      )
+      for (const k of USER_SCOPED_QUERY_KEYS) expect(removed).toContainEqual(k)
+      expect(removed).toContainEqual([QUERYKEY.loyaltyPoints])
+      return p
+    },
+  )
 })

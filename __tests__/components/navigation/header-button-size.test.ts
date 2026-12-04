@@ -16,7 +16,7 @@ it('HB1 nút kính mặc định 44', () => {
 it('HB2 không màn nào tự đặt cỡ nút header khác', () => {
   const files = [
     'app/(tabs)/profile/index.tsx',
-    'app/profile/edit.tsx',
+    'app/profile/general-info.tsx',
     'app/profile/coin-hub.tsx',
     'app/profile/history.tsx',
     'app/profile/verify-email.tsx',
@@ -37,10 +37,8 @@ it('HB3 ô giữ chỗ / nút tự vẽ cùng cỡ 44', () => {
   expect(pd).toMatch(
     /circle: \{\s*width: 44,\s*height: 44,\s*borderRadius: 22,/,
   )
-  for (const f of [
-    'app/profile/verify-email.tsx',
-    'app/profile/verify-phone-number.tsx',
-  ]) {
+  // verify-email dùng FloatingHeader (ô giữ chỗ 44 kiểm ở trên)
+  for (const f of ['app/profile/verify-phone-number.tsx']) {
     expect(read(f)).toMatch(/rightPlaceholder: \{\s*width: 44,\s*height: 44,/)
   }
   expect(read('app/(tabs)/cart.tsx')).toMatch(

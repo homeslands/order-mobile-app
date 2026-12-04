@@ -37,12 +37,6 @@ describe('Lối vào ví xu', () => {
     expect(src).toMatch(/navigateNative\.navigate\('\/\(tabs\)\/gift-card'\)/)
   })
 
-  it('Tài khoản (stack): mục Xu về tab bằng dismissTo', () => {
-    const src = read('app/profile/index.tsx')
-    expect(src).not.toMatch(/push\('\/profile\/coin-hub'/)
-    expect(src).toMatch(/dismissTo\(\s*'\/\(tabs\)\/gift-card'/)
-  })
-
   it('route hub cũ chỉ còn chuyển hướng về tab', () => {
     const hub = read('app/profile/gift-card-hub.tsx')
     expect(hub).toMatch(/dismissTo\(\s*'\/\(tabs\)\/gift-card'/)

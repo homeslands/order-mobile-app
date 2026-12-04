@@ -82,6 +82,7 @@ export interface IUserStore {
   isVerifyingPhoneNumber: boolean
   emailVerificationStatus: {
     expiresAt: string // ISO string timestamp when OTP expires
+    email?: string // email đã gửi mã tới (BE không trả)
     slug?: string // verification slug from response
   } | null
   phoneNumberVerificationStatus: {
@@ -96,11 +97,13 @@ export interface IUserStore {
   setEmailVerificationStatus: (
     emailVerificationStatus: {
       expiresAt: string // ISO string timestamp when OTP expires
+      email?: string // email đã gửi mã tới (BE không trả)
       slug?: string // verification slug from response
     } | null,
   ) => void
   getEmailVerificationStatus: () => {
     expiresAt: string // ISO string timestamp when OTP expires
+    email?: string // email đã gửi mã tới (BE không trả)
     slug?: string // verification slug from response
   } | null
   getPhoneNumberVerificationStatus: () => {

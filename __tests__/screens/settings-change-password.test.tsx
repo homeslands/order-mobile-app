@@ -15,6 +15,8 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, replace: jest.fn(), back: jest.fn() }),
 }))
 
+// Lõi đăng xuất kéo query-client / i18n thật — màn này chỉ cần gọi được nó
+jest.mock('@/lib/end-session', () => ({ endSession: jest.fn() }))
 jest.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ removeQueries: jest.fn() }),
 }))

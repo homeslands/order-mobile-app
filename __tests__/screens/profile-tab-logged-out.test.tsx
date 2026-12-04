@@ -44,6 +44,20 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (callback: () => void | (() => void)) => callback(),
 }))
 
+// Lõi đăng xuất kéo query-client / i18n thật — màn này chỉ cần gọi được nó
+jest.mock('@/hooks/use-avatar-picker', () => ({
+  useAvatarPicker: () => ({
+    open: jest.fn(),
+    sheetProps: {
+      visible: false,
+      onClose: jest.fn(),
+      onCamera: jest.fn(),
+      onLibrary: jest.fn(),
+    },
+    uploading: false,
+  }),
+}))
+jest.mock('@/hooks/use-logout', () => ({ useLogout: () => jest.fn() }))
 jest.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ getQueryData: () => undefined }),
 }))
