@@ -5,13 +5,13 @@ import { fireEvent, render, screen } from '@testing-library/react-native'
 import { StyleSheet } from 'react-native'
 
 import { RecentListSection } from '@/components/ui/recent-list-section'
+import { colors } from '@/constants'
 
 const Icon = () => null
 const rows = [
   {
     key: 'a',
     Icon,
-    iconColor: '#22c55e',
     title: 'Dòng A',
     subtitle: '19:40 · 14/08/2026',
     value: '+500.000',
@@ -22,7 +22,6 @@ const rows = [
   {
     key: 'b',
     Icon,
-    iconColor: '#ef4444',
     title: 'Dòng B',
     subtitle: 'phụ',
     value: '−88.000',
@@ -135,4 +134,73 @@ it('trống / lỗi + Thử lại', () => {
   expect(screen.queryByText('Trống')).toBeNull()
   fireEvent.press(screen.getByText('Thử lại'))
   expect(onRetry).toHaveBeenCalled()
+})
+
+// Trang chủ: nút gạt Xu / Điểm thay link "Xem tất cả"; nút mắt che số tiền
+// Kiểu ví / ngân hàng: mọi dòng chung một vòng icon trung tính
+it('vòng icon trung tính, giống nhau mọi dòng', () => {
+  const bg = (id: string) =>
+    StyleSheet.flatten(screen.getByTestId(id).props.style).backgroundColor
+  const props = {
+    ...base,
+    rows,
+    loading: false,
+    error: false,
+    onSeeAll: jest.fn(),
+    onRetry: jest.fn(),
+  }
+  const { rerender } = render(<RecentListSection {...props} />)
+  expect(bg('rl-dot-0')).toBe(`${colors.foreground.light}0D`)
+  expect(bg('rl-dot-1')).toBe(`${colors.foreground.light}0D`)
+  rerender(<RecentListSection {...props} isDark />)
+  expect(bg('rl-dot-0')).toBe(`${colors.foreground.dark}14`)
+})
+
+describe('accessory + masked', () => {
+  it('accessory nằm dưới tiêu đề, vẫn giữ link Xem tất cả', () => {
+    const { Text } = jest.requireActual('react-native')
+    const onSeeAll = jest.fn()
+    render(
+      <RecentListSection
+        {...base}
+        onSeeAll={onSeeAll}
+        accessory={<Text>[SEG]</Text>}
+        rows={rows}
+        loading={false}
+        error={false}
+        onRetry={jest.fn()}
+      />,
+    )
+    expect(screen.getByText('[SEG]')).toBeTruthy()
+    expect(screen.getByTestId('rl-accessory')).toBeTruthy()
+    fireEvent.press(screen.getByText('Xem tất cả'))
+    expect(onSeeAll).toHaveBeenCalled()
+  })
+
+  it('masked: số tiền thành ••••, mặc định không che', () => {
+    const { rerender } = render(
+      <RecentListSection
+        {...base}
+        rows={rows}
+        loading={false}
+        error={false}
+        onSeeAll={jest.fn()}
+        onRetry={jest.fn()}
+      />,
+    )
+    expect(screen.getByText('+500.000')).toBeTruthy()
+    rerender(
+      <RecentListSection
+        {...base}
+        rows={rows}
+        loading={false}
+        error={false}
+        onSeeAll={jest.fn()}
+        onRetry={jest.fn()}
+        masked
+      />,
+    )
+    expect(screen.queryByText('+500.000')).toBeNull()
+    expect(screen.getAllByText('••••')).toHaveLength(2)
+  })
 })

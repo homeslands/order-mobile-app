@@ -26,6 +26,7 @@ import {
   HighlightMenuCarousel,
   HomeActionGrid,
   HomeGreeting,
+  HomeWalletActivity,
   RecentOrders,
   SwiperBanner,
 } from '@/components/home'
@@ -81,6 +82,9 @@ export default function HomeScreen() {
 
   const [ready, setReady] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
+  // Ẩn số dư — một nút mắt ở thẻ ví che cả số dư lẫn giao dịch gần đây
+  const [amountsHidden, setAmountsHidden] = useState(false)
+  const toggleAmounts = useCallback(() => setAmountsHidden((v) => !v), [])
 
   const {
     data: bannerResponse,
@@ -125,6 +129,8 @@ export default function HomeScreen() {
       }),
       queryClient.invalidateQueries({ queryKey: [QUERYKEY.loyaltyPoints] }),
       queryClient.invalidateQueries({ queryKey: ['orders', 'history'] }),
+      queryClient.invalidateQueries({ queryKey: [QUERYKEY.pointTransactions] }),
+      queryClient.invalidateQueries({ queryKey: [QUERYKEY.cardOrder] }),
     ])
     setRefreshing(false)
   }, [refetchBanners, queryClient])
@@ -194,13 +200,17 @@ export default function HomeScreen() {
             điều khiển dùng ở quầy, chờ transition xong mới hiện là mất ý
             nghĩa. */}
         <HomeGreeting />
-        <BalanceCard />
+        <BalanceCard hidden={amountsHidden} onToggleHidden={toggleAmounts} />
         <HomeActionGrid />
 
-        {/* 5. Đơn hàng gần đây — chung kiểu dòng với giao dịch xu ở ví */}
+        {/* 5. Hoạt động ví — đơn chờ + giao dịch gần đây gạt Xu / Điểm;
+            nút mắt ở thẻ ví che luôn số tiền ở đây (dùng ở quầy) */}
+        <HomeWalletActivity ready={ready} hidden={amountsHidden} />
+
+        {/* 6. Đơn hàng gần đây — chung kiểu dòng với giao dịch xu ở ví */}
         <RecentOrders ready={ready} />
 
-        {/* 6. Sản phẩm nổi bật */}
+        {/* 7. Sản phẩm nổi bật */}
         {ready && (
           <Animated.View
             style={s.sectionSpacing}

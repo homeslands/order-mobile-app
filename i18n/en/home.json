@@ -31,12 +31,13 @@
       "points": "Loyalty points",
       "loginCta": "Sign in to see your coins and points",
       "coinUnit": "coins",
-      "coinWallet": "View wallet",
-      "viewPoints": "View",
       "hide": "Hide balance",
       "show": "Show balance",
       "loginAction": "Sign in",
-      "hiddenA11y": "Balance hidden"
+      "hiddenA11y": "Balance hidden",
+      "pointUnit": "points",
+      "infoLink": "What are coins and points?",
+      "retry": "Retry"
     },
     "highlightMenu": {
       "tea": "Tea",
@@ -50,6 +51,27 @@
       "seeAll": "See all",
       "error": "Couldn't load orders",
       "untitled": "Order"
+    },
+    "wallet": {
+      "recent": "Recent transactions",
+      "segCoin": "Coins",
+      "segPoints": "Points",
+      "pointsEmpty": "No point transactions yet",
+      "pointsError": "Couldn't load point transactions"
+    },
+    "walletInfo": {
+      "title": "Coins and loyalty points",
+      "coin": "Coins",
+      "points": "Loyalty points",
+      "from": "Earned from",
+      "use": "Use for",
+      "rate": "Value",
+      "coinFrom": "Top-ups, gift card codes, gifts or promotions",
+      "coinUse": "Pay at the counter (Pay coins) or at checkout in the app",
+      "coinRate": "1 coin = 1 VND",
+      "pointsFrom": "Earned automatically on every paid order, based on its value",
+      "pointsUse": "Deducted from your order total at checkout",
+      "pointsRate": "1 point = 1 VND"
     }
   }
 }

@@ -11,7 +11,7 @@
  */
 import { useFocusEffect } from 'expo-router'
 import { Gift } from 'lucide-react-native'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   RefreshControl,
@@ -36,9 +36,9 @@ import {
 import { NotificationBell } from '@/components/notification/notification-bell'
 import { Text } from '@/components/ui/text'
 import { colors } from '@/constants'
-import { CardOrderStatus } from '@/constants/card-order.constant'
 import { GiftCardUsageStatus } from '@/constants/gift-card.constant'
 import { useCardOrders } from '@/hooks/use-card-order'
+import { usePendingCardOrder } from '@/hooks/use-pending-card-order'
 import { useCoinBalance } from '@/hooks/use-coin-balance'
 import { useUserGiftCards } from '@/hooks/use-gift-cards'
 import { useRecentCoinTransactions } from '@/hooks/use-point-transaction'
@@ -46,7 +46,6 @@ import { usePrimaryColor } from '@/hooks/use-primary-color'
 import { useQrActions } from '@/hooks/use-qr-actions'
 import { navigateNative } from '@/lib/navigation'
 import { useAuthStore, useUserStore } from '@/stores'
-import { pickPendingOrder } from '@/utils/wallet-tab'
 
 type Route = Parameters<typeof navigateNative.push>[0]
 const go = (route: string) => navigateNative.push(route as Route)
@@ -64,15 +63,7 @@ export default function GiftCardWalletTab() {
 
   // ── Dữ liệu ───────────────────────────────────────────────────────────────
   const balanceQ = useCoinBalance(enabled)
-  const pendingQ = useCardOrders(
-    {
-      customerSlug: userSlug,
-      status: CardOrderStatus.PENDING,
-      page: 1,
-      size: 10,
-    },
-    { enabled },
-  )
+  const pending = usePendingCardOrder(userSlug, enabled)
   const ordersQ = useCardOrders(
     { customerSlug: userSlug, page: 1, size: 1 },
     { enabled },
@@ -88,19 +79,10 @@ export default function GiftCardWalletTab() {
   )
   const recentQ = useRecentCoinTransactions(userSlug, enabled)
 
-  // Đồng hồ cho đơn chờ: mốc đặt lúc vào tab / làm mới / hết giờ, và không
-  // sớm hơn lúc dữ liệu về — không đọc giờ trong lúc render
-  const [clock, setClock] = useState(() => Date.now())
-  const now = Math.max(clock, pendingQ.dataUpdatedAt)
-  const pendingItems = pendingQ.data?.items
-  const pick = useMemo(
-    () => pickPendingOrder(pendingItems ?? [], now),
-    [pendingItems, now],
-  )
-  const pendingCount = pick ? pick.others + 1 : 0
+  const { pick, pendingCount, markNow, handleExpire } = pending
 
   const { refetch: refetchBalance } = balanceQ
-  const refetchPending = pendingQ.refetch
+  const refetchPending = pending.refetch
   const refetchOrders = ordersQ.refetch
   const refetchCodes = codesQ.refetch
   const refetchRecent = recentQ.refetch
@@ -127,13 +109,13 @@ export default function GiftCardWalletTab() {
   const firstFocus = useRef(true)
   useFocusEffect(
     useCallback(() => {
-      setClock(Date.now())
+      markNow()
       if (firstFocus.current) {
         firstFocus.current = false
         return
       }
       if (enabled) void refetchAll()
-    }, [enabled, refetchAll]),
+    }, [enabled, refetchAll, markNow]),
   )
 
   // Spinner chạy tới khi mọi khối tải xong
@@ -141,15 +123,10 @@ export default function GiftCardWalletTab() {
   const handleRefresh = useCallback(() => {
     setRefreshing(true)
     void refetchAll().finally(() => {
-      setClock(Date.now())
+      markNow()
       setRefreshing(false)
     })
-  }, [refetchAll])
-
-  const handlePendingExpire = useCallback(() => {
-    setClock(Date.now())
-    void refetchPending()
-  }, [refetchPending])
+  }, [refetchAll, markNow])
 
   // ── Điều hướng ────────────────────────────────────────────────────────────
   // Mỗi nút vào thẳng luồng của nó (spec mục 10)
@@ -221,10 +198,10 @@ export default function GiftCardWalletTab() {
           <PendingOrderBanner
             pick={pick}
             // Lỗi chỉ khi chưa có dữ liệu — có dữ liệu cũ thì vẫn hiện đơn
-            error={pendingQ.isError && !pendingQ.data}
+            error={pending.isError && !pending.hasData}
             onRetry={refetchPending}
             onPay={openPay}
-            onExpire={handlePendingExpire}
+            onExpire={handleExpire}
           />
           <RecentCoinTransactions
             items={recentQ.data}

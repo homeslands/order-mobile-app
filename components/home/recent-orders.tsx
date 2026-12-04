@@ -117,7 +117,6 @@ export const RecentOrders = memo(function RecentOrders({
       return {
         key: order.slug,
         Icon: TYPE_ICON[order.type] ?? ShoppingBag,
-        iconColor: color,
         title: itemNames(order) || t('recentOrders.untitled'),
         subtitle,
         value: formatCurrency(order.subtotal ?? 0),

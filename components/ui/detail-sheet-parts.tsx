@@ -1,7 +1,8 @@
 /**
  * Khối dùng chung của sheet chi tiết giao dịch (điểm tích luỹ, xu) — khớp
  * dòng danh sách mới (RecentListSection / InsetListItem):
- * - DetailHero: icon tô nhạt màu loại, nhãn loại, số có dấu cùng màu, dòng phụ
+ * - DetailHero: vòng icon trung tính (như dòng danh sách), nhãn loại, số có
+ *   dấu mang màu loại, dòng phụ
  * - DetailGroup: nhóm thông tin là một thẻ trắng (viền ở chế độ tối)
  * - DetailRow: nhãn trái / giá trị phải, kẻ thụt kiểu iOS (không ở dòng đầu)
  * - StatusPill: nhãn trạng thái nền tô nhạt cùng màu chữ
@@ -9,6 +10,7 @@
 import { type ComponentType, memo, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 
+import { txIconTone } from '@/components/ui/recent-list-section'
 import { Text } from '@/components/ui/text'
 import { colors } from '@/constants'
 
@@ -19,20 +21,27 @@ export const DetailHero = memo(function DetailHero({
   amount,
   sub,
   isDark = false,
+  testID,
 }: {
   Icon: ComponentType<{ size?: number; color?: string }>
+  /** Màu số tiền (vào xanh, ra màu chữ thường). */
   color: string
   title: string
   amount: string
   sub?: string
   isDark?: boolean
+  testID?: string
 }) {
   const textColor = isDark ? colors.foreground.dark : colors.foreground.light
   const subColor = isDark ? colors.gray[400] : colors.gray[500]
+  const tone = txIconTone(isDark)
   return (
-    <View style={s.hero}>
-      <View style={[s.heroIcon, { backgroundColor: `${color}1F` }]}>
-        <Icon size={26} color={color} />
+    <View testID={testID} style={s.hero}>
+      <View
+        testID={testID ? `${testID}-icon` : undefined}
+        style={[s.heroIcon, { backgroundColor: tone.bg }]}
+      >
+        <Icon size={26} color={tone.fg} />
       </View>
       <Text
         className="font-sans-medium"

@@ -31,12 +31,13 @@
       "points": "Điểm tích luỹ",
       "loginCta": "Đăng nhập để xem Xu và điểm tích luỹ",
       "coinUnit": "xu",
-      "coinWallet": "Xem ví xu",
-      "viewPoints": "Xem",
       "hide": "Ẩn số dư",
       "show": "Hiện số dư",
       "loginAction": "Đăng nhập",
-      "hiddenA11y": "Đã ẩn số dư"
+      "hiddenA11y": "Đã ẩn số dư",
+      "pointUnit": "điểm",
+      "infoLink": "Xu và điểm là gì?",
+      "retry": "Thử lại"
     },
     "highlightMenu": {
       "tea": "Trà",
@@ -50,6 +51,27 @@
       "seeAll": "Xem tất cả",
       "error": "Không tải được đơn hàng",
       "untitled": "Đơn hàng"
+    },
+    "wallet": {
+      "recent": "Giao dịch gần đây",
+      "segCoin": "Xu",
+      "segPoints": "Điểm",
+      "pointsEmpty": "Chưa có giao dịch điểm",
+      "pointsError": "Không tải được giao dịch điểm"
+    },
+    "walletInfo": {
+      "title": "Xu và điểm tích luỹ",
+      "coin": "Xu",
+      "points": "Điểm tích luỹ",
+      "from": "Có từ",
+      "use": "Dùng để",
+      "rate": "Quy đổi",
+      "coinFrom": "Nạp xu, nhập mã thẻ quà, được tặng hoặc khuyến mãi",
+      "coinUse": "Trả đơn ở quầy (Trả bằng xu) hoặc khi thanh toán trong app",
+      "coinRate": "1 xu = 1đ",
+      "pointsFrom": "Tự động tích theo giá trị mỗi đơn đã thanh toán",
+      "pointsUse": "Trừ vào tiền đơn khi thanh toán",
+      "pointsRate": "1 điểm = 1đ"
     }
   }
 }

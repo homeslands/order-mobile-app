@@ -79,16 +79,6 @@ describe('Lối vào Mua thẻ', () => {
   })
 })
 
-describe('Home — đơn hàng gần đây', () => {
-  it('nằm sau lưới nút, trước Khám phá thực đơn; kéo làm mới tải lại', () => {
-    const home = read('app/(tabs)/home.tsx')
-    const at = home.indexOf('<RecentOrders')
-    expect(at).toBeGreaterThan(home.indexOf('<HomeActionGrid'))
-    expect(at).toBeLessThan(home.indexOf("t('exploreMenu')"))
-    expect(home).toMatch(/queryKey: \['orders', 'history'\]/)
-  })
-})
-
 // Đợt 3: bỏ giỏ thẻ — lựa chọn sống trong màn Nạp xu / Tặng xu (spec 5.3)
 describe('Bỏ giỏ thẻ', () => {
   it('không còn file của giỏ thẻ / màn chọn loại cũ', () => {
@@ -130,4 +120,14 @@ it('Info.plist có câu xin quyền danh bạ', () => {
   expect(plist).toMatch(
     /<key>NSContactsUsageDescription<\/key>\s*<string>[^<]+<\/string>/,
   )
+})
+
+describe('Home — đơn hàng gần đây', () => {
+  it('nằm sau lưới nút, trước Khám phá thực đơn; kéo làm mới tải lại', () => {
+    const home = read('app/(tabs)/home.tsx')
+    const at = home.indexOf('<RecentOrders')
+    expect(at).toBeGreaterThan(home.indexOf('<HomeActionGrid'))
+    expect(at).toBeLessThan(home.indexOf("t('exploreMenu')"))
+    expect(home).toMatch(/queryKey: \['orders', 'history'\]/)
+  })
 })

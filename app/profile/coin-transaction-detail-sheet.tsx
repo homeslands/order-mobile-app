@@ -156,7 +156,7 @@ export const CoinTransactionDetailSheet = memo(
     )
 
     // Cùng icon / dấu / màu / nhãn với dòng ở danh sách xu
-    const look = coinTxLook(txType, isDark)
+    const look = coinTxLook({ type: txType, objectType: txObjType }, isDark)
     const textColor = isDark ? colors.foreground.dark : colors.foreground.light
     const labelKey = coinTxLabelKey({
       type: txType,

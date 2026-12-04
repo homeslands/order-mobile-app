@@ -1,10 +1,10 @@
 /**
- * BalanceCard — hai thẻ số dư trên Home.
+ * BalanceCard — thẻ ví trên Home (spec home-wallet-merge).
  *
- * Đã đăng nhập: thẻ Xu (to, màu thương hiệu, có nút ẩn số) và thẻ Điểm tích
- * luỹ (nhỏ, thẻ trắng thường của app) — chỉ một mảng màu đậm trên Home. Mỗi
- * thẻ có một dải chân với lời gọi hành động; chạm vào đâu trên thẻ cũng mở
- * màn lịch sử của chính con số đó. Chưa đăng nhập: một thẻ mời đăng nhập.
+ * Đã đăng nhập: một thẻ gradient màu thương hiệu, hai cột Xu | Điểm tích luỹ;
+ * mỗi cột có con số, dòng tỉ lệ và "Lịch sử ›" — chạm cột mở lịch sử của
+ * chính con số đó. Một nút mắt ẩn cả hai số; trạng thái ẩn do Trang chủ giữ
+ * (che luôn giao dịch gần đây). Chưa đăng nhập: một thẻ mời đăng nhập.
  *
  * "Đã đăng nhập" quyết bằng userInfo — cùng tín hiệu Profile dùng để chọn
  * LoginPanel — chứ KHÔNG bằng isAuthenticated(): hàm đó trả false suốt lúc
@@ -16,7 +16,7 @@
  */
 import { useFocusEffect } from '@react-navigation/native'
 import { LinearGradient } from 'expo-linear-gradient'
-import { ChevronRight, Eye, EyeOff } from 'lucide-react-native'
+import { ChevronRight, Eye, EyeOff, Info } from 'lucide-react-native'
 import {
   memo,
   useCallback,
@@ -41,6 +41,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated'
 
+import { WalletInfoSheet } from '@/components/home/wallet-info-sheet'
 import { Skeleton } from '@/components/ui'
 import { Text } from '@/components/ui/text'
 import { MOTION, SPRING_CONFIGS, colors } from '@/constants'
@@ -60,6 +61,8 @@ const HIDDEN_VALUE = '••••••'
 /** Icon mắt 16pt + hitSlop 14 mỗi phía = vùng chạm 44pt (Apple HIG). */
 const EYE_HIT_SLOP = 14
 const CARD_RADIUS = 16
+/** Góc phải trên thẻ, thẳng hàng với nhãn cột (đệm 20). */
+const EYE_POSITION = { position: 'absolute', top: 20, right: 20 } as const
 
 type CardTheme = {
   /** Hai màu trùng nhau là nền đặc. */
@@ -73,12 +76,12 @@ type CardTheme = {
   skeleton: string
 }
 
-// Mọi màu đi từ design token. Thẻ Xu mang màu thương hiệu (primary); thẻ
-// Điểm là thẻ trắng thường của app (`card`).
+// Mọi màu đi từ design token — thẻ ví mang màu thương hiệu (primary). Chữ
+// phụ trắng đặc: trắng mờ trên cam càng khó đọc.
 const COIN_THEME: Record<'light' | 'dark', CardTheme> = {
   light: {
     gradient: [colors.primary.light, colors.primary.dark],
-    label: hexToRgba(colors.white.light, 0.9),
+    label: colors.white.light,
     text: colors.white.light,
     footerBg: hexToRgba(colors.foreground.light, 0.08),
     footerText: colors.white.light,
@@ -86,34 +89,11 @@ const COIN_THEME: Record<'light' | 'dark', CardTheme> = {
   },
   dark: {
     gradient: [colors.primary.dark, colors.primary.dark],
-    label: hexToRgba(colors.white.light, 0.88),
+    label: colors.white.light,
     text: colors.white.light,
     footerBg: hexToRgba(colors.foreground.light, 0.16),
     footerText: colors.white.light,
     skeleton: hexToRgba(colors.white.light, 0.3),
-  },
-}
-
-const POINTS_THEME: Record<'light' | 'dark', CardTheme> = {
-  light: {
-    gradient: [colors.card.light, colors.card.light],
-    label: colors.mutedForeground.light,
-    text: colors.foreground.light,
-    // Dải chân cùng màu thân thẻ, ngăn bằng đường kẻ. Đừng dùng `background`:
-    // đó là màu nền trang, nửa dưới thẻ sẽ tan vào nền.
-    footerBg: colors.card.light,
-    footerText: colors.primary.light,
-    divider: colors.border.light,
-    skeleton: colors.border.light,
-  },
-  dark: {
-    gradient: [colors.card.dark, colors.card.dark],
-    label: colors.mutedForeground.dark,
-    text: colors.foreground.dark,
-    footerBg: colors.card.dark,
-    footerText: colors.primary.dark,
-    divider: colors.border.dark,
-    skeleton: colors.border.dark,
   },
 }
 
@@ -229,11 +209,14 @@ const CardNumber = memo(function CardNumber({
   unit,
   theme,
   loading,
+  size = 24,
 }: {
   value: string
   unit?: string
   theme: CardTheme
   loading: boolean
+  /** Cỡ chữ con số — hai cột truyền cùng một cỡ để không lệch nhau. */
+  size?: number
 }) {
   if (loading) {
     return (
@@ -248,7 +231,7 @@ const CardNumber = memo(function CardNumber({
       <Text
         className="shrink font-sans-bold"
         style={{
-          fontSize: 24,
+          fontSize: size,
           color: theme.text,
           // Chữ số cùng bề rộng: số dư đổi thì các chữ số không xô lệch nhau.
           fontVariant: ['tabular-nums'],
@@ -273,19 +256,25 @@ const CardNumber = memo(function CardNumber({
   )
 })
 
+// Đệm cột thẻ ví — rộng hơn thẻ cũ (góp ý trên máy: cột chật)
+const COLUMN_PAD = { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 16 }
+
 const SignedInBalance = memo(function SignedInBalance({
   slug,
   isDark,
+  hidden,
+  onToggleHidden,
 }: {
   slug: string
   isDark: boolean
+  hidden: boolean
+  onToggleHidden: () => void
 }) {
   const { t } = useTranslation('home')
   const coin = useCoinBalance()
   const points = useLoyaltyPoints(slug)
   const refetchCoin = coin.refetch
   const refetchPoints = points.refetch
-  const [coinHidden, setCoinHidden] = useState(false)
 
   // Làm mới mỗi lần quay lại Home: refetchOnWindowFocus đang tắt toàn cục và
   // tab Home không unmount, nên không có gì khác kéo số mới về sau khi khách
@@ -302,109 +291,220 @@ const SignedInBalance = memo(function SignedInBalance({
     }, [refetchCoin, refetchPoints]),
   )
 
-  // Thẻ xu mở tab "Thẻ quà" = ví xu (số dư, mua / nạp, giao dịch gần đây)
-  const openCoins = useCallback(() => {
-    navigateNative.navigate('/(tabs)/gift-card')
+  // "Lịch sử ›" mỗi cột — tạm mở hai màn hiện có (spec home-wallet-merge)
+  const openCoinHistory = useCallback(() => {
+    navigateNative.push('/profile/coin-hub')
   }, [])
-  const openPoints = useCallback(() => {
+  const openPointsHistory = useCallback(() => {
     navigateNative.push('/profile/loyalty-point-hub')
   }, [])
-  const toggleCoinHidden = useCallback(() => {
-    setCoinHidden((v) => !v)
-  }, [])
+  const [infoOpen, setInfoOpen] = useState(false)
+  const openInfo = useCallback(() => setInfoOpen(true), [])
+  const closeInfo = useCallback(() => setInfoOpen(false), [])
+  const retryCoin = useCallback(() => void refetchCoin(), [refetchCoin])
+  const retryPoints = useCallback(() => void refetchPoints(), [refetchPoints])
 
-  const scheme = isDark ? 'dark' : 'light'
-  const coinTheme = COIN_THEME[scheme]
-  const pointsTheme = POINTS_THEME[scheme]
-  const coinLoading = !coin.hasData && coin.isLoading
-  const pointsLoading = !points.hasData && points.isLoading
-  const coinValue = !coin.hasData
-    ? NO_VALUE
-    : coinHidden
-      ? HIDDEN_VALUE
-      : formatPoints(coin.balance)
-  const pointsValue = points.hasData
-    ? formatPoints(points.totalPoints)
-    : NO_VALUE
-  const EyeIcon = coinHidden ? EyeOff : Eye
+  const theme = COIN_THEME[isDark ? 'dark' : 'light']
+  const EyeIcon = hidden ? EyeOff : Eye
 
-  // Trình đọc màn hình: nhãn thẻ ghi đè nội dung con, nên phải tự chứa con số.
-  // Khi số bị ẩn thì nói "đã ẩn" chứ không đọc chuỗi chấm tròn.
-  const coinA11yLabel = !coin.hasData
-    ? t('balance.coin')
-    : coinHidden
-      ? `${t('balance.coin')}, ${t('balance.hiddenA11y')}`
-      : `${t('balance.coin')}, ${coinValue} ${t('balance.coinUnit')}`
-  const pointsA11yLabel = points.hasData
-    ? `${t('balance.points')}, ${pointsValue}`
-    : t('balance.points')
-  // Thẻ `accessible` gộp cả cây con trên iOS, nên nút mắt lồng bên trong không
-  // focus được bằng VoiceOver — đưa thao tác ẩn/hiện số lên chính thẻ.
-  const coinA11yActions = useMemo<AccessibilityActionInfo[]>(
+  // Thao tác ẩn / hiện đặt trên cột (cột `accessible` gộp cây con trên iOS —
+  // nút mắt lồng bên trong không focus được bằng VoiceOver)
+  const a11yActions = useMemo<AccessibilityActionInfo[]>(
     () => [
       {
         name: 'toggleBalance',
-        label: coinHidden ? t('balance.show') : t('balance.hide'),
+        label: hidden ? t('balance.show') : t('balance.hide'),
       },
     ],
-    [coinHidden, t],
+    [hidden, t],
   )
-  const onCoinA11yAction = useCallback(
+  const onA11yAction = useCallback(
     (e: AccessibilityActionEvent) => {
-      if (e.nativeEvent.actionName === 'toggleBalance') toggleCoinHidden()
+      if (e.nativeEvent.actionName === 'toggleBalance') onToggleHidden()
     },
-    [toggleCoinHidden],
+    [onToggleHidden],
   )
+
+  // Hai số cùng cỡ: số dài nhất quá 7 ký tự ("9.999.999" trở lên) thì cả
+  // hai cùng xuống 18 — cột ~140pt trên iPhone 6.1" không đủ chỗ ở cỡ 24
+  const longest = hidden
+    ? 0
+    : Math.max(
+        coin.hasData ? formatPoints(coin.balance).length : 0,
+        points.hasData ? formatPoints(points.totalPoints).length : 0,
+      )
+  const numberSize = longest > 7 ? 18 : 24
 
   return (
-    <View className="mx-4 mt-3 flex-row gap-3">
-      <BalanceTile
-        theme={coinTheme}
-        flex={1.55}
-        onPress={openCoins}
-        footer={t('balance.coinWallet')}
-        accessibilityLabel={coinA11yLabel}
-        accessibilityActions={coinA11yActions}
-        onAccessibilityAction={onCoinA11yAction}
+    <View className="mx-4 mt-3">
+      <LinearGradient
+        testID="home-wallet-card"
+        colors={theme.gradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={{ borderRadius: CARD_RADIUS, overflow: 'hidden' }}
       >
-        <View className="flex-row items-center gap-2">
-          <CardLabel color={coinTheme.label}>{t('balance.coin')}</CardLabel>
-          {/* Pressable lồng: chạm mắt không kéo theo điều hướng của thẻ. */}
-          <Pressable
-            onPress={toggleCoinHidden}
-            hitSlop={EYE_HIT_SLOP}
-            accessibilityRole="button"
-            accessibilityLabel={
-              coinHidden ? t('balance.show') : t('balance.hide')
-            }
-          >
-            <EyeIcon size={16} color={coinTheme.label} strokeWidth={2} />
-          </Pressable>
+        <View className="flex-row">
+          <WalletColumn
+            testID="home-wallet-coin"
+            label={t('balance.coin')}
+            unit={t('balance.coinUnit')}
+            value={coin.balance}
+            hasData={coin.hasData}
+            loading={!coin.hasData && coin.isLoading}
+            error={!coin.hasData && coin.isError}
+            hidden={hidden}
+            theme={theme}
+            onPress={openCoinHistory}
+            onRetry={retryCoin}
+            accessibilityActions={a11yActions}
+            onAccessibilityAction={onA11yAction}
+            numberSize={numberSize}
+          />
+          <View
+            style={{
+              width: StyleSheet.hairlineWidth,
+              marginVertical: 16,
+              backgroundColor: hexToRgba(colors.white.light, 0.35),
+            }}
+          />
+          <WalletColumn
+            testID="home-wallet-points"
+            label={t('balance.points')}
+            unit={t('balance.pointUnit')}
+            value={points.totalPoints}
+            hasData={points.hasData}
+            loading={!points.hasData && points.isLoading}
+            error={!points.hasData && !points.isLoading}
+            hidden={hidden}
+            theme={theme}
+            onPress={openPointsHistory}
+            onRetry={retryPoints}
+            accessibilityActions={a11yActions}
+            onAccessibilityAction={onA11yAction}
+            numberSize={numberSize}
+          />
         </View>
-        <CardNumber
-          value={coinValue}
-          unit={coin.hasData && !coinHidden ? t('balance.coinUnit') : undefined}
-          theme={coinTheme}
-          loading={coinLoading}
-        />
-      </BalanceTile>
-
-      <BalanceTile
-        theme={pointsTheme}
-        flex={1}
-        onPress={openPoints}
-        footer={t('balance.viewPoints')}
-        footerTestID="balance-points-footer"
-        accessibilityLabel={pointsA11yLabel}
-      >
-        <CardLabel color={pointsTheme.label}>{t('balance.points')}</CardLabel>
-        <CardNumber
-          value={pointsValue}
-          theme={pointsTheme}
-          loading={pointsLoading}
-        />
-      </BalanceTile>
+        {/* Nút mắt ở góc thẻ, ngoài hai cột: nó che cả hai số và giao dịch
+            bên dưới — nằm trong cột Xu thì dễ hiểu nhầm là chỉ che xu */}
+        <Pressable
+          testID="home-wallet-eye"
+          onPress={onToggleHidden}
+          hitSlop={EYE_HIT_SLOP}
+          accessibilityRole="button"
+          accessibilityLabel={hidden ? t('balance.show') : t('balance.hide')}
+          style={EYE_POSITION}
+        >
+          <EyeIcon size={16} color={theme.label} strokeWidth={2} />
+        </Pressable>
+        {/* Chân thẻ: lối mở chú thích — xu và điểm là gì, quy đổi ra sao */}
+        <Pressable
+          testID="home-wallet-info"
+          onPress={openInfo}
+          accessibilityRole="button"
+          className="flex-row items-center gap-2 px-5 py-3"
+          style={{ backgroundColor: theme.footerBg }}
+        >
+          <Info size={14} color={theme.label} strokeWidth={2.2} />
+          <Text
+            className="flex-1 font-sans-medium"
+            style={{ fontSize: 12, color: theme.label }}
+          >
+            {t('balance.infoLink')}
+          </Text>
+          <ChevronRight size={14} color={theme.label} strokeWidth={2.4} />
+        </Pressable>
+      </LinearGradient>
+      <WalletInfoSheet visible={infoOpen} onDismiss={closeInfo} />
     </View>
+  )
+})
+
+/**
+ * Một cột của thẻ ví: nhãn, con số + đơn vị. Chạm cột mở lịch sử của chính
+ * con số đó. Lần tải đầu lỗi thì "—" + Thử lại riêng cột này.
+ */
+const WalletColumn = memo(function WalletColumn({
+  testID,
+  label,
+  unit,
+  value,
+  hasData,
+  loading,
+  error,
+  hidden,
+  theme,
+  onPress,
+  onRetry,
+  accessibilityActions,
+  onAccessibilityAction,
+  numberSize,
+}: {
+  testID: string
+  label: string
+  unit: string
+  value: number
+  hasData: boolean
+  loading: boolean
+  error: boolean
+  hidden: boolean
+  theme: CardTheme
+  onPress: () => void
+  onRetry: () => void
+  accessibilityActions: AccessibilityActionInfo[]
+  onAccessibilityAction: (e: AccessibilityActionEvent) => void
+  numberSize: number
+}) {
+  const { t } = useTranslation('home')
+  const shown = !hasData
+    ? NO_VALUE
+    : hidden
+      ? HIDDEN_VALUE
+      : formatPoints(value)
+  // Trình đọc màn hình: nhãn cột ghi đè nội dung con, nên phải tự chứa con
+  // số; khi số bị ẩn thì nói "đã ẩn" chứ không đọc chuỗi chấm tròn
+  const a11yLabel = !hasData
+    ? label
+    : hidden
+      ? `${label}, ${t('balance.hiddenA11y')}`
+      : `${label}, ${shown} ${unit}`
+
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={a11yLabel}
+      accessibilityActions={accessibilityActions}
+      onAccessibilityAction={onAccessibilityAction}
+      style={{ flex: 1 }}
+    >
+      <View testID={`${testID}-body`} style={COLUMN_PAD}>
+        <CardLabel color={theme.label}>{label}</CardLabel>
+        <CardNumber
+          value={shown}
+          unit={hasData && !hidden ? unit : undefined}
+          theme={theme}
+          loading={loading}
+          size={numberSize}
+        />
+        {error ? (
+          <Pressable
+            onPress={onRetry}
+            hitSlop={8}
+            accessibilityRole="button"
+            className="mt-1 self-start"
+          >
+            <Text
+              className="font-sans-medium"
+              style={{ fontSize: 12, color: theme.text }}
+            >
+              {t('balance.retry')}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </Pressable>
   )
 })
 
@@ -438,13 +538,25 @@ const SignInPrompt = memo(function SignInPrompt({
   )
 })
 
-export const BalanceCard = memo(function BalanceCard() {
+export const BalanceCard = memo(function BalanceCard({
+  hidden,
+  onToggleHidden,
+}: {
+  /** Ẩn số dư — Trang chủ giữ, che luôn giao dịch gần đây. */
+  hidden: boolean
+  onToggleHidden: () => void
+}) {
   const isDark = useColorScheme() === 'dark'
   const hasUser = useUserStore((s) => !!s.userInfo)
   const slug = useUserStore((s) => s.userInfo?.slug)
 
   return hasUser && slug ? (
-    <SignedInBalance slug={slug} isDark={isDark} />
+    <SignedInBalance
+      slug={slug}
+      isDark={isDark}
+      hidden={hidden}
+      onToggleHidden={onToggleHidden}
+    />
   ) : (
     <SignInPrompt isDark={isDark} />
   )

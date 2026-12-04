@@ -65,7 +65,6 @@ const ROWS: [file: string, key: string, vi: string, en: string][] = [
   ['gift-card', 'type.gift', 'Tặng', 'Gift'],
   ['gift-card', 'type.buy', 'Mã thẻ', 'Card codes'],
   // Hub gộp vào tab ví xu (Đợt 2) — thẻ xu ở Home dẫn tới ví
-  ['home', 'home.balance.coinWallet', 'Xem ví xu', 'View wallet'],
   ['gift-card', 'wallet.title', 'Thẻ quà & Xu', 'Gift Cards & Coins'],
   ['gift-card', 'orders.title', 'Đơn mua thẻ', 'Card orders'],
   // Ô QR ở Home rộng 81.8pt, nhãn en phải ≤ 12 ký tự (đo thật, xem

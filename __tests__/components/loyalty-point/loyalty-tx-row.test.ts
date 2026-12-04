@@ -1,6 +1,11 @@
 // Giao dịch điểm tích luỹ → dòng danh sách dùng chung (màn điểm tích luỹ),
 // cùng kiểu với giao dịch xu.
-import { loyaltyTxToRow } from '@/components/loyalty-point/loyalty-tx-row'
+import { Clock, Coffee, RotateCcw, Ticket } from 'lucide-react-native'
+
+import {
+  loyaltyTxLook,
+  loyaltyTxToRow,
+} from '@/components/loyalty-point/loyalty-tx-row'
 import { colors } from '@/constants'
 
 jest.mock('cart-price-calc', () => ({
@@ -54,4 +59,23 @@ it('đang chờ xử lý: chú thích dưới số điểm', () => {
     onPress: jest.fn(),
   })
   expect(row.caption).toBe('Chờ xử lý')
+})
+
+describe('loyaltyTxLook — icon theo nguồn, chỉ điểm vào màu xanh', () => {
+  it.each([
+    ['add', Coffee, colors.success.solid],
+    ['use', Ticket, colors.foreground.light],
+    ['reserve', Clock, colors.gray[500]],
+    ['refund', RotateCcw, colors.success.solid],
+  ])('%s', (type, Icon, color) => {
+    const look = loyaltyTxLook(type, false)
+    expect(look.Icon).toBe(Icon)
+    expect(look.color).toBe(color)
+  })
+
+  it('tối: dùng màu chữ / xanh của chế độ tối', () => {
+    expect(loyaltyTxLook('use', true).color).toBe(colors.foreground.dark)
+    expect(loyaltyTxLook('add', true).color).toBe(colors.success.dark)
+    expect(loyaltyTxLook('reserve', true).color).toBe(colors.gray[400])
+  })
 })

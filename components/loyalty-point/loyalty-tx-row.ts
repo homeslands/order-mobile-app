@@ -1,11 +1,12 @@
 /**
  * Giao dịch điểm tích luỹ → một dòng danh sách dùng chung (RecentListRow),
- * cùng kiểu với giao dịch xu: chấm icon theo loại (tích luỹ xanh, sử dụng đỏ,
- * tạm giữ xám, hoàn lại vàng), nhãn loại, giờ · ngày, số điểm có dấu; đang
- * chờ xử lý thì ghi chú dưới số điểm.
+ * cùng kiểu với giao dịch xu: icon theo nguồn (tích luỹ từ đơn, dùng cho đơn,
+ * tạm giữ, hoàn lại), nhãn loại, giờ · ngày, số điểm có dấu — điểm vào màu
+ * xanh, điểm ra màu chữ thường, tạm giữ mờ; đang chờ xử lý thì ghi chú dưới
+ * số điểm.
  */
 import dayjs from 'dayjs'
-import { Clock, RefreshCw, TrendingDown, TrendingUp } from 'lucide-react-native'
+import { Clock, Coffee, RotateCcw, Ticket } from 'lucide-react-native'
 
 import type { RecentListRow } from '@/components/ui/recent-list-section'
 import { colors } from '@/constants'
@@ -28,9 +29,9 @@ export function loyaltyTxLook(type: string, isDark: boolean) {
   switch (type) {
     case LoyaltyPointHistoryType.USE:
       return {
-        Icon: TrendingDown,
+        Icon: Ticket,
         sign: '−',
-        color: isDark ? colors.destructive.dark : colors.destructive.light,
+        color: isDark ? colors.foreground.dark : colors.foreground.light,
       }
     case LoyaltyPointHistoryType.RESERVE:
       return {
@@ -40,13 +41,13 @@ export function loyaltyTxLook(type: string, isDark: boolean) {
       }
     case LoyaltyPointHistoryType.REFUND:
       return {
-        Icon: RefreshCw,
+        Icon: RotateCcw,
         sign: '+',
-        color: isDark ? colors.warning.dark : colors.warning.solid,
+        color: isDark ? colors.success.dark : colors.success.solid,
       }
     default:
       return {
-        Icon: TrendingUp,
+        Icon: Coffee,
         sign: '+',
         color: isDark ? colors.success.dark : colors.success.solid,
       }
@@ -68,7 +69,6 @@ export function loyaltyTxToRow(
   return {
     key: item.slug ?? item.id,
     Icon,
-    iconColor: color,
     title: key ? opts.t(key) : item.type,
     subtitle: when?.isValid() ? when.format('HH:mm · DD/MM/YYYY') : undefined,
     value: `${sign}${formatPoints(Math.abs(item.points))}`,

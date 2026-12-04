@@ -2,7 +2,7 @@
 // chào → thẻ số dư → nút QR và Tiện ích → sản phẩm nổi bật.
 // Thẻ số dư và lưới KHÔNG chờ `ready` (useRunAfterTransition): đó là lớp điều
 // khiển dùng ở quầy, chờ transition xong mới hiện là mất ý nghĩa.
-import { act, render, screen } from '@testing-library/react-native'
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { Dimensions, ScrollView, StyleSheet } from 'react-native'
 
 import HomeScreen from '@/app/(tabs)/home'
@@ -27,9 +27,18 @@ jest.mock('@/components/home', () => {
   const { Text } = require('react-native')
   const { createElement: h } = require('react')
   /* eslint-enable @typescript-eslint/no-require-imports */
+  const { Pressable } = require('react-native')
   const marker = (label: string) => () => h(Text, null, label)
   return {
-    BalanceCard: marker('[BALANCE]'),
+    // Thẻ ví và hoạt động ví nhận chung trạng thái ẩn số từ Trang chủ
+    BalanceCard: (p: { hidden: boolean; onToggleHidden: () => void }) =>
+      h(
+        Pressable,
+        { onPress: p.onToggleHidden },
+        h(Text, null, p.hidden ? '[BALANCE hidden]' : '[BALANCE]'),
+      ),
+    HomeWalletActivity: (p: { hidden: boolean }) =>
+      h(Text, null, p.hidden ? '[ACTIVITY hidden]' : '[ACTIVITY]'),
     HomeGreeting: marker('[GREETING]'),
     HomeActionGrid: marker('[GRID]'),
     SwiperBanner: marker('[BANNER]'),
@@ -118,7 +127,7 @@ afterEach(() => {
 })
 
 describe('Home layout', () => {
-  it('H1 thứ tự: banner → lời chào → số dư → lưới → đơn gần đây → sản phẩm nổi bật', () => {
+  it('H1 thứ tự: banner → lời chào → thẻ ví → lưới → hoạt động ví → đơn gần đây → sản phẩm nổi bật', () => {
     mockReady = true
     render(<HomeScreen />)
     const texts = textsInOrder(screen.toJSON())
@@ -127,6 +136,7 @@ describe('Home layout', () => {
       '[GREETING]',
       '[BALANCE]',
       '[GRID]',
+      '[ACTIVITY]',
       '[RECENT]',
       '[FEATURED]',
     ].map((m) => texts.indexOf(m))
@@ -162,6 +172,22 @@ describe('Home layout', () => {
     expect(mockInvalidate).toHaveBeenCalledWith({
       queryKey: ['orders', 'history'],
     })
+    // Trang chủ gộp: giao dịch xu và đơn mua thẻ chờ thanh toán
+    expect(mockInvalidate).toHaveBeenCalledWith({
+      queryKey: [QUERYKEY.pointTransactions],
+    })
+    expect(mockInvalidate).toHaveBeenCalledWith({
+      queryKey: [QUERYKEY.cardOrder],
+    })
+  })
+
+  // Trang chủ dùng ở quầy: một nút mắt che cả số dư lẫn giao dịch gần đây
+  it('H6 nút mắt ẩn cả thẻ ví và hoạt động ví', () => {
+    mockReady = true
+    render(<HomeScreen />)
+    fireEvent.press(screen.getByText('[BALANCE]'))
+    expect(screen.getByText('[BALANCE hidden]')).toBeTruthy()
+    expect(screen.getByText('[ACTIVITY hidden]')).toBeTruthy()
   })
 
   it('H4 banner tràn lên thanh trạng thái, khung đúng tỉ lệ 16:9', () => {
