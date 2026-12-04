@@ -31,6 +31,7 @@ import {
   PointTransactionObjectType,
   PointTransactionType,
 } from '@/constants'
+import { useAndroidBackDismiss } from '@/hooks/use-android-back-dismiss'
 import { useUserGiftCardBySlug } from '@/hooks/use-gift-cards'
 import { usePrimaryColor } from '@/hooks/use-primary-color'
 import { useUserStore } from '@/stores'
@@ -195,6 +196,9 @@ export const CoinTransactionDetailSheet = memo(
       if (visible) sheetRef.current?.present()
       else sheetRef.current?.dismiss()
     }, [visible])
+    // Android: Back đóng sheet thay vì rơi xuống điều hướng
+    const dismissSheet = useCallback(() => sheetRef.current?.dismiss(), [])
+    useAndroidBackDismiss(visible, dismissSheet)
 
     return (
       <BottomSheetModal

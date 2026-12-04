@@ -16,6 +16,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
@@ -454,7 +456,13 @@ function VerifyEmailContent() {
   const busy = isConfirming || isSending || isResending
 
   return (
-    <View style={[s.flex, { backgroundColor: pageBg }]}>
+    // Android bật edge-to-edge: màn không tự co khi bàn phím mở, nút ở chân
+    // màn bị che — né bàn phím chỉ trên Android, iOS giữ bố cục cũ.
+    <KeyboardAvoidingView
+      style={[s.flex, { backgroundColor: pageBg }]}
+      behavior="padding"
+      enabled={Platform.OS === 'android'}
+    >
       <ScrollView
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -556,7 +564,7 @@ function VerifyEmailContent() {
       </View>
 
       <FloatingHeader title={headerTitle} onBack={handleBack} disableBlur />
-    </View>
+    </KeyboardAvoidingView>
   )
 }
 

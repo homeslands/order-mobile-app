@@ -12,6 +12,7 @@ import { useColorScheme } from 'react-native'
 import { colors } from '@/constants'
 import { nativeStackScreenOptions } from '@/layouts/custom-stack'
 import { useMasterTransition } from '@/lib/navigation/master-transition-provider'
+import { useHomeStatusBarStore } from '@/stores/home-status-bar.store'
 import {
   startTransitionFPSMonitor,
   stopTransitionFPSMonitor,
@@ -51,6 +52,9 @@ function useTransitionListeners() {
 export function NativeStackWithMasterTransition() {
   const mergedListeners = useTransitionListeners()
   const isDark = useColorScheme() === 'dark'
+  // Android: cảnh lễ hội đầu Home dưới giờ / pin → màn (tabs) chữ sáng
+  // (SeasonalStatusBar báo); còn lại theo theme qua screenOptions
+  const lightOverScene = useHomeStatusBarStore((s) => s.lightOverScene)
 
   // Override contentStyle + statusBarStyle theo theme hiện tại (reactive).
   // custom-stack.tsx đọc Appearance.getColorScheme() 1 lần tại module load,
@@ -87,7 +91,13 @@ export function NativeStackWithMasterTransition() {
           animation: 'fade',
         }}
       />
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen
+        name="(tabs)"
+        options={{
+          headerShown: false,
+          ...(lightOverScene ? { statusBarStyle: 'light' } : {}),
+        }}
+      />
       <Stack.Screen name="notification" options={{ headerShown: false }} />
       <Stack.Screen name="payment" options={{ headerShown: false }} />
       <Stack.Screen name="profile" options={{ headerShown: false }} />

@@ -23,6 +23,7 @@ import { txIconTone } from '@/components/ui/recent-list-section'
 import { GlassSheetBackground } from '@/components/ui/glass-sheet-background'
 import { Text } from '@/components/ui/text'
 import { colors } from '@/constants'
+import { useAndroidBackDismiss } from '@/hooks/use-android-back-dismiss'
 
 const SNAP_POINTS = ['64%']
 
@@ -42,6 +43,9 @@ export const WalletInfoSheet = memo(function WalletInfoSheet({
     if (visible) ref.current?.present()
     else ref.current?.dismiss()
   }, [visible])
+  // Android: Back đóng sheet thay vì rơi xuống điều hướng
+  const dismissSheet = useCallback(() => ref.current?.dismiss(), [])
+  useAndroidBackDismiss(visible, dismissSheet)
 
   const renderBackdrop = useCallback(
     (props: BottomSheetBackdropProps) => (

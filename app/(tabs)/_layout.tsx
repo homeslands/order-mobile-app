@@ -127,10 +127,9 @@ export default function TabsLayout() {
   return (
     <View style={{ flex: 1 }}>
       {!HAS_LIQUID_GLASS ? (
-        <CustomTabsNavigator key={themeKey} />
+        <CustomTabsNavigator />
       ) : (
         <NativeTabs
-          key={themeKey}
           tintColor={colors.primary}
           iconColor={{
             default: colors.mutedForeground,

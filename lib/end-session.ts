@@ -38,6 +38,9 @@ export const USER_SCOPED_QUERY_KEYS: readonly QueryKey[] = [
   [QUERYKEY.userGiftCards],
   [QUERYKEY.giftCardDetail],
   [QUERYKEY.vouchersForOrder],
+  // Voucher riêng tra bằng token tài khoản ('private'); bản 'public' cũng xoá —
+  // tải lại rẻ, đỡ phải tách key
+  [QUERYKEY.specificVoucher],
   ['notifications'],
   ['orders'],
   ['order'],

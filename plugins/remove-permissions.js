@@ -30,6 +30,9 @@ const PERMISSIONS_TO_REMOVE = [
   'android.permission.READ_MEDIA_VIDEO',
   // Overlay — never used.
   'android.permission.SYSTEM_ALERT_WINDOW',
+  // Contacts write — expo-contacts adds it; the app only READS contacts to
+  // pick a gift-card recipient (READ_CONTACTS stays).
+  'android.permission.WRITE_CONTACTS',
 ]
 
 module.exports = function withRemovePermissions(config) {

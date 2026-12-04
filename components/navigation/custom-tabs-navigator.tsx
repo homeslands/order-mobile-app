@@ -29,6 +29,7 @@ import { colors as palette } from '@/constants'
 import { STATIC_BOTTOM_INSET } from '@/constants/status-bar'
 import { useGlassEnabled } from '@/hooks/use-glass'
 import { loyaltyPointsTotalQueryOptions } from '@/hooks/use-loyalty-point'
+import { useSeasonalThemeKey } from '@/hooks/use-seasonal-theme-key'
 import { getThemeColor, hexToRgba } from '@/lib/utils'
 import { useAuthStore, useUserStore } from '@/stores'
 import { useQueryClient } from '@tanstack/react-query'
@@ -59,7 +60,14 @@ export function CustomTabsNavigator() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated())
   const userSlug = useUserStore((s) => s.userInfo?.slug)
 
-  const colors = useMemo(() => getThemeColor(isDark), [isDark])
+  // themeKey trong deps: màu chính đổi theo chủ đề lễ — vẽ lại, không dựng lại
+  // navigator (dựng lại làm stack con mất trạng thái, xem tabs-no-theme-remount)
+  const themeKey = useSeasonalThemeKey()
+  const colors = useMemo(
+    () => getThemeColor(isDark),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isDark, themeKey],
+  )
   const glass = useGlassEnabled()
 
   const tabColors = useMemo(
