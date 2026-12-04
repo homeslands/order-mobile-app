@@ -5,7 +5,9 @@
 import type { IOrderItem } from '@/types'
 import { useShallow } from 'zustand/react/shallow'
 
+import { useBranchStore } from '../branch.store'
 import { OrderFlowStep, useOrderFlowStore } from '../order-flow.store'
+import { useUserStore } from '../user.store'
 
 const EMPTY_ORDER_ITEMS: IOrderItem[] = []
 
@@ -208,3 +210,20 @@ export const useOrderFlowMenuItemControl = () =>
       addOrderingItem: s.addOrderingItem,
     })),
   )
+
+/**
+ * Chi nhánh của đơn đang sửa — bàn, phí ship phải theo chi nhánh của đơn,
+ * không theo chi nhánh khách đang chọn trong app (có thể đã đổi sau khi đặt).
+ */
+export const useUpdatingOrderBranchSlug = (): string | undefined => {
+  const orderBranch = useOrderFlowStore((s) => {
+    const b = s.updatingData?.originalOrder?.branch as
+      | string
+      | { slug?: string }
+      | undefined
+    return typeof b === 'string' ? b : b?.slug
+  })
+  const storeBranch = useBranchStore((s) => s.branch?.slug)
+  const userBranch = useUserStore((s) => s.userInfo?.branch?.slug)
+  return orderBranch || storeBranch || userBranch
+}

@@ -100,6 +100,7 @@ export function createUpdatingItemsMethods(set: SetFn, get: GetFn) {
         updatingData: {
           ...updatingData,
           updateDraft: { ...updatingData.updateDraft, timeLeftTakeOut: time },
+          hasChanges: true,
         },
         lastModified: dayjs().valueOf(),
       })
@@ -116,6 +117,7 @@ export function createUpdatingItemsMethods(set: SetFn, get: GetFn) {
             ...updatingData.updateDraft,
             timeLeftTakeOut: undefined,
           },
+          hasChanges: true,
         },
         lastModified: dayjs().valueOf(),
       })

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { OrderNoteInput } from '@/components/input'
+import { OrderNoteCard } from '@/components/cart/order-note-card'
 import { useOrderFlowStore } from '@/stores'
 
 const DEBOUNCE_NOTE_MS = 400
@@ -8,7 +8,13 @@ const DEBOUNCE_NOTE_MS = 400
 // Ghi chú đơn giữ cục bộ, ghi vào store sau khi ngừng gõ — trước mỗi phím gõ
 // là một lần ghi store (vẽ lại danh sách, thanh dưới, sheet; ghi xuống máy).
 // Giá trị đầu đọc một lần; bản nháp dựng lại thì cha đổi `key` để dựng lại ô.
-export default function OrderNoteInUpdateOrderInput() {
+export default function OrderNoteInUpdateOrderInput({
+  isDark,
+  primaryColor,
+}: {
+  isDark: boolean
+  primaryColor: string
+}) {
   const setDraftDescription = useOrderFlowStore((s) => s.setDraftDescription)
   const initial = useOrderFlowStore(
     (s) => s.updatingData?.updateDraft?.description ?? '',
@@ -40,5 +46,14 @@ export default function OrderNoteInUpdateOrderInput() {
     return () => flush()
   }, [flush])
 
-  return <OrderNoteInput value={value} onChange={handleChange} onBlur={flush} />
+  // Cùng giao diện ô ghi chú đơn ở giỏ
+  return (
+    <OrderNoteCard
+      value={value}
+      onChangeText={handleChange}
+      onBlur={flush}
+      isDark={isDark}
+      primaryColor={primaryColor}
+    />
+  )
 }

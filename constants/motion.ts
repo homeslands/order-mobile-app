@@ -102,6 +102,16 @@ export const SPRING_CONFIGS = {
     overshootClamping: true,
   } as const,
 
+  /**
+   * Viên nền tab segmented (màn sửa đơn) — chậm hơn tabIndicator, có đàn hồi:
+   * ζ ≈ 0.66 → vượt đà ~6% rồi nảy về, ổn định ~350ms.
+   */
+  segmentThumb: {
+    stiffness: 260,
+    damping: 19,
+    mass: 0.8,
+  } as const,
+
   /** Tab button scale/translate active — mild lift, gentle settle. */
   tabButton: {
     stiffness: 180,

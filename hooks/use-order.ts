@@ -4,6 +4,7 @@ import {
   useInfiniteQuery,
   useMutation,
   useQuery,
+  useQueryClient,
 } from '@tanstack/react-query'
 
 import {
@@ -156,9 +157,15 @@ export const useCallCustomerToGetOrder = () => {
 }
 
 export const useCreateOrder = () => {
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (data: ICreateOrderRequest) => {
       return createOrder(data)
+    },
+    // Đơn mới phải có ngay trong Lịch sử đơn — cache cũ còn "mới" (30s) thì
+    // vào Lịch sử không thấy đơn vừa đặt, phải vuốt xuống làm mới
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['orders'] })
     },
   })
 }

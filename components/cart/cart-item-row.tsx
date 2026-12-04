@@ -80,17 +80,30 @@ export const CartItemRow = memo(
     isDark,
     onDelete,
     onSizePress,
+    finalPrice: finalPriceProp,
+    onQuantityChange,
+    onNoteChange,
+    deletable = true,
   }: {
     item: CartDisplayItem
     primaryColor: string
     isDark: boolean
     onDelete: (cartKey?: string) => void
     onSizePress?: (cartKey: string) => void
+    /** Màn khác (sửa đơn) dùng chung thẻ: tự cấp đơn giá cuối + hành động.
+     *  Bỏ trống thì lấy theo giỏ hàng. */
+    finalPrice?: number
+    onQuantityChange?: (cartKey: string, quantity: number) => void
+    onNoteChange?: (cartKey: string, note: string) => void
+    /** false: không vuốt để xoá (vd. đơn đang sửa chỉ còn một món) */
+    deletable?: boolean
   }) {
     const { t } = useTranslation('menu')
     // Đơn giá cuối (sau khuyến mãi / voucher) — cùng nguồn với thanh dưới
-    const finalPrice = useCartItemFinalPrice(item.cartKey) ?? item.price
-    const updateQuantity = cartActions.updateQuantity
+    const cartFinalPrice = useCartItemFinalPrice(item.cartKey)
+    const finalPrice = finalPriceProp ?? cartFinalPrice ?? item.price
+    const updateQuantity = onQuantityChange ?? cartActions.updateQuantity
+    const addNote = onNoteChange ?? cartActions.addNote
 
     // FlashList tái dùng ô cho món khác mà không unmount — state phải reset
     // theo cartKey, nếu không món mới hiện số lượng/ghi chú của món cũ.
@@ -148,11 +161,11 @@ export const CartItemRow = memo(
         setLocalNote(text, SKIP_LIST_LAYOUT)
         if (noteDebounceRef.current) clearTimeout(noteDebounceRef.current)
         noteDebounceRef.current = setTimeout(() => {
-          cartActions.addNote(item.cartKey, text)
+          addNote(item.cartKey, text)
           noteDebounceRef.current = null
         }, 400)
       },
-      [item.cartKey, setLocalNote],
+      [item.cartKey, setLocalNote, addNote],
     )
 
     // Cleanup pending timers on unmount — both qty debounce and note debounce
@@ -182,157 +195,160 @@ export const CartItemRow = memo(
       [primaryColor],
     )
 
-    return (
-      <CartSwipeable itemId={item.cartKey} onDelete={onDelete}>
-        <View style={[rowStyles.card, themeStyles.cardBg]}>
-          {/* Top row: image + info */}
-          <View style={rowStyles.topRow}>
-            {/* Cùng pipeline ảnh với Menu: thumbnail thu nhỏ trên máy (BE chưa
+    const card = (
+      <View style={[rowStyles.card, themeStyles.cardBg]}>
+        {/* Top row: image + info */}
+        <View style={rowStyles.topRow}>
+          {/* Cùng pipeline ảnh với Menu: thumbnail thu nhỏ trên máy (BE chưa
                 resize — URL là ảnh gốc ~1080px), cache bộ nhớ, khoá theo ô. */}
-            <View style={rowStyles.image}>
-              <MenuItemImage
-                id={item.cartKey}
-                imageUrl={item.imageUrl}
-                priority="high"
-                borderRadius={rowStyles.image.borderRadius}
-              />
-            </View>
+          <View style={rowStyles.image}>
+            <MenuItemImage
+              id={item.cartKey}
+              imageUrl={item.imageUrl}
+              priority="high"
+              borderRadius={rowStyles.image.borderRadius}
+            />
+          </View>
 
-            <View style={rowStyles.info}>
+          <View style={rowStyles.info}>
+            <Text
+              style={[rowStyles.name, themeStyles.nameColor]}
+              numberOfLines={1}
+            >
+              {capitalizeFirst(item.name)}
+            </Text>
+            {/* Một size: chỉ ghi tên size (mũi tên gợi ý có lựa chọn khác) */}
+            {item.sizeName && !item.hasSizeChoice ? (
               <Text
-                style={[rowStyles.name, themeStyles.nameColor]}
+                style={[rowStyles.sizePlain, themeStyles.chipTextColor]}
                 numberOfLines={1}
               >
-                {capitalizeFirst(item.name)}
+                {capitalizeFirst(item.sizeName)}
               </Text>
-              {/* Một size: chỉ ghi tên size (mũi tên gợi ý có lựa chọn khác) */}
-              {item.sizeName && !item.hasSizeChoice ? (
-                <Text
-                  style={[rowStyles.sizePlain, themeStyles.chipTextColor]}
-                  numberOfLines={1}
+            ) : null}
+            {item.sizeName && item.hasSizeChoice ? (
+              <View style={rowStyles.sizeChipWrap}>
+                <Pressable
+                  onPress={handleSizePress}
+                  hitSlop={4}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('cart.changeSize')}
+                  style={[rowStyles.sizeChip, themeStyles.chipBorder]}
                 >
-                  {capitalizeFirst(item.sizeName)}
-                </Text>
-              ) : null}
-              {item.sizeName && item.hasSizeChoice ? (
-                <View style={rowStyles.sizeChipWrap}>
-                  <Pressable
-                    onPress={handleSizePress}
-                    hitSlop={4}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('cart.changeSize')}
-                    style={[rowStyles.sizeChip, themeStyles.chipBorder]}
+                  <Text
+                    style={[rowStyles.sizeChipText, themeStyles.chipTextColor]}
+                    numberOfLines={1}
                   >
-                    <Text
-                      style={[
-                        rowStyles.sizeChipText,
-                        themeStyles.chipTextColor,
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {capitalizeFirst(item.sizeName)}
-                    </Text>
-                    <ChevronDown
-                      size={14}
-                      color={themeStyles.chipArrowColor.color}
-                    />
-                  </Pressable>
-                </View>
-              ) : null}
-
-              <View style={rowStyles.bottomRow}>
-                <View style={rowStyles.priceCol}>
-                  <Text style={priceStyle}>
-                    {formatCurrencyNative(lineTotal)}
+                    {capitalizeFirst(item.sizeName)}
                   </Text>
-                  {isDiscounted && (
-                    <Text
-                      style={[
-                        rowStyles.originalPrice,
-                        themeStyles.origPriceColor,
-                      ]}
-                    >
-                      {formatCurrencyNative(item.originalPrice * displayQty)}
-                    </Text>
-                  )}
-                </View>
+                  <ChevronDown
+                    size={14}
+                    color={themeStyles.chipArrowColor.color}
+                  />
+                </Pressable>
+              </View>
+            ) : null}
 
-                {/* Hai nút tròn riêng − / +, số ở giữa */}
-                <View style={rowStyles.stepper}>
-                  {/* Chỉ − / + (xoá món bằng vuốt); SL 1 thì − tắt */}
-                  <Pressable
-                    onPress={handleDecrease}
-                    disabled={displayQty <= 1}
-                    hitSlop={6}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('cart.decreaseQty')}
-                    accessibilityState={{ disabled: displayQty <= 1 }}
+            <View style={rowStyles.bottomRow}>
+              <View style={rowStyles.priceCol}>
+                <Text style={priceStyle}>
+                  {formatCurrencyNative(lineTotal)}
+                </Text>
+                {isDiscounted && (
+                  <Text
                     style={[
-                      rowStyles.stepBtn,
-                      themeStyles.qtyBtnBorder,
-                      displayQty <= 1 && rowStyles.stepBtnDisabled,
+                      rowStyles.originalPrice,
+                      themeStyles.origPriceColor,
                     ]}
                   >
-                    <Minus size={18} color={themeStyles.stepperColor} />
-                  </Pressable>
-                  <Text style={[rowStyles.qtyText, themeStyles.qtyTextColor]}>
-                    {displayQty}
+                    {formatCurrencyNative(item.originalPrice * displayQty)}
                   </Text>
-                  <Pressable
-                    onPress={handleIncrease}
-                    hitSlop={6}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('cart.increaseQty')}
-                    style={[rowStyles.stepBtn, themeStyles.qtyBtnBorder]}
-                  >
-                    <Plus size={18} color={themeStyles.stepperColor} />
-                  </Pressable>
-                </View>
+                )}
+              </View>
+
+              {/* Hai nút tròn riêng − / +, số ở giữa */}
+              <View style={rowStyles.stepper}>
+                {/* Chỉ − / + (xoá món bằng vuốt); SL 1 thì − tắt */}
+                <Pressable
+                  onPress={handleDecrease}
+                  disabled={displayQty <= 1}
+                  hitSlop={6}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('cart.decreaseQty')}
+                  accessibilityState={{ disabled: displayQty <= 1 }}
+                  style={[
+                    rowStyles.stepBtn,
+                    themeStyles.qtyBtnBorder,
+                    displayQty <= 1 && rowStyles.stepBtnDisabled,
+                  ]}
+                >
+                  <Minus size={18} color={themeStyles.stepperColor} />
+                </Pressable>
+                <Text style={[rowStyles.qtyText, themeStyles.qtyTextColor]}>
+                  {displayQty}
+                </Text>
+                <Pressable
+                  onPress={handleIncrease}
+                  hitSlop={6}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('cart.increaseQty')}
+                  style={[rowStyles.stepBtn, themeStyles.qtyBtnBorder]}
+                >
+                  <Plus size={18} color={themeStyles.stepperColor} />
+                </Pressable>
               </View>
             </View>
           </View>
-
-          {/* Ghi chú món: chưa có thì một dòng "Thêm ghi chú"; có rồi thì hiện
-              ghi chú, sửa ngay tại chỗ. */}
-          {showNoteInput ? (
-            <View style={[rowStyles.noteRow, themeStyles.noteRowTheme]}>
-              <NotebookText size={16} color={themeStyles.noteIconColor} />
-              <TextInput
-                value={localNote}
-                onChangeText={handleNoteChange}
-                onBlur={handleNoteBlur}
-                autoFocus
-                placeholder={t('cart.itemNotePlaceholder')}
-                placeholderTextColor={themeStyles.notePlaceholderColor}
-                style={[rowStyles.noteInput, themeStyles.noteInputColor]}
-                multiline
-                textAlignVertical="top"
-              />
-            </View>
-          ) : (
-            <Pressable
-              onPress={openNote}
-              hitSlop={6}
-              accessibilityRole="button"
-              style={rowStyles.addNoteRow}
-            >
-              <NotebookText size={16} color={themeStyles.noteIconColor} />
-              {localNote ? (
-                <Text
-                  style={[rowStyles.noteText, themeStyles.noteInputColor]}
-                  numberOfLines={2}
-                >
-                  {localNote}
-                </Text>
-              ) : (
-                <Text style={[rowStyles.addNoteText, themeStyles.addNoteColor]}>
-                  {t('cart.addNote')}
-                </Text>
-              )}
-            </Pressable>
-          )}
         </View>
+
+        {/* Ghi chú món: chưa có thì một dòng "Thêm ghi chú"; có rồi thì hiện
+              ghi chú, sửa ngay tại chỗ. */}
+        {showNoteInput ? (
+          <View style={[rowStyles.noteRow, themeStyles.noteRowTheme]}>
+            <NotebookText size={16} color={themeStyles.noteIconColor} />
+            <TextInput
+              value={localNote}
+              onChangeText={handleNoteChange}
+              onBlur={handleNoteBlur}
+              autoFocus
+              placeholder={t('cart.itemNotePlaceholder')}
+              placeholderTextColor={themeStyles.notePlaceholderColor}
+              style={[rowStyles.noteInput, themeStyles.noteInputColor]}
+              multiline
+              textAlignVertical="top"
+            />
+          </View>
+        ) : (
+          <Pressable
+            onPress={openNote}
+            hitSlop={6}
+            accessibilityRole="button"
+            style={rowStyles.addNoteRow}
+          >
+            <NotebookText size={16} color={themeStyles.noteIconColor} />
+            {localNote ? (
+              <Text
+                style={[rowStyles.noteText, themeStyles.noteInputColor]}
+                numberOfLines={2}
+              >
+                {localNote}
+              </Text>
+            ) : (
+              <Text style={[rowStyles.addNoteText, themeStyles.addNoteColor]}>
+                {t('cart.addNote')}
+              </Text>
+            )}
+          </Pressable>
+        )}
+      </View>
+    )
+
+    return deletable ? (
+      <CartSwipeable itemId={item.cartKey} onDelete={onDelete}>
+        {card}
       </CartSwipeable>
+    ) : (
+      card
     )
   },
   (prev, next) =>
@@ -340,7 +356,11 @@ export const CartItemRow = memo(
     prev.primaryColor === next.primaryColor &&
     prev.isDark === next.isDark &&
     prev.onDelete === next.onDelete &&
-    prev.onSizePress === next.onSizePress,
+    prev.onSizePress === next.onSizePress &&
+    prev.finalPrice === next.finalPrice &&
+    prev.onQuantityChange === next.onQuantityChange &&
+    prev.onNoteChange === next.onNoteChange &&
+    prev.deletable === next.deletable,
 )
 
 // Thẻ món cỡ lớn hơn (ảnh 88, chữ 16, nút 34, dòng ghi chú cao 36): ghi chú

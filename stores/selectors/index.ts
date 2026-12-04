@@ -19,6 +19,7 @@ export {
   useOrderFlowMenuItemDetailActions,
   useOrderFlowMenuItemDetailState,
   useOrderFlowMenuItemControl,
+  useUpdatingOrderBranchSlug,
 } from './order-flow.selectors'
 export {
   useUserAvatarInfo,
