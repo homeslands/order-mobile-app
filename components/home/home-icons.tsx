@@ -244,3 +244,20 @@ export const HotlineIcon = memo(function HotlineIcon({
     </Frame>
   )
 })
+
+/** Nạp xu — đồng xu có dấu cộng ở góc. */
+export const TopUpCoinIcon = memo(function TopUpCoinIcon({
+  size,
+  stroke,
+  accent,
+  fill,
+}: HomeIconProps) {
+  return (
+    <Frame size={size}>
+      <Circle cx={10.5} cy={12.5} r={7.5} fill={fill} stroke={stroke} />
+      <Circle cx={10.5} cy={12.5} r={4} stroke={stroke} />
+      <Path d="M10.5 10.8v3.4" stroke={stroke} />
+      <Path d="M19.5 2.5v5M17 5h5" stroke={accent} />
+    </Frame>
+  )
+})

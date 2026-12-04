@@ -41,6 +41,28 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     let webActivity = connectionOptions.userActivities.first {
       $0.activityType == NSUserActivityTypeBrowsingWeb
     }
+
+    // launchOptions chỉ đủ cho RCTLinkingManager. expo-router trên iOS lấy URL
+    // ban đầu qua expo-linking (getLinkingURL), mà expo-linking chỉ ghi nhận
+    // URL trong subscriber application(_:open:) / continue userActivity — với
+    // UIScene, UIKit không gọi hai hàm đó lúc mở app từ trạng thái tắt. Không
+    // chuyển tiếp thì router mở ở "/" và link luôn về Home.
+    // Gọi trước startReactNative để URL có sẵn khi JS hỏi.
+    if let urlContext = connectionOptions.urlContexts.first {
+      _ = appDelegate.application(
+        UIApplication.shared,
+        open: urlContext.url,
+        options: Self.openURLOptions(from: urlContext.options)
+      )
+    }
+    if let webActivity {
+      _ = appDelegate.application(
+        UIApplication.shared,
+        continue: webActivity,
+        restorationHandler: { _ in }
+      )
+    }
+
     factory.startReactNative(
       withModuleName: "main",
       in: window,

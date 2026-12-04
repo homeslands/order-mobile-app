@@ -333,12 +333,14 @@ export const LoyaltyPointDetailHistorySheet = memo(
                   <Coins size={15} color={typeColor} />
                   <Text style={[s.boxPoints, { color: typeColor }]}>
                     {cfg.prefix}
-                    {formatPoints(history.points)} {t('profile.points.point')}
+                    {formatPoints(history.points)}{' '}
+                    {t('profile.points.point', { count: history.points })}
                   </Text>
                 </View>
                 <Text style={[s.boxSub, { color: subColor }]}>
                   {t('profile.points.lastPoints')}:{' '}
-                  {formatPoints(history.lastPoints)} {t('profile.points.point')}
+                  {formatPoints(history.lastPoints)}{' '}
+                  {t('profile.points.point', { count: history.lastPoints })}
                 </Text>
               </View>
 

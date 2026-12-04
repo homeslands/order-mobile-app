@@ -432,7 +432,8 @@ export default function LoyaltyPointScreen() {
           <Text style={[sc.balanceText, { color: primaryColor }]}>
             {t('profile.points.currentBalance')}:{' '}
             <Text style={{ fontWeight: '800' }}>
-              {formatPoints(totalPoints)} {t('profile.points.point')}
+              {formatPoints(totalPoints)}{' '}
+              {t('profile.points.point', { count: totalPoints })}
             </Text>
           </Text>
         </View>

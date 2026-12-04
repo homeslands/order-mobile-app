@@ -1,6 +1,7 @@
 import { LoginPanel } from '@/components/auth'
 import { ScreenContainer, useTabBarBottomPadding } from '@/components/layout'
 import { GlassHeaderButton } from '@/components/navigation/glass-header-button'
+import { navigateNative } from '@/lib/navigation'
 import { ProfileMenuItem, profileCardStyles } from '@/components/profile'
 import { colors, publicFileURL, QUERYKEY } from '@/constants'
 import { STATIC_TOP_INSET } from '@/constants/status-bar'
@@ -463,9 +464,10 @@ const ProfileTest = () => {
     router.push('/profile/history')
   }, [router, queryClient])
 
+  // Thẻ quà & Xu = tab ví xu (trong cụm tab nên navigate, không push)
   const openGiftCard = useCallback(() => {
-    router.push('/profile/gift-card-hub' as never)
-  }, [router])
+    navigateNative.navigate('/(tabs)/gift-card')
+  }, [])
 
   const { t: tToast } = useTranslation('toast')
 

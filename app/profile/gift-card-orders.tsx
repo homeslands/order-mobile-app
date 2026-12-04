@@ -47,6 +47,10 @@ import { GiftCardOrderDetailSheet } from '@/components/gift-card/gift-card-order
 import { FloatingHeader } from '@/components/navigation/floating-header'
 import { GlassHeaderButton } from '@/components/navigation/glass-header-button'
 import { Skeleton } from '@/components/ui'
+import {
+  QueryErrorState,
+  shouldShowQueryError,
+} from '@/components/ui/query-error-state'
 import { colors, GiftCardType } from '@/constants'
 import { STATIC_TOP_INSET } from '@/constants/status-bar'
 import { GIFT_CARD_ORDER_ITEM_HEIGHT } from '@/constants/list-item-sizes'
@@ -144,6 +148,11 @@ function StatusBadge({ status, isDark }: { status: string; isDark: boolean }) {
     bg = isDark ? '#7f1d1d' : '#fee2e2'
     color = isDark ? '#fca5a5' : '#dc2626'
     label = t('orderStatus.cancelled')
+  } else if (upper === 'FAIL' || upper === 'FAILED') {
+    // Server trả 'fail' (CardOrderStatus.FAILED) — trước hiện chữ thô "fail"
+    bg = isDark ? '#7f1d1d' : '#fee2e2'
+    color = isDark ? '#fca5a5' : '#dc2626'
+    label = t('orderStatus.failed')
   }
 
   return (
@@ -199,11 +208,9 @@ const OrderListItem = memo(function OrderListItem({
     [item.slug, onPress],
   )
 
+  // DD/MM/YYYY như các màn khác — toLocaleDateString ra "2/7/2026"
   const dateLabel = useMemo(
-    () =>
-      new Date(item.orderDate ?? item.createdAt ?? '').toLocaleDateString(
-        'vi-VN',
-      ),
+    () => dayjs(item.orderDate ?? item.createdAt).format('DD/MM/YYYY'),
     [item.orderDate, item.createdAt],
   )
 
@@ -690,6 +697,8 @@ export default function GiftCardOrdersScreen() {
   const listContentStyle = useMemo(
     () => ({
       paddingHorizontal: 16,
+      // Thẻ đầu không dính sát thanh lọc — như màn điểm / ví xu
+      paddingTop: 12,
       paddingBottom: bottom + 24,
     }),
     [bottom],
@@ -747,8 +756,19 @@ export default function GiftCardOrdersScreen() {
     isFetchingNextPage,
     hasNextPage,
     fetchNextPage,
+    isError,
     refetch,
   } = useCardOrdersInfinite(queryParams, { enabled: ready && !!userSlug })
+
+  // Spinner kéo-để-làm-mới chạy tới khi tải xong — trước để cố định false
+  const [userRefreshing, setUserRefreshing] = useState(false)
+  const handleRefresh = useCallback(() => {
+    setUserRefreshing(true)
+    void refetch().finally(() => setUserRefreshing(false))
+  }, [refetch])
+  const handleRetry = useCallback(() => {
+    void refetch()
+  }, [refetch])
 
   const allItems = useMemo(
     () => data?.pages.flatMap((p) => p.result.items) ?? [],
@@ -830,7 +850,13 @@ export default function GiftCardOrdersScreen() {
     <ActivityIndicator color={primaryColor} style={{ paddingVertical: 16 }} />
   ) : null
 
-  const ListEmpty = !isLoading ? (
+  // Lỗi mạng: báo lỗi + thử lại, không hiện "Chưa có đơn nào"
+  const ListEmpty = isLoading ? null : shouldShowQueryError({
+      isError,
+      hasData: !!data,
+    }) ? (
+    <QueryErrorState onRetry={handleRetry} />
+  ) : (
     <View style={s.emptyWrap}>
       <Gift size={40} color={colors.gray[400]} />
       <Text style={[s.emptyTitle, { color: textColor }]}>
@@ -844,7 +870,7 @@ export default function GiftCardOrdersScreen() {
             })}
       </Text>
     </View>
-  ) : null
+  )
 
   return (
     <View style={[s.container, { backgroundColor: bg }]}>
@@ -968,8 +994,8 @@ export default function GiftCardOrdersScreen() {
           onEndReachedThreshold={0.4}
           refreshControl={
             <RefreshControl
-              refreshing={false}
-              onRefresh={refetch}
+              refreshing={userRefreshing}
+              onRefresh={handleRefresh}
               tintColor={primaryColor}
             />
           }

@@ -21,6 +21,7 @@ export const QUERYKEY = {
   specificProduct: ['specificProduct'],
   giftCards: ['giftCards'],
   cardOrder: ['cardOrder'],
+  coinPolicy: ['coinPolicy'],
   vouchers: ['vouchers'],
   specificVoucher: ['specificVoucher'],
   voucherGroups: ['voucherGroups'],

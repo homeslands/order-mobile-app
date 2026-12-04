@@ -13,14 +13,7 @@ import {
   type ListRenderItem,
 } from '@shopify/flash-list'
 import dayjs from 'dayjs'
-import {
-  ChevronRight,
-  Coins,
-  Eye,
-  EyeOff,
-  SlidersHorizontal,
-  Trophy,
-} from 'lucide-react-native'
+import { SlidersHorizontal, Trophy } from 'lucide-react-native'
 import { useFocusEffect } from '@react-navigation/native'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -42,11 +35,20 @@ import {
   LoyaltyPointFilterSheet,
   type LoyaltyPointFilter,
 } from '@/components/loyalty-point/loyalty-point-filter-sheet'
-import { LoyaltyPointTransactionCard } from '@/components/loyalty-point/loyalty-point-transaction-card'
-import { Skeleton } from '@/components/ui'
-import { GlassHeaderButton } from '@/components/navigation/glass-header-button'
+import { loyaltyTxToRow } from '@/components/loyalty-point/loyalty-tx-row'
+import {
+  QueryErrorState,
+  shouldShowQueryError,
+} from '@/components/ui/query-error-state'
+import { FloatingHeader } from '@/components/navigation/floating-header'
+import { BalanceHeroCard } from '@/components/ui/balance-hero-card'
+import {
+  INSET_ROW_HEIGHT,
+  InsetListItem,
+  InsetListSkeleton,
+  ListTitle,
+} from '@/components/ui/recent-list-section'
 import { colors, LoyaltyPointHistoryType } from '@/constants'
-import { LOYALTY_HUB_ITEM_HEIGHT } from '@/constants/list-item-sizes'
 import { STATIC_TOP_INSET } from '@/constants/status-bar'
 import {
   useLoyaltyPointHistoryInfinite,
@@ -54,10 +56,8 @@ import {
 } from '@/hooks/use-loyalty-point'
 import { usePrimaryColor } from '@/hooks/use-primary-color'
 import { useRunAfterTransition } from '@/hooks/use-run-after-transition'
-import { navigateNative } from '@/lib/navigation'
 import { useUserStore } from '@/stores'
 import type { ILoyaltyPointHistory } from '@/types'
-import { formatPoints } from '@/utils'
 import { Text } from '@/components/ui/text'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -69,8 +69,6 @@ const ALL_TYPES = [
   LoyaltyPointHistoryType.RESERVE,
   LoyaltyPointHistoryType.REFUND,
 ]
-// Hero = status bar + back button row + balance content + bottom padding
-const HERO_HEIGHT = 260
 
 // ─── Type filter bar ──────────────────────────────────────────────────────────
 
@@ -80,7 +78,8 @@ const TypeFilterBar = memo(function TypeFilterBar({
   isDark,
   onSelect,
 }: {
-  selected: LoyaltyPointHistoryType | null
+  /** null = Tất cả; undefined = lọc nhiều loại trong sheet, không chip nào sáng */
+  selected: LoyaltyPointHistoryType | null | undefined
   primaryColor: string
   isDark: boolean
   onSelect: (v: LoyaltyPointHistoryType | null) => void
@@ -151,38 +150,19 @@ const tf = StyleSheet.create({
 
 // ─── Skeleton ─────────────────────────────────────────────────────────────────
 
-function SkeletonList() {
-  return (
-    <View style={{ paddingHorizontal: 16, paddingTop: 12, gap: 10 }}>
-      {Array.from({ length: 6 }).map((_, i) => (
-        <Skeleton
-          key={i}
-          className="w-full rounded-2xl"
-          style={{ height: LOYALTY_HUB_ITEM_HEIGHT }}
-        />
-      ))}
-    </View>
-  )
-}
-
-const ItemSeparator = () => <View style={{ height: 10 }} />
-
 // ─── Main screen ─────────────────────────────────────────────────────────────
 
 export default function LoyaltyPointHubScreen() {
   const { t } = useTranslation('profile')
+  const { t: tGift } = useTranslation('giftCard')
   const isDark = useColorScheme() === 'dark'
   const primaryColor = usePrimaryColor()
   const { bottom } = useSafeAreaInsets()
   const userSlug = useUserStore((s) => s.userInfo?.slug)
 
   const [ready, setReady] = useState(false)
-  const [balanceVisible, setBalanceVisible] = useState(true)
   const [filter, setFilter] = useState<LoyaltyPointFilter>(
     DEFAULT_LOYALTY_FILTER,
-  )
-  const [quickType, setQuickType] = useState<LoyaltyPointHistoryType | null>(
-    null,
   )
   const [filterSheetOpen, setFilterSheetOpen] = useState(false)
   const [isDetailOpen, setIsDetailOpen] = useState(false)
@@ -202,31 +182,37 @@ export default function LoyaltyPointHubScreen() {
 
   const listContentStyle = useMemo(
     () => ({
-      paddingHorizontal: 16,
       paddingTop: 12,
       paddingBottom: bottom + 24,
     }),
     [bottom],
   )
 
-  const effectiveTypes = useMemo(() => {
-    if (quickType !== null) return [quickType]
-    if (filter.types.length > 0) return filter.types
-    return ALL_TYPES
-  }, [quickType, filter.types])
+  // Chip lọc nhanh và sheet lọc cùng ghi vào filter.types — trước là hai
+  // trạng thái riêng, chip và sheet hiện lệch nhau
+  const effectiveTypes = filter.types.length > 0 ? filter.types : ALL_TYPES
+  const chipSelected =
+    filter.types.length === 0
+      ? null
+      : filter.types.length === 1
+        ? filter.types[0]
+        : undefined
 
   // ── Data ─────────────────────────────────────────────────────────────────────
 
   const {
     data: loyaltyPointData,
     isPending: loadingTotal,
+    isError: totalError,
     refetch: refetchTotal,
   } = useLoyaltyPoints(ready ? (userSlug ?? undefined) : undefined)
-  const totalPoints = loyaltyPointData?.totalPoints ?? 0
+  // Chưa tải được thì hiện "—", không hiện 0 — khách tưởng mất hết điểm
+  const totalPoints = loyaltyPointData?.totalPoints
 
   const {
     data: historyPages,
     isPending: loadingHistory,
+    isError: historyError,
     isFetchingNextPage,
     hasNextPage,
     fetchNextPage,
@@ -243,32 +229,71 @@ export default function LoyaltyPointHubScreen() {
       : undefined,
   })
 
-  const historyList = useMemo(
-    () => historyPages?.pages.flatMap((p) => p.result.items) ?? [],
-    [historyPages],
-  )
+  const historyList = useMemo(() => {
+    // BE phân trang offset, sắp date DESC không tie-breaker — giao dịch mới
+    // chen vào giữa hai lần tải trang làm trang sau lặp lại cuối trang trước
+    // (trùng key trong FlashList). Bỏ hàng trùng slug.
+    const seen = new Set<string>()
+    return (
+      historyPages?.pages
+        .flatMap((p) => p.result.items)
+        .filter((it) => {
+          const key = it.slug ?? it.id
+          if (seen.has(key)) return false
+          seen.add(key)
+          return true
+        }) ?? []
+    )
+  }, [historyPages])
 
   const isLoading = !ready || loadingHistory
 
   // Reset scroll khi filter thay đổi
   useEffect(() => {
     flashListRef.current?.scrollToOffset({ offset: 0, animated: false })
-  }, [filter, quickType])
+  }, [filter])
 
   // ── Handlers ─────────────────────────────────────────────────────────────────
 
+  // Spinner kéo-để-làm-mới chạy tới khi tải xong — không theo isRefetching
+  // vì cờ đó bật cả khi tự tải lại lúc quay về màn
+  const [userRefreshing, setUserRefreshing] = useState(false)
   const handleRefresh = useCallback(() => {
+    setUserRefreshing(true)
+    void Promise.all([refetchTotal(), refetchHistory()]).finally(() =>
+      setUserRefreshing(false),
+    )
+  }, [refetchTotal, refetchHistory])
+
+  const handleRetry = useCallback(() => {
     void refetchTotal()
     void refetchHistory()
   }, [refetchTotal, refetchHistory])
 
+  // Quay lại màn thì tải lại. Callback giữ cố định (đọc qua ref) và bỏ lần
+  // focus đầu — trước callback đổi theo `ready`, chạy lại đúng lúc query vừa
+  // bật và đang tự tải → mỗi query gọi API hai lần khi mở màn.
+  const focusRefetchRef = useRef({ ready, refetchTotal, refetchHistory })
+  useEffect(() => {
+    focusRefetchRef.current = { ready, refetchTotal, refetchHistory }
+  }, [ready, refetchTotal, refetchHistory])
+  const isFirstFocusRef = useRef(true)
   useFocusEffect(
     useCallback(() => {
-      if (ready) {
-        void refetchTotal()
-        void refetchHistory()
+      if (isFirstFocusRef.current) {
+        isFirstFocusRef.current = false
+        return
       }
-    }, [ready, refetchTotal, refetchHistory]),
+      const {
+        ready: isReady,
+        refetchTotal: rt,
+        refetchHistory: rh,
+      } = focusRefetchRef.current
+      if (isReady) {
+        void rt()
+        void rh()
+      }
+    }, []),
   )
 
   const handleEndReached = useCallback(() => {
@@ -282,26 +307,26 @@ export default function LoyaltyPointHubScreen() {
 
   const handleApplyFilter = useCallback((v: LoyaltyPointFilter) => {
     setFilter(v)
-    if (v.types.length > 0) setQuickType(null)
   }, [])
 
   const handleQuickType = useCallback((v: LoyaltyPointHistoryType | null) => {
-    setQuickType(v)
-    setFilter((prev) => ({ ...prev, types: [] }))
+    setFilter((prev) => ({ ...prev, types: v ? [v] : [] }))
   }, [])
 
   // ── Render helpers ────────────────────────────────────────────────────────────
 
+  // Dòng kiểu nhóm iOS: các dòng liền nhau thành một thẻ trắng
+  const lastIndex = historyList.length - 1
   const renderItem: ListRenderItem<ILoyaltyPointHistory> = useCallback(
-    ({ item }) => (
-      <LoyaltyPointTransactionCard
-        item={item}
-        primaryColor={primaryColor}
+    ({ item, index }) => (
+      <InsetListItem
+        row={loyaltyTxToRow(item, { isDark, t, onPress: handleRowPress })}
+        first={index === 0}
+        last={index === lastIndex}
         isDark={isDark}
-        onPress={handleRowPress}
       />
     ),
-    [primaryColor, isDark, handleRowPress],
+    [isDark, t, handleRowPress, lastIndex],
   )
 
   const keyExtractor = useCallback(
@@ -311,16 +336,34 @@ export default function LoyaltyPointHubScreen() {
 
   const overrideItemLayout = useCallback(
     (layout: { span?: number; size?: number }) => {
-      layout.size = LOYALTY_HUB_ITEM_HEIGHT
+      layout.size = INSET_ROW_HEIGHT
     },
     [],
+  )
+
+  // Tiêu đề danh sách như "Giao dịch gần đây" ở tab Thẻ quà
+  const ListHeader = useMemo(
+    () => (
+      <View style={s.listHeader}>
+        <ListTitle
+          title={t('profile.loyaltyPoint.hub.transactionHistory')}
+          isDark={isDark}
+        />
+      </View>
+    ),
+    [t, isDark],
   )
 
   const ListFooter = isFetchingNextPage ? (
     <ActivityIndicator color={primaryColor} style={{ paddingVertical: 16 }} />
   ) : null
 
-  const ListEmpty = !isLoading ? (
+  const ListEmpty = isLoading ? null : shouldShowQueryError({
+      isError: historyError,
+      hasData: !!historyPages,
+    }) ? (
+    <QueryErrorState onRetry={handleRetry} />
+  ) : (
     <View style={s.emptyWrap}>
       <Trophy size={40} color={colors.gray[400]} />
       <Text style={[s.emptyTitle, { color: textColor }]}>
@@ -332,7 +375,7 @@ export default function LoyaltyPointHubScreen() {
           : t('profile.points.emptyHint')}
       </Text>
     </View>
-  ) : null
+  )
 
   // ── Active date chips ─────────────────────────────────────────────────────────
 
@@ -350,53 +393,23 @@ export default function LoyaltyPointHubScreen() {
 
   return (
     <View style={[s.container, { backgroundColor: bg }]}>
-      {/* ── Hero — cố định ───────────────────────────────────────────────── */}
-      <View
-        style={[s.hero, { height: HERO_HEIGHT, backgroundColor: primaryColor }]}
-      >
-        {/* Nút này nằm trên hero màu thương hiệu, không phải trên nội dung
-            trang — nên nền đặc của nó là lớp trắng mờ chứ không phải màu
-            thẻ, giữ nguyên như trước khi có kính. */}
-        <GlassHeaderButton
-          isDark={isDark}
-          onPress={navigateNative.back}
-          hitSlop={12}
-          solidColor="rgba(255,255,255,0.18)"
-          withoutShadow
-          style={[s.backBtn, { top: STATIC_TOP_INSET + 8 }]}
-        >
-          <ChevronRight
-            size={20}
-            color={colors.white.light}
-            style={{ transform: [{ rotate: '180deg' }] }}
-          />
-        </GlassHeaderButton>
+      <FloatingHeader title={t('profile.points.title')} />
 
-        <View style={[s.heroContent, { paddingTop: STATIC_TOP_INSET + 44 }]}>
-          <Text style={s.balanceLabel}>
-            {t('profile.loyaltyPoint.hub.balance')}
-          </Text>
-          <View style={s.balanceRow}>
-            <Coins size={20} color="rgba(255,255,255,0.8)" />
-            {loadingTotal ? (
-              <View style={s.balanceSkeleton} />
-            ) : (
-              <Text style={s.balanceValue}>
-                {balanceVisible ? formatPoints(totalPoints) : '••••••'}
-              </Text>
-            )}
-            <Pressable
-              onPress={() => setBalanceVisible((v) => !v)}
-              hitSlop={12}
-            >
-              {balanceVisible ? (
-                <EyeOff size={18} color="rgba(255,255,255,0.7)" />
-              ) : (
-                <Eye size={18} color="rgba(255,255,255,0.7)" />
-              )}
-            </Pressable>
-          </View>
-        </View>
+      {/* ── Số dư — cố định dưới header nổi, cùng thẻ gradient với tab Thẻ
+          quà / ví xu (trước: khối cam cao) ─────────────────────────────── */}
+      <View style={[s.top, { paddingTop: STATIC_TOP_INSET + 84 }]}>
+        {/* Điểm dùng để làm gì — BE trừ thẳng vào tiền đơn, 1 điểm = 1đ.
+            Tỉ lệ tích là cấu hình hệ thống app không đọc được nên không ghi. */}
+        <BalanceHeroCard
+          label={t('profile.loyaltyPoint.hub.balance')}
+          value={totalPoints}
+          unit={t('profile.points.point')}
+          hint={t('profile.loyaltyPoint.hub.useHint')}
+          toggleLabel={tGift('wallet.toggleBalance')}
+          loading={loadingTotal && !totalError}
+          error={totalError}
+          onRetry={refetchTotal}
+        />
       </View>
 
       {/* ── Filter bar — cố định ─────────────────────────────────────────── */}
@@ -409,7 +422,7 @@ export default function LoyaltyPointHubScreen() {
         <View style={s.filterRow}>
           <View style={s.filterChipsWrap}>
             <TypeFilterBar
-              selected={quickType}
+              selected={chipSelected}
               primaryColor={primaryColor}
               isDark={isDark}
               onSelect={handleQuickType}
@@ -451,7 +464,7 @@ export default function LoyaltyPointHubScreen() {
       {/* ── Danh sách — scroll độc lập ───────────────────────────────────── */}
       <View style={s.listArea}>
         {isLoading ? (
-          <SkeletonList />
+          <InsetListSkeleton isDark={isDark} />
         ) : (
           <FlashList
             ref={flashListRef}
@@ -459,16 +472,16 @@ export default function LoyaltyPointHubScreen() {
             keyExtractor={keyExtractor}
             renderItem={renderItem}
             overrideItemLayout={overrideItemLayout}
+            ListHeaderComponent={ListHeader}
             ListEmptyComponent={ListEmpty}
             ListFooterComponent={ListFooter}
             contentContainerStyle={listContentStyle}
             showsVerticalScrollIndicator={false}
-            ItemSeparatorComponent={ItemSeparator}
             onEndReached={handleEndReached}
             onEndReachedThreshold={0.4}
             refreshControl={
               <RefreshControl
-                refreshing={false}
+                refreshing={userRefreshing}
                 onRefresh={handleRefresh}
                 tintColor={primaryColor}
               />
@@ -504,46 +517,8 @@ export default function LoyaltyPointHubScreen() {
 
 const s = StyleSheet.create({
   container: { flex: 1 },
-
-  // ── Hero
-  hero: {},
-
-  backBtn: {
-    position: 'absolute',
-    left: 16,
-    zIndex: 2,
-  },
-
-  heroContent: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingBottom: 16,
-  },
-
-  balanceLabel: {
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.75)',
-    fontWeight: '500',
-  },
-  balanceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  balanceValue: {
-    fontSize: 40,
-    fontWeight: '800',
-    color: colors.white.light,
-    letterSpacing: -1,
-  },
-  balanceSkeleton: {
-    height: 46,
-    width: 140,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-  },
+  top: { paddingHorizontal: 16, paddingBottom: 4 },
+  listHeader: { marginTop: 8 },
 
   // ── Filter bar
   filterBar: {
@@ -551,7 +526,6 @@ const s = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 8,
     gap: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   filterRow: {
     flexDirection: 'row',

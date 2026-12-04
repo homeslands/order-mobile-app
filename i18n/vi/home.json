@@ -20,7 +20,7 @@
       "hello": "Xin chào"
     },
     "actions": {
-      "giftCardRedeem": "Đổi thẻ quà tặng",
+      "giftCardRedeem": "Nhập mã",
       "orderHistory": "Lịch sử đơn",
       "order": "Đặt món",
       "hotline": "Liên hệ",
@@ -31,7 +31,7 @@
       "points": "Điểm tích luỹ",
       "loginCta": "Đăng nhập để xem Xu và điểm tích luỹ",
       "coinUnit": "xu",
-      "coinHistory": "Lịch sử Xu",
+      "coinWallet": "Xem ví xu",
       "viewPoints": "Xem",
       "hide": "Ẩn số dư",
       "show": "Hiện số dư",
@@ -44,6 +44,12 @@
       "smoothie": "Đá xay",
       "food": "Món ăn"
     },
-    "utilities": "Tiện ích"
+    "utilities": "Tiện ích",
+    "recentOrders": {
+      "title": "Đơn hàng gần đây",
+      "seeAll": "Xem tất cả",
+      "error": "Không tải được đơn hàng",
+      "untitled": "Đơn hàng"
+    }
   }
 }

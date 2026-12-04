@@ -44,3 +44,21 @@ export const usePointTransactionAnalysis = (
     enabled: !!userSlug && enabled,
   })
 }
+
+/**
+ * 3 giao dịch xu mới nhất cho ví ở tab "Thẻ quà". Key bắt đầu bằng
+ * QUERYKEY.pointTransactions — nạp thẻ / trả xu đang làm mới ví xu theo tiền
+ * tố này nên khối này cũng mới theo.
+ */
+export const useRecentCoinTransactions = (
+  userSlug: string | undefined,
+  enabled: boolean,
+) => {
+  return useQuery({
+    queryKey: [QUERYKEY.pointTransactions, 'recent', userSlug],
+    queryFn: () =>
+      getPointTransactions({ userSlug: userSlug!, page: 1, size: 3 }),
+    select: (data) => data.result.items,
+    enabled: !!userSlug && enabled,
+  })
+}

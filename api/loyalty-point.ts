@@ -6,6 +6,8 @@ import {
   IPaginationResponse,
   IUseLoyaltyPointResponse,
 } from '@/types'
+import dayjs from 'dayjs'
+
 import { http } from '@/utils'
 
 export async function getLoyaltyPoints(
@@ -41,12 +43,20 @@ export async function cancelReservationForOrder(
 export async function getLoyaltyPointHistory(
   params: ILoyaltyPointHistoryQuery,
 ): Promise<IApiResponse<IPaginationResponse<ILoyaltyPointHistory>>> {
-  const { slug, ...rest } = params
+  const { slug, fromDate, toDate, ...rest } = params
   const url = `/accumulated-point/user/${slug}/history`
   const response = await http.get<
     IApiResponse<IPaginationResponse<ILoyaltyPointHistory>>
   >(url, {
-    params: rest,
+    // BE nhận ISO datetime và parse bằng new Date() — gửi 'YYYY-MM-DD' thì
+    // thành 00:00 UTC (07:00 giờ VN), lệch 7 tiếng. Gửi trọn ngày theo giờ máy.
+    params: {
+      ...rest,
+      fromDate: fromDate
+        ? dayjs(fromDate).startOf('day').toISOString()
+        : undefined,
+      toDate: toDate ? dayjs(toDate).endOf('day').toISOString() : undefined,
+    },
     paramsSerializer: { indexes: null },
   })
   return response.data

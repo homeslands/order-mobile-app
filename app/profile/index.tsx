@@ -87,7 +87,11 @@ export default function ProfilePlaceholderScreen() {
         label: t('points.title'),
         icon: SETTINGS_ITEM_ICONS['points'],
       },
-      { key: 'coins', label: t('myCoins'), icon: SETTINGS_ITEM_ICONS['coins'] },
+      {
+        key: 'coins',
+        label: t('profile.myCoins'),
+        icon: SETTINGS_ITEM_ICONS['coins'],
+      },
       {
         key: 'orders-history',
         label: t('orderHistory.title'),
@@ -95,7 +99,7 @@ export default function ProfilePlaceholderScreen() {
       },
       {
         key: 'gift-cards',
-        label: 'Thẻ quà tặng',
+        label: t('profile.giftCard.myCards'),
         icon: SETTINGS_ITEM_ICONS['gift-cards'],
       },
       {
@@ -147,7 +151,10 @@ export default function ProfilePlaceholderScreen() {
           router.push('/profile/loyalty-point' as never)
           break
         case 'coins':
-          router.push('/profile/coin-hub' as never)
+          // Xu = tab ví xu; màn này ở root stack nên về tab bằng dismissTo
+          router.dismissTo(
+            '/(tabs)/gift-card' as Parameters<typeof router.dismissTo>[0],
+          )
           break
         case 'orders-history':
           router.push('/profile/history' as never)

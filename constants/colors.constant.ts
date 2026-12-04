@@ -36,6 +36,11 @@ interface ColorConstants {
     light: string
     dark: string
   }
+  /** Đường kẻ danh sách kiểu iOS (UIColor.separator) */
+  separator: {
+    light: string
+    dark: string
+  }
   /** Tailwind gray scale — Zinc-based */
   gray: {
     50: string
@@ -132,6 +137,12 @@ export const colors: ColorConstants = {
   border: {
     light: '#e5e7eb',
     dark: '#38383A',
+  },
+
+  // Đường kẻ giữa các dòng danh sách — iOS UIColor.separator
+  separator: {
+    light: 'rgba(60,60,67,0.29)',
+    dark: 'rgba(84,84,88,0.65)',
   },
 
   // Tailwind gray scale (matches gray-50 → gray-900)

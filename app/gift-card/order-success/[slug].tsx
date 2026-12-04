@@ -13,16 +13,16 @@ import {
   Clock,
   Copy,
   Gift,
-  Send,
+  Share2,
   Users,
   XCircle,
 } from 'lucide-react-native'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ActivityIndicator,
   Clipboard,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   useColorScheme,
   View,
@@ -33,15 +33,17 @@ import { FloatingHeader } from '@/components/navigation/floating-header'
 import { Skeleton } from '@/components/ui'
 import { CardOrderStatus, GiftCardType, colors } from '@/constants'
 import { STATIC_TOP_INSET } from '@/constants/status-bar'
-import {
-  useCardOrderBySlug,
-  useResendGiftCardSms,
-} from '@/hooks/use-card-order'
+import { useCardOrderBySlug } from '@/hooks/use-card-order'
 import { useRunAfterTransition } from '@/hooks'
 import { usePrimaryColor } from '@/hooks/use-primary-color'
 import { formatCurrency, formatPoints } from '@/utils'
-import { showToast, showErrorToastMessage } from '@/utils/toast'
 import type { IGiftCardDetail } from '@/types'
+import {
+  buildGiftNotifyMessage,
+  canNotifyRecipients,
+  cleanPersonName,
+  personLabel,
+} from '@/utils/card-order-display'
 import type { IReceiverGiftCardResponse } from '@/types'
 import { Text } from '@/components/ui/text'
 
@@ -175,17 +177,17 @@ interface RecipientRowProps {
   item: IReceiverGiftCardResponse
   isDark: boolean
   primaryColor: string
-  onResend?: () => void
-  isResending?: boolean
+  /** Đơn tặng đã trả — người gửi tự báo người nhận (BE không gửi SMS) */
+  onNotify?: (item: IReceiverGiftCardResponse) => void
 }
 
 const RecipientRow = memo(function RecipientRow({
   item,
   isDark,
   primaryColor,
-  onResend,
-  isResending,
+  onNotify,
 }: RecipientRowProps) {
+  const { t } = useTranslation('giftCard')
   const textColor = isDark ? colors.gray[50] : colors.gray[900]
   const subColor = isDark ? colors.gray[400] : colors.gray[500]
   const borderColor = isDark ? colors.gray[700] : colors.gray[200]
@@ -196,10 +198,17 @@ const RecipientRow = memo(function RecipientRow({
         <Users size={14} color={primaryColor} />
       </View>
       <View style={rr.info}>
-        {item.name ? (
-          <Text style={[rr.name, { color: textColor }]}>{item.name}</Text>
+        {cleanPersonName(item.name) ? (
+          <Text style={[rr.name, { color: textColor }]}>
+            {cleanPersonName(item.name)}
+          </Text>
         ) : null}
-        <Text style={[rr.phone, { color: item.name ? subColor : textColor }]}>
+        <Text
+          style={[
+            rr.phone,
+            { color: cleanPersonName(item.name) ? subColor : textColor },
+          ]}
+        >
           {item.phone}
         </Text>
         {item.message ? (
@@ -207,23 +216,22 @@ const RecipientRow = memo(function RecipientRow({
             "{item.message}"
           </Text>
         ) : null}
+        {onNotify && (
+          <Pressable
+            onPress={() => onNotify(item)}
+            hitSlop={8}
+            accessibilityRole="button"
+            style={rr.notifyBtn}
+          >
+            <Share2 size={14} color={primaryColor} />
+            <Text style={[rr.notifyText, { color: primaryColor }]}>
+              {t('orderDetail.notifyRecipient')}
+            </Text>
+          </Pressable>
+        )}
       </View>
       <View style={rr.right}>
         <Text style={[rr.qty, { color: primaryColor }]}>×{item.quantity}</Text>
-        {onResend && (
-          <Pressable
-            onPress={onResend}
-            disabled={isResending}
-            hitSlop={8}
-            style={[rr.resendBtn, { backgroundColor: `${primaryColor}15` }]}
-          >
-            {isResending ? (
-              <ActivityIndicator size="small" color={primaryColor} />
-            ) : (
-              <Send size={13} color={primaryColor} />
-            )}
-          </Pressable>
-        )}
       </View>
     </View>
   )
@@ -251,13 +259,14 @@ const rr = StyleSheet.create({
   message: { fontSize: 12, fontStyle: 'italic' },
   right: { alignItems: 'center', gap: 6 },
   qty: { fontSize: 15, fontWeight: '700' },
-  resendBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
+  notifyBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    marginTop: 4,
   },
+  notifyText: { fontSize: 13, fontWeight: '600' },
 })
 
 // ─── Status badge ─────────────────────────────────────────────────────────────
@@ -385,32 +394,26 @@ export default function GiftCardOrderSuccessScreen() {
     allowFetch ? (slug ?? '') : '',
   )
 
+  // Bảng chia sẻ với tin nhắn soạn sẵn — BE không báo cho người được tặng
+  const shareGiftNotice = useCallback(
+    (r: IReceiverGiftCardResponse) => {
+      if (!order) return
+      void Share.share({
+        message: buildGiftNotifyMessage(
+          {
+            senderName: personLabel(order.customerName, order.customerPhone),
+            coins: r.quantity * order.cardPoint,
+            message: r.message,
+          },
+          t,
+        ),
+      })
+    },
+    [order, t],
+  )
+
   const isGift = order?.type === GiftCardType.GIFT
   const isBuy = order?.type === GiftCardType.BUY
-
-  const [resendingId, setResendingId] = useState<string | null>(null)
-  const { mutate: resendSms } = useResendGiftCardSms()
-
-  const handleResend = useCallback(
-    (recipientId: string) => {
-      if (!slug) return
-      setResendingId(recipientId)
-      resendSms(
-        { orderSlug: slug, recipientId },
-        {
-          onSuccess: () => {
-            setResendingId(null)
-            showToast(t('orderSuccess.resendSmsSuccess'))
-          },
-          onError: () => {
-            setResendingId(null)
-            showErrorToastMessage(t('orderSuccess.resendSmsFailed'))
-          },
-        },
-      )
-    },
-    [slug, resendSms, t],
-  )
 
   const totalPoints = useMemo(() => {
     if (!order) return 0
@@ -590,8 +593,9 @@ export default function GiftCardOrderSuccessScreen() {
                       item={r}
                       isDark={isDark}
                       primaryColor={primaryColor}
-                      onResend={() => handleResend(r.recipientId)}
-                      isResending={resendingId === r.recipientId}
+                      onNotify={
+                        canNotifyRecipients(order) ? shareGiftNotice : undefined
+                      }
                     />
                   ))}
                 </View>

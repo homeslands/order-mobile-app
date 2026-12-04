@@ -36,6 +36,8 @@ export const PaymentSummaryCard = memo(function PaymentSummaryCard({
   isDark,
 }: Props) {
   const { t } = useTranslation('menu')
+  // Đơn vị xu theo ngôn ngữ — trước viết cứng " xu" cả khi app để tiếng Anh
+  const { t: tGc } = useTranslation('giftCard')
 
   const theme = useMemo(
     () => ({
@@ -226,7 +228,9 @@ export const PaymentSummaryCard = memo(function PaymentSummaryCard({
             {coinBalance > 0 && (
               <Text style={[s.xsText, theme.subtle]}>
                 {t('paymentMethod.currentBalance', 'Số dư hiện tại')}:{' '}
-                {formatCurrency(coinBalance, '')} xu
+                {tGc('common.coinsAmount', {
+                  amount: formatCurrency(coinBalance, ''),
+                })}
               </Text>
             )}
           </View>

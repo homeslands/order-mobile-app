@@ -21,7 +21,6 @@ it('HB2 không màn nào tự đặt cỡ nút header khác', () => {
     'app/profile/history.tsx',
     'app/profile/verify-email.tsx',
     'app/profile/verify-phone-number.tsx',
-    'app/profile/gift-card-hub.tsx',
     'app/profile/loyalty-point-hub.tsx',
   ]
   for (const f of files) {

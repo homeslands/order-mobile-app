@@ -43,6 +43,10 @@ import {
 import { FloatingHeader } from '@/components/navigation/floating-header'
 import { GlassHeaderButton } from '@/components/navigation/glass-header-button'
 import { Skeleton } from '@/components/ui'
+import {
+  QueryErrorState,
+  shouldShowQueryError,
+} from '@/components/ui/query-error-state'
 import { colors, GiftCardUsageStatus } from '@/constants'
 import { STATIC_TOP_INSET } from '@/constants/status-bar'
 import { GIFT_CARD_ITEM_HEIGHT } from '@/constants/list-item-sizes'
@@ -446,7 +450,7 @@ export default function GiftCardsScreen() {
     [userSlug, filter.status, filter.fromDate, filter.toDate],
   )
 
-  const { data, isLoading, isFetching, refetch } = useUserGiftCards(
+  const { data, isLoading, isFetching, isError, refetch } = useUserGiftCards(
     queryParams,
     { enabled: ready && !!userSlug },
   )
@@ -478,6 +482,23 @@ export default function GiftCardsScreen() {
     [],
   )
   const handleCloseDetail = useCallback(() => setDetailSlug(null), [])
+
+  // Màn trống: Dùng thẻ / Mua thẻ. Tab Mua thẻ nằm dưới root stack —
+  // push('/(tabs)/…') sẽ dựng thêm bộ tab, nên về tab bằng dismissTo
+  const openRedeem = useCallback(() => {
+    navigateNative.push(
+      '/gift-card/redeem' as Parameters<typeof navigateNative.push>[0],
+    )
+  }, [])
+  // Tab "Thẻ quà" giờ là ví xu — mua thẻ ở màn Mua thẻ
+  const openBuy = useCallback(() => {
+    // Thẻ của tôi chứa mã đã mua → Tặng xu, cách "Gửi mã thẻ" (spec 5.3)
+    navigateNative.push(
+      '/gift-card/buy?intent=gift&method=code' as Parameters<
+        typeof navigateNative.push
+      >[0],
+    )
+  }, [])
   const handleApplyFilter = useCallback((v: GiftCardFilter) => setFilter(v), [])
   const handleStatusFilter = useCallback(
     (status: GiftCardUsageStatus | null) =>
@@ -522,7 +543,13 @@ export default function GiftCardsScreen() {
 
   const borderColor = isDark ? colors.border.dark : colors.gray[200]
 
-  const ListEmpty = !isLoading ? (
+  // Lỗi mạng: báo lỗi + thử lại, không hiện "Bạn chưa có thẻ nào"
+  const ListEmpty = isLoading ? null : shouldShowQueryError({
+      isError,
+      hasData: !!data,
+    }) ? (
+    <QueryErrorState onRetry={handleRefresh} />
+  ) : (
     <View style={s.emptyWrap}>
       <Gift size={40} color={colors.gray[400]} />
       <Text style={[s.emptyTitle, { color: textColor }]}>
@@ -531,8 +558,34 @@ export default function GiftCardsScreen() {
       <Text style={[s.emptyHint, { color: subColor }]}>
         {active ? t('list.empty.noMatches') : t('list.empty.noOwned')}
       </Text>
+      {/* Chưa có thẻ (không phải do lọc) — chỉ lối đi tiếp thay vì để trống */}
+      {!active && (
+        <View style={s.emptyActions}>
+          <Pressable
+            onPress={openRedeem}
+            accessibilityRole="button"
+            style={[s.emptyBtn, { borderColor: primaryColor }]}
+          >
+            <Text style={[s.emptyBtnText, { color: primaryColor }]}>
+              {t('hub.redeem')}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={openBuy}
+            accessibilityRole="button"
+            style={[
+              s.emptyBtn,
+              { backgroundColor: primaryColor, borderColor: primaryColor },
+            ]}
+          >
+            <Text style={[s.emptyBtnText, { color: colors.white.light }]}>
+              {t('hub.buy')}
+            </Text>
+          </Pressable>
+        </View>
+      )}
     </View>
-  ) : null
+  )
 
   return (
     <View style={[s.container, { backgroundColor: bg }]}>
@@ -639,7 +692,9 @@ export default function GiftCardsScreen() {
 
 const s = StyleSheet.create({
   container: { flex: 1 },
+  // Lề ngang như các màn khác — trước chip "Tất cả" dính sát mép trái
   statusFilterBar: {
+    paddingHorizontal: 16,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   headerActions: { flexDirection: 'row', gap: 8 },
@@ -671,6 +726,16 @@ const s = StyleSheet.create({
   itemInfoLabel: { fontSize: 12 },
   itemInfoVal: { fontSize: 12 },
   emptyWrap: { paddingTop: 60, alignItems: 'center', gap: 10 },
+  emptyActions: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  emptyBtn: {
+    minHeight: 44,
+    paddingHorizontal: 20,
+    borderRadius: 999,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyBtnText: { fontSize: 14, fontWeight: '600' },
   emptyTitle: { fontSize: 16, fontWeight: '700' },
   emptyHint: {
     fontSize: 13,

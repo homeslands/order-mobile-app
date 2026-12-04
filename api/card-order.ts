@@ -21,9 +21,9 @@ export async function createCardOrder(
 export async function getCardOrders(
   params?: ICardOrderGetRequest,
 ): Promise<IApiResponse<IPaginationResponse<ICardOrderResponse>>> {
-  const { size, sort = 'createdAt,desc', ...rest } = params ?? {}
-  const queryParams =
-    size !== undefined ? { sort, ...rest, limit: size } : { sort, ...rest }
+  // BE nhận `size` (BaseQueryDto); `limit` bị whitelist xoá → BE dùng mặc định 10
+  const { sort = 'createdAt,desc', ...rest } = params ?? {}
+  const queryParams = { sort, ...rest }
   const response = await http.get<
     IApiResponse<IPaginationResponse<ICardOrderResponse>>
   >('/card-order', { params: queryParams })
@@ -52,16 +52,6 @@ export interface IInitiateCardOrderPaymentRequest {
   cardorderSlug: string
   paymentMethod: CardOrderPaymentMethod
   cashierSlug?: string
-}
-
-export async function resendGiftCardSms(
-  orderSlug: string,
-  recipientId: string,
-): Promise<IApiResponse<void>> {
-  const response = await http.post<IApiResponse<void>>(
-    `/card-order/${orderSlug}/resend-sms/${recipientId}`,
-  )
-  return response.data
 }
 
 export async function initiateCardOrderPayment(

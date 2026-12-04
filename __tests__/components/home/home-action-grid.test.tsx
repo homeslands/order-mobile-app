@@ -117,8 +117,8 @@ jest.mock('react-i18next', () => {
   }
 })
 
-const QR_LABELS = ['Mã định danh', 'Quét trả đơn', 'Trả bằng Xu', 'Thẻ quà']
-const UTILITY_LABELS = ['Đặt món', 'Đổi thẻ quà tặng', 'Lịch sử đơn', 'Liên hệ']
+const QR_LABELS = ['Mã định danh', 'Quét trả đơn', 'Trả bằng xu', 'Thẻ quà']
+const UTILITY_LABELS = ['Đặt món', 'Nhập mã', 'Lịch sử đơn', 'Liên hệ']
 const LABELS = [...QR_LABELS, ...UTILITY_LABELS]
 // Hai nhóm vẽ khác nhau (tấm QR và mục Tiện ích).
 const QR_IDS = ['memberId', 'scanPay', 'coinPayment', 'giftCard']
@@ -156,13 +156,13 @@ describe('HomeActionGrid', () => {
     expect(mockMember).toHaveBeenCalledTimes(1)
     fireEvent.press(screen.getByText('Quét trả đơn'))
     expect(mockScan).toHaveBeenCalledTimes(1)
-    fireEvent.press(screen.getByText('Trả bằng Xu'))
+    fireEvent.press(screen.getByText('Trả bằng xu'))
     expect(mockCoin).toHaveBeenCalledTimes(1)
   })
 
   it('G3 có phiên: Đổi thẻ và Lịch sử đi thẳng màn đích', () => {
     render(<HomeActionGrid />)
-    fireEvent.press(screen.getByText('Đổi thẻ quà tặng'))
+    fireEvent.press(screen.getByText('Nhập mã'))
     expect(mockPush).toHaveBeenLastCalledWith('/gift-card/redeem')
     fireEvent.press(screen.getByText('Lịch sử đơn'))
     expect(mockPush).toHaveBeenLastCalledWith('/profile/history')
@@ -171,7 +171,7 @@ describe('HomeActionGrid', () => {
   it('G4 không phiên: Đổi thẻ và Lịch sử đi login', () => {
     mockSession = false
     render(<HomeActionGrid />)
-    fireEvent.press(screen.getByText('Đổi thẻ quà tặng'))
+    fireEvent.press(screen.getByText('Nhập mã'))
     expect(mockPush).toHaveBeenLastCalledWith('/auth/login')
     fireEvent.press(screen.getByText('Lịch sử đơn'))
     expect(mockPush).toHaveBeenLastCalledWith('/auth/login')
@@ -204,7 +204,7 @@ describe('HomeActionGrid', () => {
   it('G7 phiên đọc lúc chạm: đăng xuất sau khi render vẫn đi login', () => {
     render(<HomeActionGrid />)
     mockSession = false
-    fireEvent.press(screen.getByText('Đổi thẻ quà tặng'))
+    fireEvent.press(screen.getByText('Nhập mã'))
     expect(mockPush).toHaveBeenLastCalledWith('/auth/login')
   })
 

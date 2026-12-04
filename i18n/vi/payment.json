@@ -18,7 +18,7 @@
     "backToMenu": "Về thực đơn"
   },
   "qrGenerate": {
-    "title": "Thanh toán bằng Xu",
+    "title": "Trả bằng xu",
     "generating": "Đang tạo QR...",
     "expiresIn": "Hết hạn sau",
     "retry": "Thử lại",

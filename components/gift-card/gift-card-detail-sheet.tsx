@@ -239,7 +239,9 @@ export const GiftCardDetailSheet = memo(function GiftCardDetailSheet({
       Math.floor((new Date(card.expiredAt).getTime() - nowMs) / 86_400_000),
     )
     const date = dayjs(card.expiredAt).format('DD/MM/YYYY')
-    return isAvailable && days > 0 ? `${date} · còn ${days} ngày` : date
+    return isAvailable && days > 0
+      ? `${date} · ${t('detail.daysLeft', { days })}`
+      : date
   })()
 
   return (
@@ -320,7 +322,10 @@ export const GiftCardDetailSheet = memo(function GiftCardDetailSheet({
               <View style={s.boxRow}>
                 <Coins size={15} color={primaryColor} />
                 <Text style={[s.boxPoints, { color: primaryColor }]}>
-                  +{formatPoints(card.cardPoints)} xu
+                  +
+                  {t('common.coinsAmount', {
+                    amount: formatPoints(card.cardPoints),
+                  })}
                 </Text>
               </View>
               {expiryLine && (
