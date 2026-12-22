@@ -443,6 +443,23 @@
     "pointQrInvalid": "Mã QR không hợp lệ",
     "pointQrMismatch": "Mã QR không khớp với đơn",
     "updateProfileNetwork": "Không có kết nối, vui lòng thử lại",
-    "servicePackageNotFound": "Không tìm thấy gói của bạn"
+    "servicePackageNotFound": "Không tìm thấy gói của bạn",
+    "servicePackage": {
+      "noActivePackage": "Bạn chưa có gói còn hiệu lực",
+      "expired": "Gói của bạn đã hết hạn",
+      "outOfQuantity": "Gói của bạn đã hết ly",
+      "dailyLimitReached": "Hôm nay bạn đã dùng đủ số ly của gói",
+      "emptyOrder": "Đơn chưa có món nào",
+      "itemNotInPackage": "Có món không thuộc gói",
+      "orderHasVoucher": "Đơn trả bằng gói không áp dụng voucher",
+      "orderUsesPoints": "Đơn trả bằng gói không dùng điểm tích lũy",
+      "orderAlreadyPaid": "Đơn này đã được thanh toán",
+      "orderHasDeliveryFee": "Đơn trả bằng gói không có phí giao hàng",
+      "orderCannotChange": "Đơn đã trả bằng gói không thể sửa, xoá hoặc thanh toán lại",
+      "exceedsDrinksLeft": "Số ly trong đơn vượt số ly còn dùng được hôm nay",
+      "orderTypeNotAllowed": "Gói chỉ dùng cho đơn tại bàn hoặc mang đi",
+      "notOrderOwner": "Chỉ chủ đơn mới được trả bằng gói của mình",
+      "useLocked": "Tính năng dùng gói đang tạm khoá"
+    }
   }
 }

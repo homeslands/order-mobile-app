@@ -420,6 +420,7 @@
     "wifiInfo": "Vui lòng liên hệ nhân viên để được hỗ trợ"
   },
   "paymentMethod": {
+    "servicePackage": "Trả bằng gói",
     "bankTransfer": "Chuyển khoản ngân hàng",
     "bankTransferProcessing": "Chuyển khoản ngân hàng có thể mất đến 24 giờ để xử lý.",
     "canceled": "Đã hủy",

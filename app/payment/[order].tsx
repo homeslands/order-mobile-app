@@ -609,6 +609,8 @@ function PaymentPageContent() {
         [PaymentMethod.CASH]: 'voucherSheet.paymentMethod.cash',
         [PaymentMethod.POINT]: 'voucherSheet.paymentMethod.point',
         [PaymentMethod.CREDIT_CARD]: 'voucherSheet.paymentMethod.creditCard',
+        [PaymentMethod.SERVICE_PACKAGE]:
+          'voucherSheet.paymentMethod.servicePackage',
       }
       return tPayment(keyMap[method]) ?? method
     },

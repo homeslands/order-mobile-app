@@ -55,6 +55,8 @@ export interface IOrderingData {
   deliveryLat?: number
   deliveryLng?: number
   deliveryPlaceId?: string
+  // Đơn trả bằng gói: slug gói của khách
+  servicePackageSlug?: string
 }
 
 // ─── Store Interface ──────────────────────────────────────────────────────────

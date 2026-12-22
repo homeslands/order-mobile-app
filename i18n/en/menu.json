@@ -422,6 +422,7 @@
     "wifiInfo": "Please contact the staff to get support"
   },
   "paymentMethod": {
+    "servicePackage": "Paid with package",
     "bankTransfer": "Bank transfer",
     "bankTransferProcessing": "Bank transfers may take up to 24 hours to process.",
     "canceled": "Canceled",

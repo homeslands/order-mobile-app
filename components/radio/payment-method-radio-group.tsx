@@ -50,6 +50,7 @@ const VOUCHER_METHOD_KEY: Record<PaymentMethod, string> = {
   [PaymentMethod.CASH]: 'cash',
   [PaymentMethod.POINT]: 'point',
   [PaymentMethod.CREDIT_CARD]: 'credit-card',
+  [PaymentMethod.SERVICE_PACKAGE]: 'service-package',
 }
 
 function isSupportedByVoucher(
@@ -142,6 +143,10 @@ export default function PaymentMethodRadioGroup({
       [PaymentMethod.CREDIT_CARD]: t(
         'paymentMethod.creditCard',
         'Thẻ tín dụng',
+      ),
+      [PaymentMethod.SERVICE_PACKAGE]: t(
+        'paymentMethod.servicePackage',
+        'Trả bằng gói',
       ),
     }
     return {

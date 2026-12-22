@@ -1,6 +1,12 @@
 export enum SystemLockFeatureGroup {
   ORDER = 'ORDER',
   GIFT_CARD = 'GIFT_CARD',
+  SERVICE_PACKAGE = 'SERVICE_PACKAGE',
+}
+
+export enum ServicePackageFeature {
+  SALE = 'SALE',
+  USE = 'USE',
 }
 
 export enum SystemLockFeatureType {

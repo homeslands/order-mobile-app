@@ -68,6 +68,7 @@ export const paymentResolver = (
     [PaymentMethod.CASH]: '',
     [PaymentMethod.POINT]: '',
     [PaymentMethod.CREDIT_CARD]: '',
+    [PaymentMethod.SERVICE_PACKAGE]: '',
   }
 
   if (voucherMethods.length) {

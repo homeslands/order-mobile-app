@@ -47,6 +47,8 @@ export interface ISpecificMenuRequest {
   isNewProduct?: boolean
   isSortTopSell?: boolean
   isTopSell?: boolean
+  isServicePackageMenu?: boolean
+  customerServicePackageSlug?: string
   page?: number
   size?: number
   hasPaging?: boolean

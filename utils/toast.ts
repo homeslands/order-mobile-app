@@ -2,7 +2,7 @@ import i18n from '@/i18n'
 import { showToastInternal } from '@/providers/toast-provider'
 
 // Map error codes from JSON to corresponding toast messages
-const errorCodes: { [key: number]: string } = {
+export const errorCodes: { [key: number]: string } = {
   409: 'toast.conflict',
   1: 'toast.invalidQuery',
   429: 'toast.tooManyRequests',
@@ -325,6 +325,21 @@ const errorCodes: { [key: number]: string } = {
   158007: 'toast.cardTitleAlreadyExists',
   // Gói (service package): gói không có hoặc của khách khác
   161210: 'toast.servicePackageNotFound',
+  161201: 'toast.servicePackage.noActivePackage',
+  161202: 'toast.servicePackage.expired',
+  161203: 'toast.servicePackage.outOfQuantity',
+  161204: 'toast.servicePackage.dailyLimitReached',
+  161205: 'toast.servicePackage.emptyOrder',
+  161206: 'toast.servicePackage.itemNotInPackage',
+  161207: 'toast.servicePackage.orderHasVoucher',
+  161208: 'toast.servicePackage.orderUsesPoints',
+  161209: 'toast.servicePackage.orderAlreadyPaid',
+  161211: 'toast.servicePackage.orderHasDeliveryFee',
+  161212: 'toast.servicePackage.orderCannotChange',
+  161213: 'toast.servicePackage.exceedsDrinksLeft',
+  161214: 'toast.servicePackage.orderTypeNotAllowed',
+  161215: 'toast.servicePackage.notOrderOwner',
+  1010040: 'toast.servicePackage.useLocked',
 }
 
 /**

@@ -203,7 +203,9 @@ function OrderDetailContent() {
         ? t('paymentMethod.cash', 'Tiền mặt')
         : order.payment.paymentMethod === PaymentMethod.POINT
           ? t('paymentMethod.point', 'Điểm tích lũy')
-          : t('paymentMethod.creditCard', 'Thẻ tín dụng')
+          : order.payment.paymentMethod === PaymentMethod.SERVICE_PACKAGE
+            ? t('paymentMethod.servicePackage', 'Trả bằng gói')
+            : t('paymentMethod.creditCard', 'Thẻ tín dụng')
   const paymentStatusLabel = order?.payment
     ? getPaymentStatusLabel(order.payment.statusCode)
     : ''

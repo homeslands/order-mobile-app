@@ -129,7 +129,8 @@
       "bankTransfer": "Bank transfer",
       "cash": "Cash",
       "point": "Coins",
-      "creditCard": "Credit card"
+      "creditCard": "Credit card",
+      "servicePackage": "Paid with package"
     }
   }
 }

@@ -738,6 +738,7 @@ const PAYMENT_METHOD_I18N_KEYS: Record<PaymentMethod, string> = {
   [PaymentMethod.CASH]: 'voucherSheet.paymentMethod.cash',
   [PaymentMethod.POINT]: 'voucherSheet.paymentMethod.point',
   [PaymentMethod.CREDIT_CARD]: 'voucherSheet.paymentMethod.creditCard',
+  [PaymentMethod.SERVICE_PACKAGE]: 'voucherSheet.paymentMethod.servicePackage',
 }
 
 const styles = StyleSheet.create({

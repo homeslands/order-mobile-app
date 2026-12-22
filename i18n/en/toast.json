@@ -443,6 +443,23 @@
     "pointQrInvalid": "Invalid QR code",
     "pointQrMismatch": "QR code doesn't match the order",
     "updateProfileNetwork": "No connection, please try again",
-    "servicePackageNotFound": "Package not found"
+    "servicePackageNotFound": "Package not found",
+    "servicePackage": {
+      "noActivePackage": "You have no active package",
+      "expired": "Your package has expired",
+      "outOfQuantity": "Your package has no drinks left",
+      "dailyLimitReached": "You've used all of your package's drinks for today",
+      "emptyOrder": "The order has no items",
+      "itemNotInPackage": "Some items are not in the package",
+      "orderHasVoucher": "Package orders cannot use a voucher",
+      "orderUsesPoints": "Package orders cannot use reward points",
+      "orderAlreadyPaid": "This order has already been paid",
+      "orderHasDeliveryFee": "Package orders cannot have a delivery fee",
+      "orderCannotChange": "An order paid with a package cannot be edited, deleted or paid again",
+      "exceedsDrinksLeft": "The order has more drinks than you can use today",
+      "orderTypeNotAllowed": "Packages can only be used for dine-in or take-out orders",
+      "notOrderOwner": "Only the order owner can pay with their package",
+      "useLocked": "Using packages is temporarily unavailable"
+    }
   }
 }
