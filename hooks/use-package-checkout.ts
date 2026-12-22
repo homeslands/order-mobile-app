@@ -1,12 +1,13 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useRef, useState } from 'react'
 
+import { initiatePayment } from '@/api'
 import { PaymentMethod } from '@/constants/payment.constant'
 import { QUERYKEY } from '@/constants/query.constant'
 import i18n from '@/i18n'
 import { extractStatusCode } from '@/lib/global-error-gate'
-import { useInitiatePayment } from '@/hooks/use-order'
 import { useServicePackageUse } from '@/hooks/use-service-package-use'
+import type { IInitiatePaymentRequest } from '@/types'
 import { showErrorToast, showToast } from '@/utils/toast'
 
 const DAILY_LIMIT_CODE = 161204
@@ -18,7 +19,12 @@ const DAILY_LIMIT_CODE = 161204
 export function usePackageCheckout() {
   const queryClient = useQueryClient()
   const { pkg } = useServicePackageUse()
-  const { mutateAsync: initiate } = useInitiatePayment()
+  // Cùng API với useInitiatePayment nhưng bỏ toast chung của MutationCache:
+  // hook tự toast theo mã (161204 kèm số ly) — không để hai toast đè nhau.
+  const { mutateAsync: initiate } = useMutation({
+    mutationFn: (data: IInitiatePaymentRequest) => initiatePayment(data),
+    meta: { skipGlobalError: true },
+  })
   // Hai lần gọi sát nhau (trước khi state kịp re-render) dùng chung một lượt
   // trả — ref đồng bộ, state chỉ để vẽ nút.
   const inFlightRef = useRef<Promise<boolean> | null>(null)

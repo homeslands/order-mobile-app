@@ -428,7 +428,9 @@ export default function MenuPage() {
     if (code == null) return
     setMenuSource('all')
     showErrorToast(code)
-    void queryClient.invalidateQueries({ queryKey: QUERYKEY.servicePackages })
+    void queryClient.invalidateQueries({
+      queryKey: [QUERYKEY.servicePackages],
+    })
   }, [isPackageSource, packageError, setMenuSource, queryClient])
 
   const { refetchAll: refetchCatalogs } = catalogPages

@@ -7,10 +7,11 @@ import type { ReactNode } from 'react'
 
 import { QUERYKEY } from '@/constants/query.constant'
 import { usePackageCheckout } from '@/hooks/use-package-checkout'
+import { resolveGlobalErrorCode } from '@/lib/global-error-gate'
 
 const mockInitiate = jest.fn()
-jest.mock('@/hooks/use-order', () => ({
-  useInitiatePayment: () => ({ mutateAsync: mockInitiate }),
+jest.mock('@/api', () => ({
+  initiatePayment: (d: unknown) => mockInitiate(d),
 }))
 let mockRemainingToday = 2
 jest.mock('@/hooks/use-service-package-use', () => ({
@@ -42,7 +43,10 @@ const beError = (code: number) => ({
 
 function setup() {
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+    defaultOptions: {
+      queries: { retry: false, gcTime: Infinity },
+      mutations: { gcTime: Infinity },
+    },
   })
   // Đúng hình key app dùng: gói, chi tiết đơn, danh sách đơn
   const keys = [
@@ -57,7 +61,7 @@ function setup() {
   const view = renderHook(() => usePackageCheckout(), { wrapper })
   const invalidated = () =>
     keys.map((k) => queryClient.getQueryState(k)?.isInvalidated)
-  return { ...view, invalidated }
+  return { ...view, invalidated, queryClient }
 }
 
 beforeEach(() => {
@@ -101,6 +105,24 @@ it('lỗi 161204 ⇒ false + toast dailyLimit với số ly còn hôm nay', asyn
     'error',
   )
   expect(invalidated()).toEqual([false, false, false])
+})
+
+it('mutation bỏ toast chung (skipGlobalError) — chỉ toast của hook hiện', async () => {
+  mockInitiate.mockRejectedValue(beError(161207))
+  const { result, queryClient } = setup()
+
+  await act(async () => {
+    await result.current.payWithPackage('o1')
+  })
+
+  const mutations = queryClient.getMutationCache().getAll()
+  expect(mutations).toHaveLength(1)
+  expect(mutations[0].options.meta).toEqual({ skipGlobalError: true })
+  // Cổng toast chung của app (lib/query-client.ts) bỏ qua mutation này
+  expect(
+    resolveGlobalErrorCode(mutations[0].options.meta, beError(161207)),
+  ).toBeNull()
+  expect(mockShowErrorToast).toHaveBeenCalledTimes(1)
 })
 
 it('lỗi 161204 khi hôm nay còn 0 ly ⇒ toast dailyLimitReached (theo mã)', async () => {
