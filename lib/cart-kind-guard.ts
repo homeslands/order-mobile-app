@@ -37,42 +37,52 @@ export function addWithCartKind(p: {
 }): AddWithCartKindResult {
   const { kind, packageSlug, quantity, add } = p
   const data = useOrderFlowStore.getState().orderingData
+  const items = data?.orderItems ?? []
   const current = currentCartKind(data)
-  const cupsInCart = current === kind ? countCups(data?.orderItems ?? []) : 0
+  // Giỏ gói của gói khác (gói cũ còn lưu lại) không dùng được nữa: coi như
+  // giỏ trống và bắt đầu lại, không cần hỏi.
+  const samePackage =
+    current === 'package' && data?.servicePackageSlug === packageSlug
 
   // Kiểm số ly trước khi hỏi xoá giỏ: xoá rồi mới báo vượt thì mất giỏ oan.
   if (kind === 'package') {
     const remainingToday = p.remainingToday ?? 0
+    const cupsInCart = samePackage ? countCups(items) : 0
     if (cupsInCart + quantity > remainingToday) {
       showToast(
-        i18n.t('toast.servicePackage.dailyLimit', {
-          ns: 'toast',
-          count: remainingToday,
-        }),
+        remainingToday > 0
+          ? i18n.t('toast.servicePackage.dailyLimit', {
+              ns: 'toast',
+              count: remainingToday,
+            })
+          : i18n.t('toast.servicePackage.dailyLimitReached', { ns: 'toast' }),
         'warning',
       )
       return 'overLimit'
     }
   }
 
-  if (current !== null && current !== kind) {
+  const otherKind =
+    kind === 'package' ? current === 'regular' : current === 'package'
+  if (otherKind) {
     useCartKindConflictStore.getState().request({
       kind,
-      itemCount: countCups(data?.orderItems ?? []),
+      // Giỏ gói đếm ly ("Xoá 2 ly gói"), giỏ thường đếm món ("Xoá 2 món").
+      itemCount: current === 'package' ? countCups(items) : items.length,
       packageSlug,
       run: add,
     })
     return 'conflict'
   }
 
-  // Giỏ trống: món đầu tiên quyết định loại giỏ. Giỏ thường không còn dấu gói
-  // thì thêm thẳng, giữ bàn / loại đơn khách đã chọn sẵn.
-  if (
-    current === null &&
-    (kind === 'package'
-      ? data?.servicePackageSlug !== packageSlug
-      : !!data?.servicePackageSlug)
-  ) {
+  // Món gói vào giỏ trống / giỏ gói cũ: luôn bắt đầu giỏ gói mới (về tại bàn,
+  // bỏ voucher, giao hàng). Món thường vào giỏ trống: chỉ dọn khi còn dấu gói,
+  // không thì giữ bàn / loại đơn khách đã chọn sẵn.
+  const needsStart =
+    kind === 'package'
+      ? !samePackage
+      : current === null && !!data?.servicePackageSlug
+  if (needsStart) {
     useOrderFlowStore.getState().startCartKind(kind, packageSlug)
   }
   add()

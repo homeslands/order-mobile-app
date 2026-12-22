@@ -116,8 +116,10 @@
     "cartKindConflict": {
       "regularTitle": "Your cart has regular items",
       "regularBody": "A package order can only include items from your package. Remove {{count}} regular items from the cart to add this one?",
+      "regularBody_one": "A package order can only include items from your package. Remove {{count}} regular item from the cart to add this one?",
       "packageTitle": "Your cart is a package order",
       "packageBody": "Regular items can't be ordered together with package items. Remove {{count}} package drinks from the cart to add this one?",
+      "packageBody_one": "Regular items can't be ordered together with package items. Remove {{count}} package drink from the cart to add this one?",
       "keep": "Keep cart",
       "clearAndAdd": "Clear cart and add"
     },

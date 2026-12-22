@@ -116,8 +116,9 @@ describe('addWithCartKind', () => {
     expect(add).toHaveBeenCalledTimes(1)
   })
 
-  it('CK4 giỏ thường + món gói ⇒ conflict, chưa thêm', () => {
+  it('CK4 giỏ thường + món gói ⇒ conflict, chưa thêm; đếm số món (dòng)', () => {
     store().addOrderingItem(item('a', 3))
+    store().addOrderingItem(item('b', 1))
     const add = jest.fn()
     const r = addWithCartKind({
       kind: 'package',
@@ -130,7 +131,8 @@ describe('addWithCartKind', () => {
     expect(add).not.toHaveBeenCalled()
     const pending = useCartKindConflictStore.getState().pending
     expect(pending?.kind).toBe('package')
-    expect(pending?.itemCount).toBe(3)
+    // Giỏ thường: "Xoá 2 món thường" — đếm dòng món, không đếm ly.
+    expect(pending?.itemCount).toBe(2)
   })
 
   it('CK5 confirm() ⇒ giỏ chỉ còn món mới, slug đặt', () => {
@@ -174,6 +176,8 @@ describe('addWithCartKind', () => {
       'conflict',
     )
     expect(useCartKindConflictStore.getState().pending?.kind).toBe('regular')
+    // Giỏ gói: "Xoá 2 ly gói" — đếm ly.
+    expect(useCartKindConflictStore.getState().pending?.itemCount).toBe(2)
     useCartKindConflictStore.getState().cancel()
     expect(add).not.toHaveBeenCalled()
     expect(store().orderingData?.servicePackageSlug).toBe('pkg-1')
@@ -221,6 +225,58 @@ describe('addWithCartKind', () => {
       }),
     ).toBe('overLimit')
     expect(add).not.toHaveBeenCalled()
+  })
+})
+
+describe('addWithCartKind — giỏ gói cũ / giỏ trống', () => {
+  it('CK12 giỏ gói của gói khác (cũ) ⇒ bắt đầu lại với gói mới, không hỏi', () => {
+    store().startCartKind('package', 'pkg-old')
+    store().addOrderingItem(item('a', 2))
+    const r = addWithCartKind({
+      kind: 'package',
+      packageSlug: 'pkg-1',
+      remainingToday: 1,
+      quantity: 1,
+      add: addItem(item('b')),
+    })
+    expect(r).toBe('added')
+    expect(useCartKindConflictStore.getState().pending).toBeNull()
+    expect(store().orderingData?.servicePackageSlug).toBe('pkg-1')
+    expect(store().orderingData?.orderItems.map((i) => i.slug)).toEqual(['b'])
+  })
+
+  it('CK13 giỏ trống đã mang slug gói, đang giao hàng + voucher ⇒ tại bàn, bỏ voucher', () => {
+    store().startCartKind('package', 'pkg-1')
+    store().setOrderingType(OrderTypeEnum.DELIVERY)
+    store().setOrderingVoucher({ slug: 'v1' } as IVoucher)
+    addWithCartKind({
+      kind: 'package',
+      packageSlug: 'pkg-1',
+      remainingToday: 3,
+      quantity: 1,
+      add: addItem(item('a')),
+    })
+    const d = store().orderingData
+    expect(d?.type).toBe(OrderTypeEnum.AT_TABLE)
+    expect(d?.voucher).toBeNull()
+    expect(d?.servicePackageSlug).toBe('pkg-1')
+    expect(d?.orderItems).toHaveLength(1)
+  })
+
+  it('CK14 hôm nay còn 0 ly ⇒ toast "đã dùng đủ", không "còn 0 ly"', () => {
+    expect(
+      addWithCartKind({
+        kind: 'package',
+        packageSlug: 'pkg-1',
+        remainingToday: 0,
+        quantity: 1,
+        add: jest.fn(),
+      }),
+    ).toBe('overLimit')
+    expect(mockToast).toHaveBeenCalledWith(
+      'toast.servicePackage.dailyLimitReached:undefined',
+      'warning',
+    )
   })
 })
 

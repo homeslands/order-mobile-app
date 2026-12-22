@@ -6,7 +6,7 @@ import type { CartKind } from './order-flow.types'
 export interface ICartKindConflict {
   /** Loại món khách đang thêm (khác loại giỏ hiện tại). */
   kind: CartKind
-  /** Số ly / món đang có trong giỏ — sẽ bị xoá nếu khách đồng ý. */
+  /** Giỏ gói: số ly; giỏ thường: số món (dòng) — sẽ bị xoá nếu khách đồng ý. */
   itemCount: number
   packageSlug?: string
   /** Thêm món, chạy sau khi giỏ đã đổi loại. */
