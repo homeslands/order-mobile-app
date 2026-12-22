@@ -1,7 +1,7 @@
 /**
  * Thẻ gói kiểu thẻ hội viên + khối thông tin bên dưới.
  *
- *   PackageSummaryCard  nền tối, logo Trend chìm ở góc: tên + trạng thái, số
+ *   PackageSummaryCard  nền tối, mộc TREND chìm ở góc: tên + trạng thái, số
  *                       ly còn lại + vòng ly, đường đục lỗ, rồi các cột
  *                       (hôm nay / hạn dùng / còn mấy ngày — gói đã hết thì
  *                       hạn dùng / đã dùng).
@@ -120,14 +120,21 @@ export const PackageSummaryCard = memo(function PackageSummaryCard({
 
   const body = (
     <>
-      <Image
-        testID={testID ? `${testID}-logo` : undefined}
-        source={Images.Brand.LogoWhite}
-        style={s.logo}
-        contentFit="contain"
-        tintColor={colors.white.light}
-        accessible={false}
-      />
+      {/* Mộc TREND chìm tràn mép góc trên phải, như vé voucher bên web:
+          vòng ngoài liền, vòng trong nét đứt, logo ở giữa — tô trắng vì thẻ
+          nền tối */}
+      <View style={s.stamp} pointerEvents="none">
+        <View style={s.stampInner}>
+          <Image
+            testID={testID ? `${testID}-logo` : undefined}
+            source={Images.Brand.LogoIcon}
+            style={s.stampLogo}
+            contentFit="contain"
+            tintColor={colors.white.light}
+            accessible={false}
+          />
+        </View>
+      </View>
       <View style={s.top}>
         <View style={s.head}>
           <Text
@@ -342,15 +349,31 @@ const s = StyleSheet.create({
   },
   cardBorder: { borderWidth: 1, borderColor: colors.border.dark },
   pressed: { opacity: 0.85 },
-  logo: {
+  stamp: {
     position: 'absolute',
-    right: -34,
-    top: 10,
-    width: 240,
-    height: 52,
-    opacity: 0.07,
-    transform: [{ rotate: '-12deg' }],
+    top: -40,
+    right: -32,
+    width: 208,
+    height: 208,
+    borderRadius: 104,
+    borderWidth: 4,
+    borderColor: colors.white.light,
+    opacity: 0.08,
+    transform: [{ rotate: '-15deg' }],
+    alignItems: 'center',
+    justifyContent: 'center',
   },
+  stampInner: {
+    width: 176,
+    height: 176,
+    borderRadius: 88,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: colors.white.light,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stampLogo: { width: 160, height: 160 },
   top: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 16, gap: 18 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   name: { flex: 1, fontSize: 22 },

@@ -1,4 +1,4 @@
-// Thẻ gói kiểu thẻ hội viên (nền tối, vòng ly, logo Trend chìm, đường đục lỗ)
+// Thẻ gói kiểu thẻ hội viên (nền tối, vòng ly, mộc TREND chìm, đường đục lỗ)
 // + khối trắng giá mỗi ly / món áp dụng. "Hôm nay" và số ngày còn chỉ ở gói
 // đang dùng, hạn dùng là ngày trước endAt, món trùng nhãn gộp làm một.
 import { fireEvent, render, screen } from '@testing-library/react-native'
@@ -95,7 +95,7 @@ it('gói đang dùng: số ly còn, vòng ly, hôm nay, hạn dùng, số ngày 
   expect(Number(ring.props.strokeDashoffset)).toBeCloseTo(c * 0.25, 1)
 })
 
-it('thẻ có logo Trend chìm, tô trắng', () => {
+it('thẻ có mộc TREND chìm, logo tô trắng', () => {
   render(<PackageSummaryCard pkg={pkg()} isDark={false} testID="card" />)
   expect(screen.getByTestId('card-logo').props.tintColor).toBe(
     processColor('#ffffff'),
