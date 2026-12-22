@@ -10,14 +10,18 @@ import { useCartValidation } from '@/hooks/use-cart-validation'
 import { useLayoutHeight } from '@/hooks/use-layout-height'
 import { useMountOnFirstOpen } from '@/hooks/use-mount-on-first-open'
 import { usePrimaryColor } from '@/hooks/use-primary-color'
+import { useServicePackageUse } from '@/hooks/use-service-package-use'
+import { useStalePackageCart } from '@/hooks/use-stale-package-cart'
 import { scheduleTransitionTask } from '@/lib/navigation/transition-task-queue'
 import {
   cartActions,
   useCartItems,
+  useCartPackageSlug,
   useCartProductSlugs,
   useCartVoucher,
 } from '@/stores/cart.store'
 import { showToast } from '@/utils'
+import { countCups } from '@/utils/service-package-order'
 import { useQueryClient } from '@tanstack/react-query'
 import { FlashList } from '@shopify/flash-list'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -55,6 +59,15 @@ export default function CartContent() {
   const rawItems = useCartItems()
   const items = useMemo(() => rawItems.map(toDisplayItem), [rawItems])
   const removeItem = cartActions.removeItem
+  // Giỏ gói lưu từ trước mà gói không còn dùng được: dọn giỏ + báo lý do
+  useStalePackageCart()
+  // Giỏ gói: số ly còn thêm được hôm nay. Giỏ thường ⇒ undefined, các dòng
+  // món vẽ như cũ.
+  const isPackageCart = !!useCartPackageSlug()
+  const { pkg } = useServicePackageUse()
+  const packageCupsLeft = isPackageCart
+    ? (pkg?.remainingToday ?? 0) - countCups(rawItems)
+    : undefined
   // 3.3 — Auto-remove voucher when cart changes make it invalid
   const perfVoucher = useCartVoucher()
   const voucherProducts = perfVoucher?.voucherProducts
@@ -144,9 +157,10 @@ export default function CartContent() {
         isDark={isDark}
         onDelete={handleDelete}
         onSizePress={handleSizePress}
+        packageCupsLeft={packageCupsLeft}
       />
     ),
-    [primaryColor, isDark, handleDelete, handleSizePress],
+    [primaryColor, isDark, handleDelete, handleSizePress, packageCupsLeft],
   )
 
   const keyExtractor = useCallback((item: CartDisplayItem) => item.cartKey, [])

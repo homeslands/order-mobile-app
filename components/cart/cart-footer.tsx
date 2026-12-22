@@ -20,12 +20,14 @@ import {
 } from '@/constants/status-bar'
 import { useAutoPickTable } from '@/hooks/use-auto-pick-table'
 import { useCartValidation } from '@/hooks/use-cart-validation'
+import { useServicePackageUse } from '@/hooks/use-service-package-use'
 import { useSingleFlight } from '@/hooks/use-single-flight'
 import { useOrderFlowStore, useUserStore } from '@/stores'
 import {
   cartActions,
   useCartFinalTotal,
   useCartItemCount,
+  useCartPackageSlug,
   useCartTotal,
 } from '@/stores/cart.store'
 import { useOrderFlowCartFooterData } from '@/stores/selectors/order-flow.selectors'
@@ -96,6 +98,9 @@ export const CartFooter = memo(function CartFooter({
   const hasUser = useUserStore((s) => !!s.userInfo)
   const total = useCartTotal()
   const itemCount = useCartItemCount()
+  // Giỏ gói: gói trả cả đơn (0đ); itemCount = tổng số lượng = số ly
+  const isPackageCart = !!useCartPackageSlug()
+  const { pkg } = useServicePackageUse()
   const openSheet = useCartSheetStore((s) => s.open)
   const closeSheet = useCartSheetStore((s) => s.close)
   const sheet = useCartSheetStore((s) => s.sheet)
@@ -285,26 +290,45 @@ export const CartFooter = memo(function CartFooter({
         <GlassSurface color={ft.containerBg} style={StyleSheet.absoluteFill} />
         {/* Total + checkout row */}
         <View style={footerStyles.bottomRow}>
-          <View style={footerStyles.totalCol}>
-            <Text style={[footerStyles.totalLabel, ft.mutedColor]}>
-              {t('order.total')} ({itemCount})
-            </Text>
-            <View style={footerStyles.totalRow}>
-              {itemsTotal < total && (
-                <Text style={[footerStyles.totalOriginal, ft.mutedColorAlt]}>
-                  {formatCurrencyNative(total)}
-                </Text>
-              )}
-              <Text style={[footerStyles.totalValue, ft.primaryColorStyle]}>
-                {formatCurrencyNative(finalTotal)}
+          {isPackageCart ? (
+            <View style={footerStyles.totalCol}>
+              <Text style={[footerStyles.totalLabel, ft.mutedColor]}>
+                {t('cart.packageCupsToday', {
+                  used: itemCount,
+                  total: pkg?.remainingToday ?? 0,
+                })}
               </Text>
-              {orderType === 'delivery' && (deliveryFee ?? 0) > 0 && (
-                <Text style={[footerStyles.deliveryFeeNote, ft.mutedColor]}>
-                  (+{formatCurrencyNative(deliveryFee ?? 0)} ship)
+              <View style={footerStyles.totalRow}>
+                <Text style={[footerStyles.packagePayLabel, ft.mutedColor]}>
+                  {t('cart.payByPackage')} ·
                 </Text>
-              )}
+                <Text style={[footerStyles.totalValue, ft.primaryColorStyle]}>
+                  {formatCurrencyNative(0)}
+                </Text>
+              </View>
             </View>
-          </View>
+          ) : (
+            <View style={footerStyles.totalCol}>
+              <Text style={[footerStyles.totalLabel, ft.mutedColor]}>
+                {t('order.total')} ({itemCount})
+              </Text>
+              <View style={footerStyles.totalRow}>
+                {itemsTotal < total && (
+                  <Text style={[footerStyles.totalOriginal, ft.mutedColorAlt]}>
+                    {formatCurrencyNative(total)}
+                  </Text>
+                )}
+                <Text style={[footerStyles.totalValue, ft.primaryColorStyle]}>
+                  {formatCurrencyNative(finalTotal)}
+                </Text>
+                {orderType === 'delivery' && (deliveryFee ?? 0) > 0 && (
+                  <Text style={[footerStyles.deliveryFeeNote, ft.mutedColor]}>
+                    (+{formatCurrencyNative(deliveryFee ?? 0)} ship)
+                  </Text>
+                )}
+              </View>
+            </View>
+          )}
           <Pressable
             onPress={handleCheckoutPress}
             onPressIn={prefetchOrderFlags}
@@ -412,6 +436,10 @@ const footerStyles = StyleSheet.create({
   totalValue: {
     fontSize: 20,
     fontWeight: '700',
+  },
+  packagePayLabel: {
+    fontSize: 14,
+    fontWeight: '600',
   },
   deliveryFeeNote: {
     fontSize: 10,

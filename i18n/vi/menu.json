@@ -212,7 +212,10 @@
     "itemNotePlaceholder": "Ghi chú món...",
     "placeOrder": "Đặt hàng",
     "enterDeliveryAddress": "Nhập địa chỉ giao",
-    "confirmOrder": "Xác nhận đơn hàng"
+    "confirmOrder": "Xác nhận đơn hàng",
+    "packageLabel": "Gói",
+    "payByPackage": "Trả bằng gói",
+    "packageCupsToday": "{{used}}/{{total}} ly hôm nay"
   },
   "order": {
     "all": "Tất cả",

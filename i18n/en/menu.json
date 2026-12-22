@@ -217,7 +217,10 @@
     "itemNotePlaceholder": "Add item note...",
     "placeOrder": "Place order",
     "enterDeliveryAddress": "Enter delivery address",
-    "confirmOrder": "Confirm order"
+    "confirmOrder": "Confirm order",
+    "packageLabel": "Package",
+    "payByPackage": "Paid with package",
+    "packageCupsToday": "{{used}}/{{total}} drinks today"
   },
   "order": {
     "all": "All",
