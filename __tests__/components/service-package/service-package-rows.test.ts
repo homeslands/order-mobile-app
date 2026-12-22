@@ -1,8 +1,9 @@
 // Gói của tôi → dòng danh sách: gói trước đây, từng ly đã dùng.
 import {
   packageToRow,
+  groupUsagesByOrder,
   statusLook,
-  usageToRow,
+  usageGroupToRow,
 } from '@/components/service-package/service-package-rows'
 import { colors } from '@/constants/colors.constant'
 import { ServicePackageStatus } from '@/constants/service-package.constant'
@@ -79,8 +80,10 @@ describe('packageToRow', () => {
   })
 })
 
-describe('usageToRow', () => {
-  const usage: IServicePackageUsage = {
+describe('groupUsagesByOrder / usageGroupToRow', () => {
+  const usage = (
+    over: Partial<IServicePackageUsage> = {},
+  ): IServicePackageUsage => ({
     slug: 'u1',
     usageNumber: 5,
     unitPrice: 7000,
@@ -90,28 +93,79 @@ describe('usageToRow', () => {
     product: { slug: 'p', name: 'Cà phê sữa' },
     variant: { slug: 'v', size: { name: 'M' } },
     branch: { slug: 'b', name: 'Trend Q1' },
-  }
+    ...over,
+  })
 
-  it('món · size, giờ · ngày · chi nhánh, giá gói và "ly x/N"', () => {
+  it('gộp các ly cùng đơn thành một dòng, giữ thứ tự mới nhất trước', () => {
+    const groups = groupUsagesByOrder([
+      usage({ slug: 'u6', usageNumber: 6 }),
+      usage({ slug: 'u5', usageNumber: 5 }),
+      usage({ slug: 'u4', usageNumber: 4, orderSlug: 'ord-0' }),
+      usage({ slug: 'u3', usageNumber: 3, orderSlug: undefined }),
+    ])
+    expect(groups.map((g) => g.usages.map((u) => u.slug))).toEqual([
+      ['u6', 'u5'],
+      ['u4'],
+      ['u3'],
+    ])
+    expect(groups.map((g) => g.key)).toEqual(['ord-1', 'ord-0', 'u3'])
+  })
+
+  it('dòng như Đơn hàng gần đây: tên món gộp ×số lượng, giờ · ngày · chi nhánh, tổng, "Ly a–b/N"', () => {
     const onPress = jest.fn()
-    const row = usageToRow(usage, { quantity: 43, isDark: false, t, onPress })
-    expect(row.key).toBe('u1')
-    expect(row.title).toBe('Cà phê sữa · M')
+    const [group] = groupUsagesByOrder([
+      usage({ slug: 'u6', usageNumber: 6 }),
+      usage({ slug: 'u5', usageNumber: 5 }),
+      usage({
+        slug: 'u4',
+        usageNumber: 4,
+        product: { slug: 'q', name: 'trà đào' },
+        variant: undefined,
+      }),
+    ])
+    const row = usageGroupToRow(group, {
+      quantity: 43,
+      isDark: false,
+      t,
+      onPress,
+    })
+    expect(row.key).toBe('ord-1')
+    expect(row.title).toBe('Cà phê sữa · M ×2, Trà đào')
     expect(row.subtitle).toBe('09:05 · 20/12/2026 · Trend Q1')
-    expect(row.value).toBe('7.000 đ')
+    expect(row.value).toBe('21.000 đ')
+    expect(row.caption).toBe(
+      'profile.servicePackage.usageRange{"from":4,"to":6,"total":43}',
+    )
+    row.onPress()
+    expect(onPress).toHaveBeenCalledWith('ord-1')
+  })
+
+  it('một ly: "Ly x/N"; thiếu tên món ⇒ nhãn chung; thiếu chi nhánh ⇒ giờ · ngày', () => {
+    const [group] = groupUsagesByOrder([
+      usage({ product: undefined, variant: undefined, branch: undefined }),
+    ])
+    const row = usageGroupToRow(group, {
+      quantity: 43,
+      isDark: false,
+      t,
+      onPress: jest.fn(),
+    })
+    expect(row.title).toBe('profile.servicePackage.drink')
+    expect(row.subtitle).toBe('09:05 · 20/12/2026')
     expect(row.caption).toBe(
       'profile.servicePackage.usageNumber{"number":5,"total":43}',
     )
-    row.onPress()
-    expect(onPress).toHaveBeenCalledWith(usage)
   })
 
-  it('thiếu tên món ⇒ dùng nhãn chung; thiếu chi nhánh ⇒ chỉ giờ · ngày', () => {
-    const row = usageToRow(
-      { ...usage, product: undefined, variant: undefined, branch: undefined },
-      { quantity: 43, isDark: false, t, onPress: jest.fn() },
-    )
-    expect(row.title).toBe('profile.servicePackage.drink')
-    expect(row.subtitle).toBe('09:05 · 20/12/2026')
+  it('ly không gắn đơn: bấm không mở gì', () => {
+    const onPress = jest.fn()
+    const [group] = groupUsagesByOrder([usage({ orderSlug: undefined })])
+    usageGroupToRow(group, {
+      quantity: 43,
+      isDark: false,
+      t,
+      onPress,
+    }).onPress()
+    expect(onPress).not.toHaveBeenCalled()
   })
 })

@@ -545,6 +545,7 @@
       "usedOfTotal": "{{used}}/{{total}} drinks",
       "used": "Used",
       "usageNumber": "Drink {{number}}/{{total}}",
+      "usageRange": "Drinks {{from}}–{{to}}/{{total}}",
       "drink": "Drink",
       "usageHistory": "Usage history",
       "emptyTitle": "You have no packages yet",

@@ -543,6 +543,7 @@
       "usedOfTotal": "{{used}}/{{total}} ly",
       "used": "Đã dùng",
       "usageNumber": "Ly {{number}}/{{total}}",
+      "usageRange": "Ly {{from}}–{{to}}/{{total}}",
       "drink": "Đồ uống",
       "usageHistory": "Lịch sử dùng",
       "emptyTitle": "Bạn chưa có gói nào",

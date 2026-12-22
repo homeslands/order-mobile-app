@@ -5,7 +5,8 @@
  * Layout:
  *   [Thẻ hội viên + khối giá / món — đọc từ danh sách gói (đi từ Gói của tôi
  *    thì có sẵn)]
- *   [Lịch sử dùng — mỗi dòng một ly, tải thêm 20/trang; bấm mở đơn hàng]
+ *   [Lịch sử dùng — mỗi đơn một dòng như "Đơn hàng gần đây" ở Home, giữ số
+ *    ly "Ly x/N"; tải thêm 20 ly/trang; bấm mở đơn hàng]
  */
 import { FlashList, type ListRenderItem } from '@shopify/flash-list'
 import { router, useLocalSearchParams } from 'expo-router'
@@ -26,7 +27,11 @@ import {
   PackageInfoCard,
   PackageSummaryCard,
 } from '@/components/service-package/package-summary-card'
-import { usageToRow } from '@/components/service-package/service-package-rows'
+import {
+  groupUsagesByOrder,
+  type ServicePackageUsageGroup,
+  usageGroupToRow,
+} from '@/components/service-package/service-package-rows'
 import {
   QueryErrorState,
   shouldShowQueryError,
@@ -47,7 +52,6 @@ import {
   useServicePackageUsagesInfinite,
 } from '@/hooks/use-service-package'
 import { useUserStore } from '@/stores'
-import type { IServicePackageUsage } from '@/types'
 
 export default function ServicePackageDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>()
@@ -118,17 +122,19 @@ export default function ServicePackageDetailScreen() {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
   }, [hasNextPage, isFetchingNextPage, fetchNextPage])
 
-  const openOrder = useCallback((usage: IServicePackageUsage) => {
-    if (!usage.orderSlug) return
-    router.push({ pathname: '/order/[id]', params: { id: usage.orderSlug } })
+  // Mỗi đơn một dòng như "Đơn hàng gần đây" ở Home
+  const groups = useMemo(() => groupUsagesByOrder(usages), [usages])
+
+  const openOrder = useCallback((orderSlug: string) => {
+    router.push({ pathname: '/order/[id]', params: { id: orderSlug } })
   }, [])
 
   const quantity = pkg?.quantity ?? 0
-  const lastIndex = usages.length - 1
-  const renderItem: ListRenderItem<IServicePackageUsage> = useCallback(
+  const lastIndex = groups.length - 1
+  const renderItem: ListRenderItem<ServicePackageUsageGroup> = useCallback(
     ({ item, index }) => (
       <InsetListItem
-        row={usageToRow(item, { quantity, isDark, t, onPress: openOrder })}
+        row={usageGroupToRow(item, { quantity, isDark, t, onPress: openOrder })}
         first={index === 0}
         last={index === lastIndex}
         isDark={isDark}
@@ -139,7 +145,7 @@ export default function ServicePackageDetailScreen() {
   )
 
   const keyExtractor = useCallback(
-    (item: IServicePackageUsage) => item.slug,
+    (item: ServicePackageUsageGroup) => item.key,
     [],
   )
 
@@ -216,7 +222,7 @@ export default function ServicePackageDetailScreen() {
   } else {
     content = (
       <FlashList
-        data={usages}
+        data={groups}
         keyExtractor={keyExtractor}
         renderItem={renderItem}
         overrideItemLayout={overrideItemLayout}
