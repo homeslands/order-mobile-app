@@ -48,6 +48,8 @@ import {
 import { CountdownBadge } from '@/components/order/countdown-badge'
 import { useCoinBalance } from '@/hooks/use-coin-balance'
 import { useLoyaltyPoints } from '@/hooks/use-loyalty-point'
+import { usePackageCheckout } from '@/hooks/use-package-checkout'
+import { useServicePackageUse } from '@/hooks/use-service-package-use'
 import { navigateNative } from '@/lib/navigation'
 import { hexToRgba } from '@/lib/utils'
 import {
@@ -64,6 +66,7 @@ import {
   showErrorToastMessage,
   showToast,
 } from '@/utils'
+import { getPackagePayBlocker } from '@/utils/service-package-order'
 
 import LoyaltyPointsInput from './loyalty-points-input'
 import VoucherConflictBottomSheet from './voucher-conflict-bottom-sheet'
@@ -284,6 +287,7 @@ const PaymentMethodSection = React.memo(function PaymentMethodSection({
   qrCode,
   qrStale,
   coinBalance,
+  servicePackage,
 }: {
   order: NonNullable<ReturnType<typeof useOrderBySlug>['data']>['result']
   primaryColor: string
@@ -297,6 +301,8 @@ const PaymentMethodSection = React.memo(function PaymentMethodSection({
   /** Tổng tiền đã đổi sau khi tạo QR: ẩn QR, nhắc tạo lại. */
   qrStale: boolean
   coinBalance?: number
+  /** Có khi đơn trả được bằng gói (getPackagePayBlocker = null). */
+  servicePackage?: { name: string; remainingToday: number }
 }) {
   const { t } = useTranslation('menu')
   const { t: tPayment } = useTranslation('payment')
@@ -363,6 +369,7 @@ const PaymentMethodSection = React.memo(function PaymentMethodSection({
           onSelect={onMethodChange}
           onConflict={onConflict}
           coinBalance={coinBalance}
+          servicePackage={servicePackage}
         />
       </View>
       {isInitiating && (
@@ -516,6 +523,7 @@ const BottomActionBar = React.memo(function BottomActionBar({
   isBusy,
   primaryColor,
   onSubmit,
+  payLabel,
   children,
 }: {
   insetBottom: number
@@ -525,6 +533,8 @@ const BottomActionBar = React.memo(function BottomActionBar({
   isBusy: boolean
   primaryColor: string
   onSubmit: () => void
+  /** Chữ nút ở chế độ 'pay' (vd. "Trả bằng gói"); mặc định "Thanh toán". */
+  payLabel?: string
   children?: React.ReactNode
 }) {
   const { t } = useTranslation('menu')
@@ -567,7 +577,7 @@ const BottomActionBar = React.memo(function BottomActionBar({
           ? tPayment('order.checkPayment')
           : mode === 'regenerate'
             ? tPayment('order.regenerateQr')
-            : tCommon('common.checkout')
+            : (payLabel ?? tCommon('common.checkout'))
 
   return (
     <View style={[ps.bottomBar, barStyle]}>
@@ -713,6 +723,26 @@ function PaymentPageContent() {
   const userTotalPoints = loyaltyData.data?.totalPoints ?? 0
   const refetchLoyalty = loyaltyData.refetch
 
+  // Trả bằng gói: chỉ chào khi đơn đủ điều kiện — mọi lý do chặn đều ẩn mục.
+  const { pkg, useLocked } = useServicePackageUse()
+  const { payWithPackage, isPaying: isPayingPackage } = usePackageCheckout()
+  const userSlug = userInfo?.slug
+  const canPayWithPackage = useMemo(
+    () =>
+      !!order &&
+      getPackagePayBlocker(order, { pkg, userSlug, useLocked }) === null,
+    [order, pkg, userSlug, useLocked],
+  )
+  // Ghi nhớ để PaymentMethodSection / radio không nhận object mới mỗi lần vẽ.
+  const servicePackageOption = useMemo(
+    () =>
+      canPayWithPackage && pkg
+        ? { name: pkg.name, remainingToday: pkg.remainingToday }
+        : undefined,
+    [canPayWithPackage, pkg],
+  )
+  const [packagePaid, setPackagePaid] = useState(false)
+
   // ── Merged focus effect ───────────────────────────────────────────────────
   // Replaces 3 separate useFocusEffect calls. On focus:
   //   - Refetch order + (if logged in) coin balance + loyalty points, but
@@ -793,6 +823,7 @@ function PaymentPageContent() {
       },
       action:
         | { type: 'SET_METHOD'; method: PaymentMethod; transactionId?: string }
+        | { type: 'CLEAR_METHOD' }
         | { type: 'SET_QR'; qrCode: string }
         | { type: 'SET_TRANSACTION_ID'; transactionId: string },
     ) => {
@@ -803,6 +834,8 @@ function PaymentPageContent() {
             method: action.method,
             transactionId: action.transactionId ?? state.transactionId,
           }
+        case 'CLEAR_METHOD':
+          return { ...state, method: null }
         case 'SET_QR':
           return { ...state, qrCode: action.qrCode }
         case 'SET_TRANSACTION_ID':
@@ -841,6 +874,19 @@ function PaymentPageContent() {
     ],
   )
   const selectedPaymentMethod = bankTransfer.effectiveMethod
+  const isPackageSelected =
+    selectedPaymentMethod === PaymentMethod.SERVICE_PACKAGE
+
+  // Đang chọn gói mà đơn hết đủ điều kiện (vd. vừa áp voucher): bỏ chọn —
+  // mục gói đã ẩn, không để nút trả bằng gói còn đó.
+  useEffect(() => {
+    if (
+      paymentForm.method === PaymentMethod.SERVICE_PACKAGE &&
+      !servicePackageOption
+    )
+      dispatchPaymentForm({ type: 'CLEAR_METHOD' })
+  }, [paymentForm.method, servicePackageOption])
+
   // Bản dev chưa có QR thật thì hiện QR mẫu để xem bố cục.
   const shownQr =
     bankTransfer.qr ??
@@ -1097,6 +1143,14 @@ function PaymentPageContent() {
       void refetchOrder()
       return
     }
+    // Trả bằng gói: không QR, không hộp xác nhận xu. Lỗi ⇒ hook đã toast, ở
+    // lại màn này; thành công ⇒ màn thành công như trả bằng xu.
+    if (selectedPaymentMethod === PaymentMethod.SERVICE_PACKAGE) {
+      void payWithPackage(order.slug).then((ok) => {
+        if (ok) setPackagePaid(true)
+      })
+      return
+    }
     if (
       selectedPaymentMethod === PaymentMethod.CREDIT_CARD &&
       !selectedTransactionId.trim()
@@ -1120,6 +1174,7 @@ function PaymentPageContent() {
     orderSlug,
     order,
     executePayment,
+    payWithPackage,
     refetchOrder,
     tPayment,
   ])
@@ -1133,7 +1188,7 @@ function PaymentPageContent() {
     return <PaymentSkeletonShell />
   }
 
-  if (showSuccess) {
+  if (showSuccess || packagePaid) {
     return (
       <PaymentSuccessScreen
         orderSlug={orderSlug ?? ''}
@@ -1399,20 +1454,22 @@ function PaymentPageContent() {
             )}
 
             {/* Loyalty Points Input — deferred until after navigation transition */}
-            {isLoggedIn && order.status === OrderStatus.PENDING && (
-              <LoyaltyPointsInput
-                orderSlug={orderSlug ?? ''}
-                orderTotal={
-                  (order.subtotal ?? 0) + (order.accumulatedPointsToUse ?? 0)
-                }
-                userTotalPoints={userTotalPoints}
-                currentPointsUsed={order.accumulatedPointsToUse ?? 0}
-                isDark={isDark}
-                primaryColor={primaryColor}
-                onApplied={handleLoyaltyChanged}
-                onCancelled={handleLoyaltyChanged}
-              />
-            )}
+            {isLoggedIn &&
+              order.status === OrderStatus.PENDING &&
+              !isPackageSelected && (
+                <LoyaltyPointsInput
+                  orderSlug={orderSlug ?? ''}
+                  orderTotal={
+                    (order.subtotal ?? 0) + (order.accumulatedPointsToUse ?? 0)
+                  }
+                  userTotalPoints={userTotalPoints}
+                  currentPointsUsed={order.accumulatedPointsToUse ?? 0}
+                  isDark={isDark}
+                  primaryColor={primaryColor}
+                  onApplied={handleLoyaltyChanged}
+                  onCancelled={handleLoyaltyChanged}
+                />
+              )}
 
             {/* Payment Summary — extracted to dedicated memoized component */}
             <PaymentSummaryCard
@@ -1421,6 +1478,7 @@ function PaymentPageContent() {
               coinBalance={coinBalance}
               primaryColor={primaryColor}
               isDark={isDark}
+              payingWithPackage={isPackageSelected}
             />
 
             {/* Phương thức + QR sau cùng: khách chốt số tiền (voucher, điểm) trước
@@ -1432,10 +1490,11 @@ function PaymentPageContent() {
               selectedMethod={selectedPaymentMethod}
               onMethodChange={handleMethodChange}
               onConflict={handlePaymentMethodConflict}
-              isInitiating={isInitiatingPayment}
+              isInitiating={isInitiatingPayment || isPayingPackage}
               qrCode={shownQr}
               qrStale={qrStale}
               coinBalance={coinBalance}
+              servicePackage={servicePackageOption}
             />
           </View>
         </GestureScrollView>
@@ -1447,10 +1506,16 @@ function PaymentPageContent() {
             isDark={isDark}
             mode={bankTransfer.button}
             isBusy={
-              isInitiatingPayment || isCheckingPayment || isRefreshingAfterPay
+              isInitiatingPayment ||
+              isCheckingPayment ||
+              isRefreshingAfterPay ||
+              isPayingPackage
             }
             primaryColor={primaryColor}
             onSubmit={handlePaymentSubmit}
+            payLabel={
+              isPackageSelected ? t('paymentMethod.payWithPackage') : undefined
+            }
           ></BottomActionBar>
         )}
         <FloatingHeader

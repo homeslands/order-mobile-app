@@ -26,6 +26,8 @@ type Props = {
   coinBalance: number
   primaryColor: string
   isDark: boolean
+  /** Khách đang chọn trả bằng gói ⇒ số cần trả là 0đ. */
+  payingWithPackage?: boolean
 }
 
 export const PaymentSummaryCard = memo(function PaymentSummaryCard({
@@ -34,6 +36,7 @@ export const PaymentSummaryCard = memo(function PaymentSummaryCard({
   coinBalance,
   primaryColor,
   isDark,
+  payingWithPackage,
 }: Props) {
   const { t } = useTranslation('menu')
   // Đơn vị xu theo ngôn ngữ — trước viết cứng " xu" cả khi app để tiếng Anh
@@ -200,7 +203,7 @@ export const PaymentSummaryCard = memo(function PaymentSummaryCard({
             {t('order.totalPayment', 'Tổng thanh toán')}
           </Text>
           <Text style={[s.totalPrice, { color: primaryColor }]}>
-            {formatCurrency(order.subtotal || 0)}
+            {formatCurrency(payingWithPackage ? 0 : order.subtotal || 0)}
           </Text>
         </View>
         <Text style={[s.xsText, theme.subtle]}>

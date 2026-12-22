@@ -1,6 +1,7 @@
 import {
   CircleDollarSign,
   Coins as CoinsIcon,
+  CupSoda,
   Smartphone,
 } from 'lucide-react-native'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -35,8 +36,11 @@ export function isCustomerUser(userInfo: IUserInfo | null): boolean {
 function computeAvailableMethods(
   userInfo: IUserInfo | null,
   disabledMethods?: PaymentMethod[],
+  hasServicePackage?: boolean,
 ): PaymentMethod[] {
-  const methods: PaymentMethod[] = [PaymentMethod.BANK_TRANSFER]
+  const methods: PaymentMethod[] = hasServicePackage
+    ? [PaymentMethod.SERVICE_PACKAGE, PaymentMethod.BANK_TRANSFER]
+    : [PaymentMethod.BANK_TRANSFER]
   if (isCustomerUser(userInfo)) {
     methods.push(PaymentMethod.POINT)
   }
@@ -75,6 +79,8 @@ interface PaymentMethodRadioGroupProps {
   onConflict?: (blockedMethod: PaymentMethod) => void
   /** Coin balance fetched from API — used to disable Point when insufficient */
   coinBalance?: number
+  /** Đơn trả được bằng gói ⇒ thêm "Trả bằng gói" lên đầu danh sách. */
+  servicePackage?: { name: string; remainingToday: number }
 }
 
 export default function PaymentMethodRadioGroup({
@@ -87,6 +93,7 @@ export default function PaymentMethodRadioGroup({
   onSelect,
   onConflict,
   coinBalance,
+  servicePackage,
 }: PaymentMethodRadioGroupProps) {
   const { t } = useTranslation('menu')
   const { t: tProfile } = useTranslation('profile')
@@ -108,15 +115,17 @@ export default function PaymentMethodRadioGroup({
   )
 
   const isCustomer = isCustomerUser(userInfo)
+  const hasServicePackage = !!servicePackage
 
   // Memoize available methods once — reused in both support check and auto-select
   const availableMethods = useMemo(
-    () => computeAvailableMethods(userInfo, disabledMethods),
-    [userInfo, disabledMethods],
+    () => computeAvailableMethods(userInfo, disabledMethods, hasServicePackage),
+    [userInfo, disabledMethods, hasServicePackage],
   )
 
   // Single memoized computation — replaces 6 cascaded hooks
   const {
+    servicePackageSupported,
     bankTransferSupported,
     pointSupported,
     hasCompatiblePaymentMethod,
@@ -150,6 +159,7 @@ export default function PaymentMethodRadioGroup({
       ),
     }
     return {
+      servicePackageSupported: isSupported(PaymentMethod.SERVICE_PACKAGE),
       bankTransferSupported: isSupported(PaymentMethod.BANK_TRANSFER),
       creditCardSupported: isSupported(PaymentMethod.CREDIT_CARD),
       cashSupported: isSupported(PaymentMethod.CASH),
@@ -176,11 +186,12 @@ export default function PaymentMethodRadioGroup({
     autoSelectedRef.current = true
 
     const vpmList = order?.voucher?.voucherPaymentMethods ?? []
-    let candidates = availableMethods
+    // Trả bằng gói trừ ly của khách — chỉ khi khách tự chọn, không chọn sẵn.
+    let candidates = availableMethods.filter(
+      (m) => m !== PaymentMethod.SERVICE_PACKAGE,
+    )
     if (vpmList.length > 0) {
-      candidates = availableMethods.filter((m) =>
-        isSupportedByVoucher(m, vpmList),
-      )
+      candidates = candidates.filter((m) => isSupportedByVoucher(m, vpmList))
     }
 
     if (candidates.length > 0) {
@@ -251,6 +262,26 @@ export default function PaymentMethodRadioGroup({
       className="gap-6"
       onValueChange={handlePaymentMethodChange}
     >
+      {servicePackage && (
+        <PaymentMethodOption
+          method={PaymentMethod.SERVICE_PACKAGE}
+          icon={CupSoda}
+          label={t('paymentMethod.payWithPackage')}
+          isSupported={servicePackageSupported}
+          isDark={isDark}
+          disabledReason={getDisabledReason(PaymentMethod.SERVICE_PACKAGE)}
+          onSelect={handleSelectMethod}
+          onSelectDisabled={makeConflictHandler(PaymentMethod.SERVICE_PACKAGE)}
+          pointLayout
+        >
+          <Text className="pl-2 text-xs font-medium text-primary">
+            {t('paymentMethod.servicePackageSubtitle', {
+              name: servicePackage.name,
+              left: servicePackage.remainingToday,
+            })}
+          </Text>
+        </PaymentMethodOption>
+      )}
       <PaymentMethodOption
         method={PaymentMethod.BANK_TRANSFER}
         icon={Smartphone}

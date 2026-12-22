@@ -450,6 +450,8 @@
   },
   "paymentMethod": {
     "servicePackage": "Paid with package",
+    "servicePackageSubtitle": "{{name}} · {{left}} drinks left today",
+    "payWithPackage": "Pay with package",
     "bankTransfer": "Bank transfer",
     "bankTransferProcessing": "Bank transfers may take up to 24 hours to process.",
     "canceled": "Canceled",

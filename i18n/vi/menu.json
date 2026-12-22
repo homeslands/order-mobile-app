@@ -444,6 +444,8 @@
   },
   "paymentMethod": {
     "servicePackage": "Trả bằng gói",
+    "servicePackageSubtitle": "{{name}} · còn {{left}} ly hôm nay",
+    "payWithPackage": "Trả bằng gói",
     "bankTransfer": "Chuyển khoản ngân hàng",
     "bankTransferProcessing": "Chuyển khoản ngân hàng có thể mất đến 24 giờ để xử lý.",
     "canceled": "Đã hủy",
