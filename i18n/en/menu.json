@@ -220,7 +220,12 @@
     "confirmOrder": "Confirm order",
     "packageLabel": "Package",
     "payByPackage": "Paid with package",
-    "packageCupsToday": "{{used}}/{{total}} drinks today"
+    "packageCupsToday": "{{used}}/{{total}} drinks today",
+    "packagePaymentLine": "Payment: Pay with package {{name}}",
+    "packageDiscount": "Package discount",
+    "packagePrepaid": "Paid with package (prepaid)",
+    "packageDue": "Amount due",
+    "placeWithPackage": "Order and pay with package"
   },
   "order": {
     "all": "All",

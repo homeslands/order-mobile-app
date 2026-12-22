@@ -1,0 +1,75 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { useCallback, useRef, useState } from 'react'
+
+import { PaymentMethod } from '@/constants/payment.constant'
+import { QUERYKEY } from '@/constants/query.constant'
+import i18n from '@/i18n'
+import { extractStatusCode } from '@/lib/global-error-gate'
+import { useInitiatePayment } from '@/hooks/use-order'
+import { useServicePackageUse } from '@/hooks/use-service-package-use'
+import { showErrorToast, showToast } from '@/utils/toast'
+
+const DAILY_LIMIT_CODE = 161204
+
+/**
+ * Trả đơn bằng gói (không QR): initiate `service-package`. Thành công ⇒ làm
+ * mới gói + đơn + danh sách đơn, trả `true`; lỗi ⇒ toast theo mã, `false`.
+ */
+export function usePackageCheckout() {
+  const queryClient = useQueryClient()
+  const { pkg } = useServicePackageUse()
+  const { mutateAsync: initiate } = useInitiatePayment()
+  // Hai lần gọi sát nhau (trước khi state kịp re-render) dùng chung một lượt
+  // trả — ref đồng bộ, state chỉ để vẽ nút.
+  const inFlightRef = useRef<Promise<boolean> | null>(null)
+  const [isPaying, setIsPaying] = useState(false)
+  const remainingToday = pkg?.remainingToday
+
+  const payWithPackage = useCallback(
+    (orderSlug: string): Promise<boolean> => {
+      if (inFlightRef.current) return inFlightRef.current
+      setIsPaying(true)
+      const pay = async (): Promise<boolean> => {
+        try {
+          await initiate({
+            paymentMethod: PaymentMethod.SERVICE_PACKAGE,
+            orderSlug,
+          })
+          // Key gói là [QUERYKEY.servicePackages, …] ⇒ lọc theo cả mảng
+          void queryClient.invalidateQueries({
+            queryKey: [QUERYKEY.servicePackages],
+          })
+          void queryClient.invalidateQueries({ queryKey: ['order', orderSlug] })
+          void queryClient.invalidateQueries({ queryKey: ['orders'] })
+          return true
+        } catch (error) {
+          const code = extractStatusCode(error)
+          if (code === DAILY_LIMIT_CODE && remainingToday) {
+            showToast(
+              i18n.t('toast.servicePackage.dailyLimit', {
+                ns: 'toast',
+                count: remainingToday,
+              }),
+              'error',
+            )
+          } else if (code) {
+            showErrorToast(code)
+          } else {
+            showToast('toast.requestFailed', 'error')
+          }
+          return false
+        }
+      }
+      // .finally luôn chạy sau (microtask) ⇒ không xoá ref trước khi gán
+      const run = pay().finally(() => {
+        inFlightRef.current = null
+        setIsPaying(false)
+      })
+      inFlightRef.current = run
+      return run
+    },
+    [initiate, queryClient, remainingToday],
+  )
+
+  return { payWithPackage, isPaying }
+}

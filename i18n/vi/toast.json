@@ -460,7 +460,8 @@
       "exceedsDrinksLeft": "Số ly trong đơn vượt số ly còn dùng được hôm nay",
       "orderTypeNotAllowed": "Gói chỉ dùng cho đơn tại bàn hoặc mang đi",
       "notOrderOwner": "Chỉ chủ đơn mới được trả bằng gói của mình",
-      "useLocked": "Tính năng dùng gói đang tạm khoá"
+      "useLocked": "Tính năng dùng gói đang tạm khoá",
+      "orderPlaced": "Đã đặt bằng gói — còn {{count}} ly hôm nay"
     }
   }
 }

@@ -5,11 +5,19 @@ import {
   useCreateOrder,
   useCreateOrderWithoutLogin,
 } from '@/hooks'
+import { usePackageCheckout } from '@/hooks/use-package-checkout'
+import { useServicePackageUse } from '@/hooks/use-service-package-use'
 import { scheduleTransitionTask } from '@/lib/navigation'
 import { navigateNative } from '@/lib/navigation/navigation-engine'
 import { capitalizeFirst } from '@/utils/format'
-import { useBranchStore, useOrderFlowStore, useUserStore } from '@/stores'
+import {
+  useBranchStore,
+  useCartPackageSlug,
+  useOrderFlowStore,
+  useUserStore,
+} from '@/stores'
 import type { ICreateOrderRequest } from '@/types'
+import type { ICustomerServicePackage } from '@/types/service-package.type'
 import {
   calculateCartDisplayAndTotals,
   formatCurrency,
@@ -17,6 +25,7 @@ import {
   showErrorToast,
   showToast,
 } from '@/utils'
+import { countCups, packageCartTotals } from '@/utils/service-package-order'
 import { GlassSheetBackground } from '@/components/ui/glass-sheet-background'
 import {
   BottomSheetBackdrop,
@@ -27,7 +36,7 @@ import {
   BottomSheetScrollView,
 } from '@gorhom/bottom-sheet'
 import { useQueryClient } from '@tanstack/react-query'
-import { memo, useCallback, useEffect, useMemo, useRef } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native'
 import type { IOrderItem } from '@/types'
@@ -60,7 +69,11 @@ export const ConfirmOrderSheet = memo(function ConfirmOrderSheet({
   const { t: tToast } = useTranslation('toast')
   const queryClient = useQueryClient()
 
-  const { mutate: createOrder, isPending } = useCreateOrder()
+  const {
+    mutate: createOrder,
+    mutateAsync: createOrderAsync,
+    isPending,
+  } = useCreateOrder()
   const { mutate: createOrderWithoutLogin, isPending: isPendingNoLogin } =
     useCreateOrderWithoutLogin()
   const clearUpdatingData = useOrderFlowStore((s) => s.clearUpdatingData)
@@ -82,12 +95,28 @@ export const ConfirmOrderSheet = memo(function ConfirmOrderSheet({
   const hasOrder = useOrderFlowStore((s) => !!s.orderingData)
   const transitionToPayment = useOrderFlowStore((s) => s.transitionToPayment)
 
-  const isSubmitting = isPending || isPendingNoLogin
+  // Giỏ gói: trả bằng gói của chính giỏ (gói khác / chưa tải ⇒ không có)
+  const packageSlug = useCartPackageSlug()
+  const { pkg } = useServicePackageUse()
+  const cartPkg = packageSlug && pkg?.slug === packageSlug ? pkg : undefined
+  const { payWithPackage } = usePackageCheckout()
+  // Đơn gói: tạo đơn rồi trả ngay — khoá suốt hai bước. Ref đồng bộ chặn lần
+  // bấm thứ hai tới trước khi nút kịp vẽ lại thành disabled.
+  const packageBusyRef = useRef(false)
+  const [isPackageBusy, setIsPackageBusy] = useState(false)
+
+  const isSubmitting = isPending || isPendingNoLogin || isPackageBusy
 
   const handleSubmit = useCallback(() => {
+    if (packageBusyRef.current) return
     const order = useOrderFlowStore.getState().orderingData
     if (!order || !branchSlug) {
       if (!branchSlug) showErrorToast(11000)
+      return
+    }
+    const isPackageCart = !!order.servicePackageSlug
+    if (isPackageCart && !cartPkg) {
+      showErrorToast(161210)
       return
     }
     if (order.type === 'delivery') {
@@ -113,13 +142,14 @@ export const ConfirmOrderSheet = memo(function ConfirmOrderSheet({
         promotion: item.promotion ? item.promotion.slug : null,
         note: item.note || '',
       })),
-      voucher: order.voucher?.slug || null,
+      // Đơn gói không dùng voucher
+      voucher: isPackageCart ? null : order.voucher?.slug || null,
       description: order.description || '',
     }
 
-    const onSuccess = (data: { result: { slug: string } }) => {
-      const orderSlug = data.result.slug
-
+    // Sang màn thanh toán của đơn vừa tạo, dọn giỏ. Đơn gói trả lỗi cũng đi
+    // đường này — toast lý do đã hiện nên không báo "đặt thành công" đè lên.
+    const openPayment = (orderSlug: string, announce: boolean) => {
       queryClient.prefetchQuery({
         queryKey: ['order', orderSlug],
         queryFn: () => getOrderBySlug(orderSlug),
@@ -134,9 +164,12 @@ export const ConfirmOrderSheet = memo(function ConfirmOrderSheet({
         useOrderFlowStore.getState().clearOrderingData()
         clearUpdatingData()
         onClose()
-        showToast(tToast('toast.createOrderSuccess'))
+        if (announce) showToast(tToast('toast.createOrderSuccess'))
       })
     }
+
+    const onSuccess = (data: { result: { slug: string } }) =>
+      openPayment(data.result.slug, true)
 
     const onError = (error: unknown) => {
       onClose()
@@ -153,6 +186,46 @@ export const ConfirmOrderSheet = memo(function ConfirmOrderSheet({
       }, 300)
     }
 
+    if (isPackageCart && cartPkg) {
+      // Tính trước khi dọn giỏ
+      const cupsLeft = Math.max(
+        0,
+        cartPkg.remainingToday - countCups(order.orderItems),
+      )
+      packageBusyRef.current = true
+      setIsPackageBusy(true)
+      void (async () => {
+        try {
+          let orderSlug: string
+          try {
+            orderSlug = (await createOrderAsync(req)).result.slug
+          } catch (error) {
+            onError(error)
+            return
+          }
+          if (!(await payWithPackage(orderSlug))) {
+            openPayment(orderSlug, false)
+            return
+          }
+          navigateNative.push({
+            pathname: ROUTE.CLIENT_ORDER_DETAIL,
+            params: { id: orderSlug },
+          })
+          scheduleTransitionTask(() => {
+            useOrderFlowStore.getState().clearOrderingData()
+            onClose()
+            showToast(
+              tToast('toast.servicePackage.orderPlaced', { count: cupsLeft }),
+            )
+          })
+        } finally {
+          packageBusyRef.current = false
+          setIsPackageBusy(false)
+        }
+      })()
+      return
+    }
+
     if (hasUser) {
       createOrder(req, { onSuccess, onError })
     } else {
@@ -165,7 +238,10 @@ export const ConfirmOrderSheet = memo(function ConfirmOrderSheet({
     transitionToPayment,
     clearUpdatingData,
     createOrder,
+    createOrderAsync,
     createOrderWithoutLogin,
+    cartPkg,
+    payWithPackage,
     queryClient,
     onClose,
     tToast,
@@ -249,7 +325,9 @@ export const ConfirmOrderSheet = memo(function ConfirmOrderSheet({
                 ) : null}
               </View>
             ) : (
-              <Text style={s.submitText}>{t('order.create')}</Text>
+              <Text style={s.submitText}>
+                {packageSlug ? t('cart.placeWithPackage') : t('order.create')}
+              </Text>
             )}
           </Pressable>
         </View>
@@ -264,6 +342,7 @@ export const ConfirmOrderSheet = memo(function ConfirmOrderSheet({
       t,
       tCommon,
       bottomInset,
+      packageSlug,
     ],
   )
 
@@ -288,6 +367,8 @@ export const ConfirmOrderSheet = memo(function ConfirmOrderSheet({
         hasUser={hasUser}
         branchSlug={branchSlug}
         bottomInset={bottomInset}
+        isPackageCart={!!packageSlug}
+        pkg={cartPkg}
       />
     </BottomSheetModal>
   )
@@ -303,12 +384,17 @@ const ConfirmOrderBody = memo(function ConfirmOrderBody({
   hasUser,
   branchSlug,
   bottomInset,
+  isPackageCart,
+  pkg,
 }: {
   isDark: boolean
   primaryColor: string
   hasUser: boolean
   branchSlug: string | undefined
   bottomInset: number
+  isPackageCart: boolean
+  /** Gói của giỏ gói — chưa tải / không khớp ⇒ undefined */
+  pkg: ICustomerServicePackage | undefined
 }) {
   const { t } = useTranslation('menu')
   const order = useOrderFlowStore((s) => s.orderingData)
@@ -328,6 +414,16 @@ const ConfirmOrderBody = memo(function ConfirmOrderBody({
       },
     }
   }, [order])
+
+  // Giỏ gói: giá niêm yết / giảm giá gói / đã trả trước, cần trả 0đ
+  // (gói chưa tải ⇒ chỉ giá niêm yết)
+  const packageTotals = useMemo(
+    () =>
+      isPackageCart && order
+        ? packageCartTotals(order.orderItems, pkg?.unitPrice ?? 0)
+        : null,
+    [isPackageCart, order, pkg],
+  )
 
   const deliveryFee = useCalculateDeliveryFee(
     parseKm(order?.deliveryDistance) || 0,
@@ -438,6 +534,21 @@ const ConfirmOrderBody = memo(function ConfirmOrderBody({
               </Text>
             </View>
           ))}
+          {isPackageCart ? (
+            <View
+              style={[
+                s.infoRow,
+                {
+                  borderTopWidth: StyleSheet.hairlineWidth,
+                  borderTopColor: c.divider,
+                },
+              ]}
+            >
+              <Text style={[s.infoValue, s.packageLine, { color: c.strong }]}>
+                {t('cart.packagePaymentLine', { name: pkg?.name ?? '' })}
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         {/* Món */}
@@ -446,6 +557,10 @@ const ConfirmOrderBody = memo(function ConfirmOrderBody({
             // Size / ghi chú lấy từ món trong giỏ cùng vị trí
             const source = order.orderItems[idx] as IOrderItem | undefined
             const size = source?.size ? capitalizeFirst(source.size) : ''
+            // Giỏ gói hiện giá niêm yết — cộng lại đúng "Tổng tiền hàng"
+            const linePrice = isPackageCart
+              ? (source?.originalPrice ?? 0) * item.quantity
+              : (item.finalPrice ?? 0) * item.quantity
             return (
               <View key={`${item.slug}-${idx}`} style={s.itemRow}>
                 <View style={s.itemInfo}>
@@ -468,7 +583,7 @@ const ConfirmOrderBody = memo(function ConfirmOrderBody({
                   ) : null}
                 </View>
                 <Text style={[s.itemPrice, { color: c.strong }]}>
-                  {formatCurrency((item.finalPrice ?? 0) * item.quantity)}
+                  {formatCurrency(linePrice)}
                 </Text>
               </View>
             )
@@ -476,54 +591,99 @@ const ConfirmOrderBody = memo(function ConfirmOrderBody({
         </View>
 
         {/* Tiền */}
-        <View style={[s.totalsSection, { borderTopColor: c.divider }]}>
-          <View style={s.totalRow}>
-            <Text style={[s.totalText, { color: c.muted }]}>
-              {t('order.subtotal')}
-            </Text>
-            <Text style={[s.totalText, { color: c.muted }]}>
-              {formatCurrency(cartTotals.subTotalBeforeDiscount)}
-            </Text>
-          </View>
-          {cartTotals.promotionDiscount > 0 && (
-            <View style={s.totalRow}>
-              <Text style={[s.totalText, { color: c.discount }]}>
-                {t('order.promotionDiscount')}
-              </Text>
-              <Text style={[s.totalText, { color: c.discount }]}>
-                -{formatCurrency(cartTotals.promotionDiscount)}
-              </Text>
-            </View>
-          )}
-          {cartTotals.voucherDiscount > 0 && (
-            <View style={s.totalRow}>
-              <Text style={[s.totalText, { color: c.discount }]}>
-                {t('order.voucher')}
-              </Text>
-              <Text style={[s.totalText, { color: c.discount }]}>
-                -{formatCurrency(cartTotals.voucherDiscount)}
-              </Text>
-            </View>
-          )}
-          {order.type === 'delivery' && (
+        {packageTotals ? (
+          <View style={[s.totalsSection, { borderTopColor: c.divider }]}>
             <View style={s.totalRow}>
               <Text style={[s.totalText, { color: c.muted }]}>
-                {t('order.deliveryFee')}
+                {t('order.total')}
               </Text>
               <Text style={[s.totalText, { color: c.muted }]}>
-                {formatCurrency(deliveryFee?.deliveryFee || 0)}
+                {formatCurrency(packageTotals.listTotal)}
               </Text>
             </View>
-          )}
-          <View style={[s.totalRow, s.finalRow, { borderTopColor: c.divider }]}>
-            <Text style={[s.finalLabel, { color: c.strong }]}>
-              {t('order.totalPayment')}
-            </Text>
-            <Text style={[s.finalValue, { color: primaryColor }]}>
-              {formatCurrency(totalWithDelivery)}
-            </Text>
+            {pkg ? (
+              <>
+                <View style={s.totalRow}>
+                  <Text style={[s.totalText, { color: c.discount }]}>
+                    {t('cart.packageDiscount')}
+                  </Text>
+                  <Text style={[s.totalText, { color: c.discount }]}>
+                    -{formatCurrency(packageTotals.packageDiscount)}
+                  </Text>
+                </View>
+                <View style={s.totalRow}>
+                  <Text style={[s.totalText, { color: c.discount }]}>
+                    {t('cart.packagePrepaid')}
+                  </Text>
+                  <Text style={[s.totalText, { color: c.discount }]}>
+                    -{formatCurrency(packageTotals.prepaid)}
+                  </Text>
+                </View>
+              </>
+            ) : null}
+            <View
+              style={[s.totalRow, s.finalRow, { borderTopColor: c.divider }]}
+            >
+              <Text style={[s.finalLabel, { color: c.strong }]}>
+                {t('cart.packageDue')}
+              </Text>
+              <Text style={[s.finalValue, { color: primaryColor }]}>
+                {formatCurrency(0)}
+              </Text>
+            </View>
           </View>
-        </View>
+        ) : (
+          <View style={[s.totalsSection, { borderTopColor: c.divider }]}>
+            <View style={s.totalRow}>
+              <Text style={[s.totalText, { color: c.muted }]}>
+                {t('order.subtotal')}
+              </Text>
+              <Text style={[s.totalText, { color: c.muted }]}>
+                {formatCurrency(cartTotals.subTotalBeforeDiscount)}
+              </Text>
+            </View>
+            {cartTotals.promotionDiscount > 0 && (
+              <View style={s.totalRow}>
+                <Text style={[s.totalText, { color: c.discount }]}>
+                  {t('order.promotionDiscount')}
+                </Text>
+                <Text style={[s.totalText, { color: c.discount }]}>
+                  -{formatCurrency(cartTotals.promotionDiscount)}
+                </Text>
+              </View>
+            )}
+            {cartTotals.voucherDiscount > 0 && (
+              <View style={s.totalRow}>
+                <Text style={[s.totalText, { color: c.discount }]}>
+                  {t('order.voucher')}
+                </Text>
+                <Text style={[s.totalText, { color: c.discount }]}>
+                  -{formatCurrency(cartTotals.voucherDiscount)}
+                </Text>
+              </View>
+            )}
+            {order.type === 'delivery' && (
+              <View style={s.totalRow}>
+                <Text style={[s.totalText, { color: c.muted }]}>
+                  {t('order.deliveryFee')}
+                </Text>
+                <Text style={[s.totalText, { color: c.muted }]}>
+                  {formatCurrency(deliveryFee?.deliveryFee || 0)}
+                </Text>
+              </View>
+            )}
+            <View
+              style={[s.totalRow, s.finalRow, { borderTopColor: c.divider }]}
+            >
+              <Text style={[s.finalLabel, { color: c.strong }]}>
+                {t('order.totalPayment')}
+              </Text>
+              <Text style={[s.finalValue, { color: primaryColor }]}>
+                {formatCurrency(totalWithDelivery)}
+              </Text>
+            </View>
+          </View>
+        )}
       </BottomSheetScrollView>
     </>
   )
@@ -636,6 +796,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   submitBusy: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  packageLine: { flex: 1, textAlign: 'left' },
   submitText: {
     fontSize: 15,
     fontWeight: '700',

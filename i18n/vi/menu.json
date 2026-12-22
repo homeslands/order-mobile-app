@@ -215,7 +215,12 @@
     "confirmOrder": "Xác nhận đơn hàng",
     "packageLabel": "Gói",
     "payByPackage": "Trả bằng gói",
-    "packageCupsToday": "{{used}}/{{total}} ly hôm nay"
+    "packageCupsToday": "{{used}}/{{total}} ly hôm nay",
+    "packagePaymentLine": "Thanh toán: Trả bằng gói {{name}}",
+    "packageDiscount": "Giảm giá gói",
+    "packagePrepaid": "Trả bằng gói (đã trả trước)",
+    "packageDue": "Cần trả",
+    "placeWithPackage": "Đặt và trả bằng gói"
   },
   "order": {
     "all": "Tất cả",

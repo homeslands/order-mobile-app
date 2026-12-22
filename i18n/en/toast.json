@@ -461,7 +461,9 @@
       "exceedsDrinksLeft": "The order has more drinks than you can use today",
       "orderTypeNotAllowed": "Packages can only be used for dine-in or take-out orders",
       "notOrderOwner": "Only the order owner can pay with their package",
-      "useLocked": "Using packages is temporarily unavailable"
+      "useLocked": "Using packages is temporarily unavailable",
+      "orderPlaced": "Ordered with your package — {{count}} drinks left today",
+      "orderPlaced_one": "Ordered with your package — {{count}} drink left today"
     }
   }
 }
