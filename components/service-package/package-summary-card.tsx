@@ -120,7 +120,7 @@ export const PackageSummaryCard = memo(function PackageSummaryCard({
 
   const body = (
     <>
-      {/* Mộc TREND chìm tràn mép góc trên phải, như vé voucher bên web:
+      {/* Mộc TREND chìm tràn mép góc trên trái, như vé voucher bên web:
           vòng ngoài liền, vòng trong nét đứt, logo ở giữa — tô trắng vì thẻ
           nền tối */}
       <View style={s.stamp} pointerEvents="none">
@@ -352,7 +352,7 @@ const s = StyleSheet.create({
   stamp: {
     position: 'absolute',
     top: -40,
-    right: -32,
+    left: -32,
     width: 208,
     height: 208,
     borderRadius: 104,
