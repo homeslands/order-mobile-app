@@ -18,6 +18,7 @@ import {
   FOOTER_BOTTOM_EXTRA,
   STATIC_BOTTOM_INSET,
 } from '@/constants/status-bar'
+import { useAutoPickTable } from '@/hooks/use-auto-pick-table'
 import { useCartValidation } from '@/hooks/use-cart-validation'
 import { useSingleFlight } from '@/hooks/use-single-flight'
 import { useOrderFlowStore, useUserStore } from '@/stores'
@@ -111,6 +112,8 @@ export const CartFooter = memo(function CartFooter({
     deliveryPhone,
   } = useOrderFlowCartFooterData()
   const branchSlug = useBranchStore((s) => s.branch?.slug ?? '')
+  // Tại bàn mà chưa có bàn: tự chọn bàn trống nhỏ nhất, khách đổi được
+  useAutoPickTable({ orderType, tableName, branchSlug })
 
   const { deliveryFee } = useCalculateDeliveryFee(
     parseKm(deliveryDistance) ?? 0,
