@@ -124,6 +124,7 @@ const baseOrder = {
 let mockOrder: Record<string, unknown> = baseOrder
 
 const mockInitiate = jest.fn()
+const mockRefetch = jest.fn()
 jest.mock('@/hooks', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react')
   return {
@@ -132,7 +133,10 @@ jest.mock('@/hooks', () => {
       data: { result: mockOrder },
       isPending: false,
       isError: false,
-      refetch: () => Promise.resolve({ data: { result: mockOrder } }),
+      refetch: () => {
+        mockRefetch()
+        return Promise.resolve({ data: { result: mockOrder } })
+      },
     }),
     useInitiatePayment: () => ({ mutate: mockInitiate, isPending: false }),
     useInitiatePublicPayment: () => ({ mutate: jest.fn(), isPending: false }),
@@ -256,6 +260,8 @@ it('trả gói lỗi ⇒ ở lại màn, nút bấm lại được', async () =>
   })
   expect(mockPay).toHaveBeenCalledTimes(1)
   expect(screen.queryByText('Thanh toán thành công!')).toBeNull()
+  // Server có thể đã trừ ly dù phản hồi lỗi ⇒ tải lại đơn
+  expect(mockRefetch).toHaveBeenCalled()
   await act(async () => {
     fireEvent.press(payButton())
   })
@@ -296,4 +302,24 @@ it('đang chọn gói mà đơn hết đủ điều kiện ⇒ bỏ chọn gói'
   await waitFor(() => expect(screen.queryByText(PACKAGE)).toBeNull())
   expect(screen.getByText('loyalty-input')).toBeTruthy()
   expect(screen.queryByText('0 đ')).toBeNull()
+})
+
+it('thanh toán gói cũ trên server nhưng đơn không đủ điều kiện ⇒ không trả bằng gói', async () => {
+  mockBlocker.mockReturnValue('voucher')
+  mockOrder = {
+    ...baseOrder,
+    payment: {
+      paymentMethod: PaymentMethod.SERVICE_PACKAGE,
+      statusMessage: OrderStatus.PENDING,
+    },
+  }
+  renderPage()
+  expect(await screen.findByText('loyalty-input')).toBeTruthy()
+  expect(screen.queryByText('0 đ')).toBeNull()
+  expect(payButton().props.accessibilityLabel).toBe('Thanh toán')
+  await act(async () => {
+    fireEvent.press(payButton())
+  })
+  expect(mockPay).not.toHaveBeenCalled()
+  expect(mockInitiate).not.toHaveBeenCalled()
 })

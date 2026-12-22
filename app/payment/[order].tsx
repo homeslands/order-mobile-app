@@ -874,8 +874,11 @@ function PaymentPageContent() {
     ],
   )
   const selectedPaymentMethod = bankTransfer.effectiveMethod
+  // Chỉ tính là đang trả bằng gói khi mục gói đang được chào: phương thức có
+  // thể lấy từ thanh toán cũ trên server dù đơn không còn đủ điều kiện.
   const isPackageSelected =
-    selectedPaymentMethod === PaymentMethod.SERVICE_PACKAGE
+    selectedPaymentMethod === PaymentMethod.SERVICE_PACKAGE &&
+    !!servicePackageOption
 
   // Đang chọn gói mà đơn hết đủ điều kiện (vd. vừa áp voucher): bỏ chọn —
   // mục gói đã ẩn, không để nút trả bằng gói còn đó.
@@ -1145,9 +1148,13 @@ function PaymentPageContent() {
     }
     // Trả bằng gói: không QR, không hộp xác nhận xu. Lỗi ⇒ hook đã toast, ở
     // lại màn này; thành công ⇒ màn thành công như trả bằng xu.
+    // Gói không được chào (vd. phương thức cũ của server) ⇒ không gửi gì.
+    // Lỗi có thể xảy ra sau khi server đã trừ ly ⇒ luôn tải lại đơn.
     if (selectedPaymentMethod === PaymentMethod.SERVICE_PACKAGE) {
+      if (!servicePackageOption) return
       void payWithPackage(order.slug).then((ok) => {
         if (ok) setPackagePaid(true)
+        else void refetchOrder()
       })
       return
     }
@@ -1175,6 +1182,7 @@ function PaymentPageContent() {
     order,
     executePayment,
     payWithPackage,
+    servicePackageOption,
     refetchOrder,
     tPayment,
   ])
