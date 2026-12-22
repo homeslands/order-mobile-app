@@ -548,6 +548,8 @@
       "usageRange": "Drinks {{from}}–{{to}}/{{total}}",
       "drink": "Drink",
       "usageHistory": "Usage history",
+      "orderWithPackage": "Order with package",
+      "usedUpToday": "All used for today — more tomorrow",
       "emptyTitle": "You have no packages yet",
       "emptyHint": "Packages are sold at the counter — ask our staff when you visit.",
       "noUsageTitle": "No drinks used yet",

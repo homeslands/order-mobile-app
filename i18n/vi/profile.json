@@ -546,6 +546,8 @@
       "usageRange": "Ly {{from}}–{{to}}/{{total}}",
       "drink": "Đồ uống",
       "usageHistory": "Lịch sử dùng",
+      "orderWithPackage": "Đặt món bằng gói",
+      "usedUpToday": "Hôm nay đã dùng đủ — mai dùng tiếp",
       "emptyTitle": "Bạn chưa có gói nào",
       "emptyHint": "Gói được bán tại quầy — hỏi nhân viên khi đến cửa hàng.",
       "noUsageTitle": "Chưa dùng ly nào",

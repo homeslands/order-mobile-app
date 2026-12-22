@@ -71,6 +71,7 @@ export const MenuItemRow = memo(
     primaryColor,
     isDark,
     hasStock,
+    packageLabel = false,
     onDetail,
     onAddToCart,
   }: {
@@ -86,6 +87,8 @@ export const MenuItemRow = memo(
     primaryColor: string
     isDark: boolean
     hasStock: boolean
+    /** Nguồn "Gói của tôi": nhãn "Trong gói" thay cho giá. */
+    packageLabel?: boolean
     onDetail: (id: string) => void
     onAddToCart: (id: string) => void
   }) {
@@ -192,7 +195,15 @@ export const MenuItemRow = memo(
             ) : null}
           </View>
           <View style={styles.bottomRow}>
-            {hasPromotion ? (
+            {packageLabel ? (
+              <View style={styles.packageLabelWrap}>
+                <View style={[styles.tag, { backgroundColor: tagBg }]}>
+                  <Text style={[styles.tagText, { color: primaryColor }]}>
+                    {t('menu.inPackage')}
+                  </Text>
+                </View>
+              </View>
+            ) : hasPromotion ? (
               <View style={styles.priceRow}>
                 <Text
                   style={[styles.priceDiscounted, { color: discountedColor }]}
@@ -247,6 +258,7 @@ export const MenuItemRow = memo(
     prev.primaryColor === next.primaryColor &&
     prev.isDark === next.isDark &&
     prev.hasStock === next.hasStock &&
+    prev.packageLabel === next.packageLabel &&
     prev.onDetail === next.onDetail &&
     prev.onAddToCart === next.onAddToCart,
 )
@@ -344,6 +356,10 @@ const styles = StyleSheet.create({
   priceOriginal: {
     fontSize: 12,
     textDecorationLine: 'line-through',
+  },
+  packageLabelWrap: {
+    flex: 1,
+    flexDirection: 'row',
   },
   priceRegular: {
     flex: 1,

@@ -48,12 +48,15 @@ export const PackageSummaryCard = memo(function PackageSummaryCard({
   pkg,
   isDark,
   onPress,
+  onOrderPress,
   testID,
 }: {
   pkg: ICustomerServicePackage
   isDark: boolean
   /** Có thì cả thẻ bấm được. */
   onPress?: () => void
+  /** Có thì gói đang dùng có nút "Đặt món bằng gói" ở cuối thẻ. */
+  onOrderPress?: () => void
   testID?: string
 }) {
   const { t } = useTranslation('profile')
@@ -234,6 +237,35 @@ export const PackageSummaryCard = memo(function PackageSummaryCard({
           </View>
         ))}
       </View>
+
+      {isActive && onOrderPress && (
+        <View style={s.orderWrap}>
+          {pkg.remainingToday > 0 ? (
+            <Pressable onPress={onOrderPress} accessibilityRole="button">
+              {({ pressed }) => (
+                <View
+                  style={[
+                    s.orderButton,
+                    { backgroundColor: primary },
+                    pressed && s.pressed,
+                  ]}
+                >
+                  <Text
+                    className="font-sans-semibold"
+                    style={[s.orderText, { color: colors.white.light }]}
+                  >
+                    {t('profile.servicePackage.orderWithPackage')}
+                  </Text>
+                </View>
+              )}
+            </Pressable>
+          ) : (
+            <Text style={[s.usedUpText, { color: CARD_SUB }]}>
+              {t('profile.servicePackage.usedUpToday')}
+            </Text>
+          )}
+        </View>
+      )}
     </>
   )
 
@@ -418,6 +450,16 @@ const s = StyleSheet.create({
     paddingBottom: 20,
   },
   column: { flex: 1, gap: 4 },
+  orderWrap: { paddingHorizontal: 20, paddingBottom: 20 },
+  orderButton: {
+    minHeight: 48,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  orderText: { fontSize: 15 },
+  usedUpText: { fontSize: 14, textAlign: 'center', paddingVertical: 4 },
   colLabel: { fontSize: 12 },
   colValue: { fontSize: 15 },
   info: { borderRadius: 16 },

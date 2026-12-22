@@ -12,17 +12,23 @@ import { BranchHint, SelectBranchDropdown } from '@/components/branch'
 import { TabScreenLayout, useTabBarBottomPadding } from '@/components/layout'
 import { StickySectionHeader } from '@/components/ui/sticky-section-header'
 import { MenuItemRowSkeleton } from '@/components/menu/menu-item-row-skeleton'
+import { MenuSourceTabs } from '@/components/menu/menu-source-tabs'
 import { PriceFilterSheet } from '@/components/menu/price-sheet'
 import { PressableWithFeedback } from '@/components/navigation/pressable-with-feedback'
 import { NotificationBell } from '@/components/notification/notification-bell'
-import { colors, OrderFlowStep } from '@/constants'
+import { colors, OrderFlowStep, QUERYKEY } from '@/constants'
 import { STATIC_TOP_INSET } from '@/constants/status-bar'
 import { useCatalog } from '@/hooks/use-catalog'
 import { MENU_QUERY_SKIP_CODES } from '@/lib/global-error-gate'
 import { useCatalogMenuPages } from '@/hooks/use-catalog-menu-pages'
 import { useEntryFetchGate } from '@/hooks/use-entry-fetch-gate'
 import { useMenuScreenState } from '@/hooks/use-menu-screen-state'
-import { MENU_CATALOG_BATCH, menuRequestForFilter } from '@/lib/menu-queries'
+import {
+  MENU_CATALOG_BATCH,
+  menuRequestForFilter,
+  PACKAGE_MENU_SKIP_CODES,
+  packageMenuGoneCode,
+} from '@/lib/menu-queries'
 import { addWithCartKind, buildPackageOrderItem } from '@/lib/cart-kind-guard'
 import { useServicePackageUse } from '@/hooks/use-service-package-use'
 import { prefetchThumbnails } from '@/lib/image/on-device-resize'
@@ -39,7 +45,7 @@ import { getAheadImageUrls } from '@/utils/menu-image-prefetch'
 import { getMenuListEmptyState, isMenuLoadError } from '@/utils/menu-stock'
 import { getProductImageUrl, IMAGE_PRESET } from '@/utils/product-image-url'
 import { capitalizeFirst } from '@/utils/format'
-import { showToast } from '@/utils/toast'
+import { showErrorToast, showToast } from '@/utils/toast'
 import { useFocusEffect } from '@react-navigation/native'
 import {
   FlashList,
@@ -133,7 +139,11 @@ export default function MenuPage() {
     useMenuScreenState()
   const setMenuFilter = useSetMenuFilter()
   const bottomPadding = useTabBarBottomPadding()
-  const { pkg } = useServicePackageUse()
+  const { pkg, enabled: packageEnabled } = useServicePackageUse()
+  const menuSource = useMenuSourceStore((s) => s.source)
+  const setMenuSource = useMenuSourceStore((s) => s.setSource)
+  // Nguồn "Gói của tôi": chỉ món trong gói, không lọc / tìm.
+  const isPackageSource = menuSource === 'package' && packageEnabled
   const [imagePhaseCount, setImagePhaseCount] = useState(0)
 
   // ── Order flow store bridge (read via getState to avoid re-render deps) ──
@@ -354,7 +364,7 @@ export default function MenuPage() {
     catalogSlugs: displaySlugs,
     request,
     hasUser,
-    enabled: hasBranch && allowFetch && !useSpecialPath,
+    enabled: hasBranch && allowFetch && !useSpecialPath && !isPackageSource,
     batch: catalogBatch,
   })
 
@@ -367,7 +377,7 @@ export default function MenuPage() {
   } = useQuery({
     queryKey: [hasUser ? 'specific-menu' : 'public-specific-menu', request],
     queryFn: () => (hasUser ? getSpecificMenu : getPublicSpecificMenu)(request),
-    enabled: hasBranch && allowFetch && useSpecialPath,
+    enabled: hasBranch && allowFetch && useSpecialPath && !isPackageSource,
     staleTime: 60_000,
     gcTime: 10 * 60_000,
     refetchOnMount: false,
@@ -378,27 +388,88 @@ export default function MenuPage() {
     [specialData],
   )
 
+  // Không còn dùng được gói (khoá cờ, hết gói) ⇒ về "Tất cả".
+  useEffect(() => {
+    if (menuSource === 'package' && !packageEnabled) setMenuSource('all')
+  }, [menuSource, packageEnabled, setMenuSource])
+
+  // Nguồn gói: một truy vấn menu gói, khoá riêng với menu thường.
+  const packageSlug = isPackageSource ? pkg?.slug : undefined
+  const packageRequest = useMemo(
+    () =>
+      packageSlug
+        ? menuRequestForFilter(menuFilter, branchSlug, packageSlug)
+        : undefined,
+    [menuFilter, branchSlug, packageSlug],
+  )
+  const {
+    data: packageData,
+    error: packageError,
+    isFetching: packageFetching,
+    refetch: refetchPackage,
+  } = useQuery({
+    queryKey: ['specific-menu', packageRequest],
+    queryFn: () => getSpecificMenu(packageRequest ?? {}),
+    enabled: hasBranch && allowFetch && !!packageRequest,
+    staleTime: 60_000,
+    gcTime: 10 * 60_000,
+    refetchOnMount: false,
+    meta: { skipGlobalErrorCodes: PACKAGE_MENU_SKIP_CODES },
+  })
+  const packageItems = useMemo(
+    () => extractMenuItems(packageData?.result),
+    [packageData],
+  )
+
+  // Gói hết hạn / hết ly / không còn ⇒ về "Tất cả", báo theo mã, tải lại gói.
+  useEffect(() => {
+    if (!isPackageSource) return
+    const code = packageMenuGoneCode(packageError)
+    if (code == null) return
+    setMenuSource('all')
+    showErrorToast(code)
+    void queryClient.invalidateQueries({ queryKey: QUERYKEY.servicePackages })
+  }, [isPackageSource, packageError, setMenuSource, queryClient])
+
   const { refetchAll: refetchCatalogs } = catalogPages
-  const sourceItems = useSpecialPath ? specialItems : catalogPages.menuItems
+  const sourceItems = isPackageSource
+    ? packageItems
+    : useSpecialPath
+      ? specialItems
+      : catalogPages.menuItems
   // Treat "fetch allowed but catalog list not yet loaded" as loading, so a cold
   // start shows the loading state instead of a brief "catalog empty" flash.
-  const isFetching = useSpecialPath
-    ? specialFetching
-    : catalogPages.isLoading ||
-      (hasBranch && catalogList.length === 0 && catalogLoading)
+  const isFetching = isPackageSource
+    ? packageFetching
+    : useSpecialPath
+      ? specialFetching
+      : catalogPages.isLoading ||
+        (hasBranch && catalogList.length === 0 && catalogLoading)
 
   // Lỗi tải thật (mạng / máy chủ). Danh sách danh mục lỗi mà chưa có dữ liệu
   // thì không có gì để tải món — cũng tính là lỗi.
-  const isMenuError = useSpecialPath
-    ? isMenuLoadError(specialError)
-    : catalogPages.isError || (catalogIsError && catalogList.length === 0)
+  const isMenuError = isPackageSource
+    ? isMenuLoadError(packageError)
+    : useSpecialPath
+      ? isMenuLoadError(specialError)
+      : catalogPages.isError || (catalogIsError && catalogList.length === 0)
 
   const [isRefreshing, setIsRefreshing] = useState(false)
   const handleRefresh = useCallback(() => {
     setIsRefreshing(true)
-    const done = useSpecialPath ? refetchSpecial() : refetchCatalogs()
+    const done = isPackageSource
+      ? refetchPackage()
+      : useSpecialPath
+        ? refetchSpecial()
+        : refetchCatalogs()
     Promise.resolve(done).finally(() => setIsRefreshing(false))
-  }, [useSpecialPath, refetchSpecial, refetchCatalogs])
+  }, [
+    isPackageSource,
+    useSpecialPath,
+    refetchPackage,
+    refetchSpecial,
+    refetchCatalogs,
+  ])
 
   const handleRetry = useCallback(() => {
     if (catalogIsError) refetchCatalog()
@@ -431,11 +502,11 @@ export default function MenuPage() {
 
   // Client-side filter — no API round-trip, instant UI response.
   const filteredItems = useMemo(() => {
-    if (!searchKeyword) return itemsRaw
+    if (!searchKeyword || isPackageSource) return itemsRaw
     return itemsRaw.filter((item) =>
       item.name.toLowerCase().includes(searchKeyword),
     )
-  }, [itemsRaw, searchKeyword])
+  }, [itemsRaw, searchKeyword, isPackageSource])
 
   // "Tất cả" (không lọc danh mục, không tìm): món theo nhóm, tiêu đề nhóm dính
   // trên đầu khi cuộn. Đang lọc / tìm: danh sách phẳng.
@@ -444,9 +515,9 @@ export default function MenuPage() {
       buildMenuSections(
         filteredItems,
         catalogList,
-        !menuCatalog && !searchKeyword,
+        !isPackageSource && !menuCatalog && !searchKeyword,
       ),
-    [filteredItems, catalogList, menuCatalog, searchKeyword],
+    [filteredItems, catalogList, menuCatalog, searchKeyword, isPackageSource],
   )
 
   // Chỉ số ô đang hiện của FlashList đếm cả dòng tiêu đề danh mục, nên tải
@@ -737,12 +808,20 @@ export default function MenuPage() {
           primaryColor={primaryColor}
           isDark={isDark}
           hasStock={data.hasStock}
+          packageLabel={isPackageSource}
           onDetail={handleOpenDetail}
           onAddToCart={handleAddToCart}
         />
       )
     },
-    [handleOpenDetail, handleAddToCart, primaryColor, isDark, t],
+    [
+      handleOpenDetail,
+      handleAddToCart,
+      primaryColor,
+      isDark,
+      t,
+      isPackageSource,
+    ],
   )
 
   const handleScrollBeginDrag = useCallback(() => {
@@ -764,6 +843,7 @@ export default function MenuPage() {
     menuMinPrice,
     menuMaxPrice,
     menuBranch,
+    isPackageSource,
   ])
 
   return (
@@ -802,7 +882,8 @@ export default function MenuPage() {
             />
           </View>
         </View>
-        {hasBranch && (
+        {hasBranch && <MenuSourceTabs />}
+        {hasBranch && !isPackageSource && (
           <MenuFilterBar
             searchText={searchText}
             onSearchChange={handleSearchChange}
@@ -880,6 +961,7 @@ export default function MenuPage() {
             keyboardDismissMode="on-drag"
             onEndReached={() => {
               if (
+                !isPackageSource &&
                 !useSpecialPath &&
                 catalogPages.hasMore &&
                 !catalogPages.isLoadingMore

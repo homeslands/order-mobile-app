@@ -22,6 +22,7 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { openPackageMenu } from '@/components/menu/menu-source-tabs'
 import { FloatingHeader } from '@/components/navigation/floating-header'
 import {
   PackageInfoCard,
@@ -51,6 +52,7 @@ import {
   useMyServicePackages,
   useServicePackageUsagesInfinite,
 } from '@/hooks/use-service-package'
+import { useServicePackageUse } from '@/hooks/use-service-package-use'
 import { useUserStore } from '@/stores'
 
 export default function ServicePackageDetailScreen() {
@@ -70,6 +72,8 @@ export default function ServicePackageDetailScreen() {
     isError: packagesError,
     refetch: refetchPackages,
   } = useMyServicePackages(ready ? userSlug : undefined)
+  // Cờ USE khoá ⇒ không có nút đặt món bằng gói
+  const { enabled: canUsePackage } = useServicePackageUse()
   const pkg = useMemo(
     () => packages?.find((p) => p.slug === slug),
     [packages, slug],
@@ -161,7 +165,11 @@ export default function ServicePackageDetailScreen() {
       pkg ? (
         <View>
           <View style={s.cardWrap}>
-            <PackageSummaryCard pkg={pkg} isDark={isDark} />
+            <PackageSummaryCard
+              pkg={pkg}
+              isDark={isDark}
+              onOrderPress={canUsePackage ? openPackageMenu : undefined}
+            />
             <PackageInfoCard pkg={pkg} isDark={isDark} />
           </View>
           <ListTitle
@@ -170,7 +178,7 @@ export default function ServicePackageDetailScreen() {
           />
         </View>
       ) : null,
-    [pkg, isDark, t],
+    [pkg, isDark, t, canUsePackage],
   )
 
   const ListEmpty = loadingUsages ? (

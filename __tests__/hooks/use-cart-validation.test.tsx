@@ -13,9 +13,15 @@ const mockUpdateVariants = jest.fn()
 const mockToast = jest.fn()
 let mockCart: unknown[] = []
 let mockMenu: unknown[] = []
+let mockPackageSlug: string | undefined
+const mockFetchQuery = jest.fn((_o: { queryKey: unknown[] }) =>
+  Promise.resolve({ result: { items: mockMenu } }),
+)
 
 jest.mock('@/api/menu', () => ({
-  buildSpecificMenuRequest: (q: unknown) => q,
+  buildSpecificMenuRequest:
+    jest.requireActual<typeof import('@/api/menu')>('@/api/menu')
+      .buildSpecificMenuRequest,
   extractMenuItems: (r: { items: unknown[] }) => r.items,
   getSpecificMenu: jest.fn(),
   getPublicSpecificMenu: jest.fn(),
@@ -23,7 +29,7 @@ jest.mock('@/api/menu', () => ({
 
 jest.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({
-    fetchQuery: () => Promise.resolve({ result: { items: mockMenu } }),
+    fetchQuery: (o: { queryKey: unknown[] }) => mockFetchQuery(o),
   }),
 }))
 
@@ -33,7 +39,13 @@ jest.mock('@/stores', () => ({
   useBranchStore: (sel: (s: unknown) => unknown) =>
     sel({ branch: { slug: 'b1' } }),
   useOrderFlowStore: {
-    getState: () => ({ orderingData: { orderItems: mockCart, voucher: null } }),
+    getState: () => ({
+      orderingData: {
+        orderItems: mockCart,
+        voucher: null,
+        servicePackageSlug: mockPackageSlug,
+      },
+    }),
   },
 }))
 
@@ -82,6 +94,8 @@ beforeEach(() => {
   mockCalls.length = 0
   mockUpdateVariants.mockClear()
   mockToast.mockClear()
+  mockFetchQuery.mockClear()
+  mockPackageSlug = undefined
 })
 
 async function runValidate() {
@@ -119,6 +133,28 @@ it('V2 món bị xoá vẫn xoá trước, thông báo như cũ', async () => {
     expect.stringContaining('không còn trong menu'),
     'warning',
   )
+})
+
+it('V4 giỏ gói ⇒ kiểm theo menu gói (hai tham số gói)', async () => {
+  mockCart = [cartItem('1', 'tra', 'tra-s', 10)]
+  mockMenu = [menuItem('tra', 'tra-s', 10)]
+  mockPackageSlug = 'pk1'
+  await runValidate()
+  const query = mockFetchQuery.mock.calls[0][0].queryKey[1]
+  expect(query).toMatchObject({
+    branch: 'b1',
+    isServicePackageMenu: true,
+    customerServicePackageSlug: 'pk1',
+  })
+})
+
+it('V5 giỏ thường ⇒ không có tham số gói', async () => {
+  mockCart = [cartItem('1', 'tra', 'tra-s', 10)]
+  mockMenu = [menuItem('tra', 'tra-s', 10)]
+  await runValidate()
+  const query = mockFetchQuery.mock.calls[0][0].queryKey[1] as object
+  expect(query).not.toHaveProperty('isServicePackageMenu')
+  expect(query).not.toHaveProperty('customerServicePackageSlug')
 })
 
 function source(file: string): string {

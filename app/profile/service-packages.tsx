@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next'
 import { RefreshControl, StyleSheet, useColorScheme, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { openPackageMenu } from '@/components/menu/menu-source-tabs'
 import { FloatingHeader } from '@/components/navigation/floating-header'
 import {
   PackageInfoCard,
@@ -37,6 +38,7 @@ import { STATIC_TOP_INSET } from '@/constants/status-bar'
 import { usePrimaryColor } from '@/hooks/use-primary-color'
 import { useRunAfterTransition } from '@/hooks/use-run-after-transition'
 import { useMyServicePackages } from '@/hooks/use-service-package'
+import { useServicePackageUse } from '@/hooks/use-service-package-use'
 import { useUserStore } from '@/stores'
 import type { ICustomerServicePackage } from '@/types'
 
@@ -56,6 +58,8 @@ export default function ServicePackagesScreen() {
     isError,
     refetch,
   } = useMyServicePackages(ready ? userSlug : undefined)
+  // Cờ USE khoá ⇒ không có nút đặt món bằng gói
+  const { enabled: canUsePackage } = useServicePackageUse()
 
   // BE: mỗi khách tối đa một gói đang dùng
   const active = useMemo(
@@ -141,6 +145,7 @@ export default function ServicePackagesScreen() {
                 pkg={active}
                 isDark={isDark}
                 onPress={openActive}
+                onOrderPress={canUsePackage ? openPackageMenu : undefined}
                 testID="service-package-active"
               />
               <PackageInfoCard
@@ -159,7 +164,7 @@ export default function ServicePackagesScreen() {
         )}
       </View>
     ),
-    [active, past.length, t, isDark, openActive],
+    [active, past.length, t, isDark, openActive, canUsePackage],
   )
 
   const showError = shouldShowQueryError({ isError, hasData: !!packages })

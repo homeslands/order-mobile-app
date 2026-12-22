@@ -14,7 +14,10 @@ import {
   getSpecificMenu,
 } from '@/api/menu'
 import { QUERYKEY } from '@/constants'
-import { MENU_QUERY_SKIP_CODES } from '@/lib/global-error-gate'
+import {
+  extractStatusCode,
+  MENU_QUERY_SKIP_CODES,
+} from '@/lib/global-error-gate'
 import type { IMenuFilter, ISpecificMenuRequest } from '@/types'
 import { getLocalDateString } from '@/utils/date'
 
@@ -32,11 +35,23 @@ export const catalogQueryOptions = () => ({
   queryFn: () => getCatalog(),
 })
 
-/** Tham số menu theo bộ lọc hiện tại — giống hệt cách màn Menu dựng. */
+/**
+ * Tham số menu theo bộ lọc hiện tại — giống hệt cách màn Menu dựng. Có
+ * `packageSlug` (nguồn "Gói của tôi") ⇒ chỉ chi nhánh, ngày và hai tham số gói:
+ * menu gói không lọc danh mục / tên / giá / mới / bán chạy.
+ */
 export function menuRequestForFilter(
   filter: IMenuFilter,
   branchSlug: string | undefined,
+  packageSlug?: string,
 ): ISpecificMenuRequest {
+  if (packageSlug) {
+    return buildSpecificMenuRequest({
+      date: filter.date ?? getLocalDateString(),
+      branch: filter.branch ?? branchSlug,
+      customerServicePackageSlug: packageSlug,
+    })
+  }
   return buildSpecificMenuRequest({
     date: filter.date ?? getLocalDateString(),
     branch: filter.branch ?? branchSlug,
@@ -49,6 +64,21 @@ export function menuRequestForFilter(
     isTopSell: filter.isTopSell,
   })
 }
+
+/** Lỗi menu gói khiến gói không dùng được nữa: hết hạn, hết ly, không tìm thấy. */
+const PACKAGE_MENU_GONE_CODES = [161202, 161203, 161210]
+
+/** Mã lỗi khi menu gói báo gói không dùng được nữa; lỗi khác ⇒ `null`. */
+export function packageMenuGoneCode(error: unknown): number | null {
+  const code = extractStatusCode(error)
+  return code != null && PACKAGE_MENU_GONE_CODES.includes(code) ? code : null
+}
+
+/** Không để toast chung hiện trùng: màn Menu tự báo các mã gói này. */
+export const PACKAGE_MENU_SKIP_CODES = [
+  ...MENU_QUERY_SKIP_CODES,
+  ...PACKAGE_MENU_GONE_CODES,
+]
 
 /** Menu của một danh mục. Khách đăng nhập và vãng lai dùng API và khoá khác. */
 export function catalogMenuQueryOptions(

@@ -129,9 +129,12 @@ export function useCartValidation() {
       isValidatingRef.current = true
 
       try {
+        // Giỏ gói kiểm theo menu gói: món ngoài gói bị gỡ như món hết hàng.
+        const packageSlug = orderingData?.servicePackageSlug
         const query = buildSpecificMenuRequest({
           branch: branchSlug,
           date: getLocalDateString(),
+          ...(packageSlug ? { customerServicePackageSlug: packageSlug } : {}),
         })
         const fetchMenu = hasUser ? getSpecificMenu : getPublicSpecificMenu
 

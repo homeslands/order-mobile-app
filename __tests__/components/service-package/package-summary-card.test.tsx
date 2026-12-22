@@ -152,6 +152,56 @@ it('thẻ bấm được vẫn giữ nền thẻ trên một View thường', ()
   expect(surface.backgroundColor).toBe('#1c1c1e')
 })
 
+// Lối vào đặt món bằng gói từ thẻ gói đang dùng.
+it('có onOrderPress: gói đang dùng có nút "Đặt món bằng gói"', () => {
+  const onOrderPress = jest.fn()
+  const onPress = jest.fn()
+  render(
+    <PackageSummaryCard
+      pkg={pkg()}
+      isDark={false}
+      onPress={onPress}
+      onOrderPress={onOrderPress}
+    />,
+  )
+  fireEvent.press(screen.getByText('profile.servicePackage.orderWithPackage'))
+  expect(onOrderPress).toHaveBeenCalledTimes(1)
+  expect(onPress).not.toHaveBeenCalled()
+})
+
+it('hết ly hôm nay: thay nút bằng chữ "mai dùng tiếp"', () => {
+  render(
+    <PackageSummaryCard
+      pkg={pkg({ remainingToday: 0 })}
+      isDark={false}
+      onOrderPress={jest.fn()}
+    />,
+  )
+  expect(
+    screen.queryByText('profile.servicePackage.orderWithPackage'),
+  ).toBeNull()
+  expect(screen.getByText('profile.servicePackage.usedUpToday')).toBeTruthy()
+})
+
+it('không có onOrderPress hoặc gói đã hết hạn: không có nút', () => {
+  const { unmount } = render(<PackageSummaryCard pkg={pkg()} isDark={false} />)
+  expect(
+    screen.queryByText('profile.servicePackage.orderWithPackage'),
+  ).toBeNull()
+  unmount()
+  render(
+    <PackageSummaryCard
+      pkg={pkg({ status: ServicePackageStatus.EXPIRED })}
+      isDark={false}
+      onOrderPress={jest.fn()}
+    />,
+  )
+  expect(
+    screen.queryByText('profile.servicePackage.orderWithPackage'),
+  ).toBeNull()
+  expect(screen.queryByText('profile.servicePackage.usedUpToday')).toBeNull()
+})
+
 it('khối thông tin: giá mỗi ly, món gộp trùng, dòng lịch sử khi có onHistoryPress', () => {
   const onHistoryPress = jest.fn()
   render(
