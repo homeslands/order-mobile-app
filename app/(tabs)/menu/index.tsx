@@ -603,6 +603,9 @@ export default function MenuPage() {
           basePrice: String(selectedItem.rawPrice),
           promotionValue: String(selectedItem.promotionValue),
           imageUrl: selectedItem.imageUrl ?? '',
+          ...(useMenuSourceStore.getState().source === 'package'
+            ? { pkg: '1' }
+            : {}),
         },
       })
     },

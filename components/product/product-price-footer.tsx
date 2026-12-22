@@ -46,6 +46,8 @@ export interface ProductPriceFooterProps {
   hasStock: boolean
   isLimit: boolean
   isLocked: boolean
+  /** Có nhãn ⇒ hiện nhãn thay cho tổng tiền (món trong gói). */
+  priceLabel?: string
   currentStock: number
   onAddToCart: () => void
   onRetry: () => void
@@ -60,6 +62,7 @@ export const ProductPriceFooter = React.memo(function ProductPriceFooter({
   hasStock,
   isLimit,
   isLocked,
+  priceLabel,
   currentStock,
   onAddToCart,
   onRetry,
@@ -84,9 +87,11 @@ export const ProductPriceFooter = React.memo(function ProductPriceFooter({
     ? retryLabel
     : buttonState === 'outOfStock'
       ? outOfStockLabel
-      : computedTotalPrice != null
-        ? `${addToCartLabel} · ${formatCurrency(computedTotalPrice)}`
-        : addToCartLabel
+      : priceLabel
+        ? `${addToCartLabel} · ${priceLabel}`
+        : computedTotalPrice != null
+          ? `${addToCartLabel} · ${formatCurrency(computedTotalPrice)}`
+          : addToCartLabel
 
   const bgColor = isDark ? colors.card.dark : colors.white.light
 

@@ -47,6 +47,10 @@ import { useSpecificMenuItem } from '@/hooks'
 import { usePrimaryColor } from '@/hooks/use-primary-color'
 import { useServicePackageUse } from '@/hooks/use-service-package-use'
 import { addWithCartKind } from '@/lib/cart-kind-guard'
+import {
+  packageVariantSlugs,
+  pickPackageVariant,
+} from '@/utils/service-package-order'
 import { useOrderFlowStore, useUserStore } from '@/stores'
 import { useProductDetailSelectionStore } from '@/stores/product-detail-selection.store'
 import { useTransientNavStore } from '@/stores/transient-nav.store'
@@ -178,14 +182,25 @@ function ProductDetailContent() {
         (Number.isFinite(promotionRaw) ? Math.max(0, promotionRaw) : 0),
     }
   }, [productId, name, basePrice, promotionValue, menuItem])
-  const variants = useMemo(() => menuItem?.product?.variants ?? [], [menuItem])
+  const allVariants = useMemo(
+    () => menuItem?.product?.variants ?? [],
+    [menuItem],
+  )
+  // Mở từ nguồn Gói: chỉ các size gói bao phủ. Gói chưa tải xong ⇒ chưa có
+  // size nào, để size ngoài gói không bao giờ được chọn dù chỉ một lần render.
+  const variants = useMemo(() => {
+    if (!isPackage) return allVariants
+    if (!pkg || !menuItem) return []
+    const allowed = packageVariantSlugs(pkg, menuItem.product.slug)
+    return allowed === null
+      ? allVariants
+      : allVariants.filter((v) => allowed.includes(v.slug))
+  }, [isPackage, pkg, menuItem, allVariants])
   const smallestVariant = useMemo(
-    () =>
-      variants.length > 0
-        ? variants.reduce((p, c) => (p.price < c.price ? p : c))
-        : null,
+    () => pickPackageVariant(variants, null) ?? null,
     [variants],
   )
+  const noPackageVariant = isPackage && !!menuItem && variants.length === 0
   const description = menuItem?.product?.description ?? ''
   // catalogSlug là derived value thuần túy — không cần state, dùng biến để tránh double render
   const catalogSlug = menuItem?.product?.catalog?.slug ?? ''
@@ -287,6 +302,7 @@ function ProductDetailContent() {
     const { selectedVariant: sv, quantity: qty, note: n } = detailState
     if (!sv) return
     if (!hasStock) return
+    if (noPackageVariant) return
     if (isPackage && !pkg) return
 
     // Read order-flow store at call time
@@ -353,6 +369,7 @@ function ProductDetailContent() {
     variants,
     smallestVariant,
     hasStock,
+    noPackageVariant,
     setSelection,
     t,
     router,
@@ -433,6 +450,7 @@ function ProductDetailContent() {
             name={product.name}
             basePrice={product.basePrice}
             promotionValue={product.promotionValue}
+            priceLabel={isPackage ? t('menu.inPackage') : undefined}
             description={description}
             isTopSell={menuItem?.product?.isTopSell ?? false}
             isNew={menuItem?.product?.isNew ?? false}
@@ -481,7 +499,8 @@ function ProductDetailContent() {
         retryLabel={t('menu.retry')}
         isLoaded={!!menuItem}
         isError={isMenuItemError}
-        hasStock={hasStock}
+        hasStock={hasStock && !noPackageVariant}
+        priceLabel={isPackage ? t('menu.inPackage') : undefined}
         isLimit={isLimit}
         isLocked={isLocked}
         currentStock={currentStock}
