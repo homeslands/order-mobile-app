@@ -449,6 +449,7 @@
       "expired": "Your package has expired",
       "outOfQuantity": "Your package has no drinks left",
       "dailyLimitReached": "You've used all of your package's drinks for today",
+      "dailyLimit": "Only {{count}} package drinks left for today",
       "emptyOrder": "The order has no items",
       "itemNotInPackage": "Some items are not in the package",
       "orderHasVoucher": "Package orders cannot use a voucher",

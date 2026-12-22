@@ -23,11 +23,14 @@ import { useCatalogMenuPages } from '@/hooks/use-catalog-menu-pages'
 import { useEntryFetchGate } from '@/hooks/use-entry-fetch-gate'
 import { useMenuScreenState } from '@/hooks/use-menu-screen-state'
 import { MENU_CATALOG_BATCH, menuRequestForFilter } from '@/lib/menu-queries'
+import { addWithCartKind, buildPackageOrderItem } from '@/lib/cart-kind-guard'
+import { useServicePackageUse } from '@/hooks/use-service-package-use'
 import { prefetchThumbnails } from '@/lib/image/on-device-resize'
 import { THUMBNAIL_AHEAD_MAX } from '@/lib/image/resize-config'
 import { usePrimaryColor } from '@/hooks/use-primary-color'
 import { useOrderFlowStore, useUserStore } from '@/stores'
 import { useLoginSheetStore } from '@/stores/login-sheet.store'
+import { useMenuSourceStore } from '@/stores/menu-source.store'
 import { useSetMenuFilter } from '@/stores/selectors'
 import { useTransientNavStore } from '@/stores/transient-nav.store'
 import type { ISpecificMenuRequest } from '@/types'
@@ -130,6 +133,7 @@ export default function MenuPage() {
     useMenuScreenState()
   const setMenuFilter = useSetMenuFilter()
   const bottomPadding = useTabBarBottomPadding()
+  const { pkg } = useServicePackageUse()
   const [imagePhaseCount, setImagePhaseCount] = useState(0)
 
   // ── Order flow store bridge (read via getState to avoid re-render deps) ──
@@ -560,42 +564,59 @@ export default function MenuPage() {
       }
 
       const mi = displayItem.menuItem
-      const variants = mi.product?.variants ?? []
-      const cheapestVariant = displayItem.cheapestVariant
+      const isPackage = useMenuSourceStore.getState().source === 'package'
+      let orderItem: IOrderItem
+      if (isPackage) {
+        // Nguồn "Gói": size theo gói thay cho size rẻ nhất của menu.
+        const built = pkg ? buildPackageOrderItem(mi, pkg) : null
+        if (!built) return
+        orderItem = built
+      } else {
+        const variants = mi.product?.variants ?? []
+        const cheapestVariant = displayItem.cheapestVariant
 
-      if (!cheapestVariant) return
+        if (!cheapestVariant) return
 
-      const orderItem: IOrderItem = {
-        id: `item_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`,
-        slug: mi.product?.slug || '',
-        image: mi.product?.image || '',
-        name: mi.product?.name || '',
-        quantity: 1,
-        size: cheapestVariant.size?.name || '',
-        allVariants: variants,
-        variant: cheapestVariant,
-        originalPrice: cheapestVariant.price,
-        productSlug: mi.product?.slug || '',
-        description: mi.product?.description || '',
-        isLimit: mi.product?.isLimit || false,
-        isGift: mi.product?.isGift || false,
-        promotion: mi.promotion ? mi.promotion : null,
-        promotionValue: mi.promotion ? mi.promotion.value : 0,
-        note: '',
+        orderItem = {
+          id: `item_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`,
+          slug: mi.product?.slug || '',
+          image: mi.product?.image || '',
+          name: mi.product?.name || '',
+          quantity: 1,
+          size: cheapestVariant.size?.name || '',
+          allVariants: variants,
+          variant: cheapestVariant,
+          originalPrice: cheapestVariant.price,
+          productSlug: mi.product?.slug || '',
+          description: mi.product?.description || '',
+          isLimit: mi.product?.isLimit || false,
+          isGift: mi.product?.isGift || false,
+          promotion: mi.promotion ? mi.promotion : null,
+          promotionValue: mi.promotion ? mi.promotion.value : 0,
+          note: '',
+        }
       }
 
-      store.addOrderingItem(orderItem)
-      // Nút + thêm size rẻ nhất — báo rõ size để khách không bất ngờ ở giỏ.
-      showToast(
-        orderItem.size
-          ? t('menu.addedToCartWithSize', {
-              name: displayItem.name,
-              size: orderItem.size,
-            })
-          : t('menu.addedToCart', { name: displayItem.name }),
-      )
+      addWithCartKind({
+        kind: isPackage ? 'package' : 'regular',
+        packageSlug: pkg?.slug,
+        remainingToday: pkg?.remainingToday,
+        quantity: orderItem.quantity,
+        add: () => {
+          useOrderFlowStore.getState().addOrderingItem(orderItem)
+          // Nút + thêm size rẻ nhất — báo rõ size để khách không bất ngờ ở giỏ.
+          showToast(
+            orderItem.size
+              ? t('menu.addedToCartWithSize', {
+                  name: displayItem.name,
+                  size: orderItem.size,
+                })
+              : t('menu.addedToCart', { name: displayItem.name }),
+          )
+        },
+      })
     },
-    [t],
+    [t, pkg],
   )
 
   // Nền xám, mỗi món một thẻ trắng. Tiêu đề nhóm dính dùng nền xám đặc để che

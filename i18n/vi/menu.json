@@ -113,6 +113,14 @@
     "searchNotFound": "Không tìm thấy \"{{keyword}}\"",
     "addedToCart": "Đã thêm {{name}} vào giỏ hàng",
     "addedToCartWithSize": "Đã thêm {{name}} (size {{size}}) vào giỏ hàng",
+    "cartKindConflict": {
+      "regularTitle": "Giỏ đang có món thường",
+      "regularBody": "Đơn trả bằng gói chỉ được có món trong gói. Xoá {{count}} món thường trong giỏ để thêm món này?",
+      "packageTitle": "Giỏ đang đặt bằng gói",
+      "packageBody": "Món thường không đặt chung đơn với món trong gói. Xoá {{count}} ly gói trong giỏ để thêm món này?",
+      "keep": "Giữ giỏ",
+      "clearAndAdd": "Xoá giỏ và thêm"
+    },
     "addToCartA11y": "Thêm {{name}} vào giỏ hàng",
     "loadError": "Không tải được thực đơn",
     "retry": "Thử lại",

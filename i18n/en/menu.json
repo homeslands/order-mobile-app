@@ -113,6 +113,14 @@
     "searchNotFound": "No results for \"{{keyword}}\"",
     "addedToCart": "Added {{name}} to cart",
     "addedToCartWithSize": "Added {{name}} (size {{size}}) to cart",
+    "cartKindConflict": {
+      "regularTitle": "Your cart has regular items",
+      "regularBody": "A package order can only include items from your package. Remove {{count}} regular items from the cart to add this one?",
+      "packageTitle": "Your cart is a package order",
+      "packageBody": "Regular items can't be ordered together with package items. Remove {{count}} package drinks from the cart to add this one?",
+      "keep": "Keep cart",
+      "clearAndAdd": "Clear cart and add"
+    },
     "addToCartA11y": "Add {{name}} to cart",
     "loadError": "Couldn't load the menu",
     "retry": "Retry",

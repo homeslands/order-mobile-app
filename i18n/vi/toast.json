@@ -449,6 +449,7 @@
       "expired": "Gói của bạn đã hết hạn",
       "outOfQuantity": "Gói của bạn đã hết ly",
       "dailyLimitReached": "Hôm nay bạn đã dùng đủ số ly của gói",
+      "dailyLimit": "Hôm nay gói chỉ còn {{count}} ly",
       "emptyOrder": "Đơn chưa có món nào",
       "itemNotInPackage": "Có món không thuộc gói",
       "orderHasVoucher": "Đơn trả bằng gói không áp dụng voucher",
