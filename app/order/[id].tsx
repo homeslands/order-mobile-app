@@ -37,6 +37,10 @@ import {
   showToast,
 } from '@/utils'
 import { formatPointQrPayer } from '@/utils/point-payment-qr'
+import {
+  isPackageInvoice,
+  packageOrderTotals,
+} from '@/utils/service-package-order'
 
 import { InvoiceSection } from '@/app/payment/payment-invoice-section'
 import { PaymentProductItem } from '@/app/payment/payment-product-item'
@@ -206,6 +210,13 @@ function OrderDetailContent() {
           : order.payment.paymentMethod === PaymentMethod.SERVICE_PACKAGE
             ? t('paymentMethod.servicePackage', 'Trả bằng gói')
             : t('paymentMethod.creditCard', 'Thẻ tín dụng')
+  const packageTotals = useMemo(
+    () =>
+      order && isPackageInvoice(order)
+        ? packageOrderTotals(orderItems ?? [])
+        : null,
+    [order, orderItems],
+  )
   const paymentStatusLabel = order?.payment
     ? getPaymentStatusLabel(order.payment.statusCode)
     : ''
@@ -585,13 +596,38 @@ function OrderDetailContent() {
               <View style={ds.receiptBody}>
                 {/* Tiền: tạm tính, giảm trừ (cùng một màu), phí → tổng nổi bật */}
                 <ReceiptRow
-                  label={t('order.subTotal', 'Tổng tiền hàng')}
+                  label={
+                    packageTotals
+                      ? t('order.total', 'Tổng tiền hàng')
+                      : t('order.subTotal', 'Tổng tiền hàng')
+                  }
                   value={formatCurrency(
-                    cartTotals?.subTotalBeforeDiscount || 0,
+                    packageTotals
+                      ? packageTotals.listTotal
+                      : cartTotals?.subTotalBeforeDiscount || 0,
                   )}
                   isDark={isDark}
                 />
-                {(cartTotals?.promotionDiscount ?? 0) > 0 && (
+                {packageTotals && (
+                  <>
+                    <ReceiptRow
+                      label={t('order.packageDiscount', 'Giảm giá gói')}
+                      value={`-${formatCurrency(packageTotals.packageDiscount)}`}
+                      valueColor={discountColor}
+                      isDark={isDark}
+                    />
+                    <ReceiptRow
+                      label={t(
+                        'order.packagePrepaid',
+                        'Trả bằng gói (đã trả trước)',
+                      )}
+                      value={`-${formatCurrency(packageTotals.prepaid)}`}
+                      valueColor={discountColor}
+                      isDark={isDark}
+                    />
+                  </>
+                )}
+                {!packageTotals && (cartTotals?.promotionDiscount ?? 0) > 0 && (
                   <ReceiptRow
                     label={t('order.discount', 'Khuyến mãi')}
                     value={`-${formatCurrency(cartTotals?.promotionDiscount || 0)}`}
@@ -649,7 +685,9 @@ function OrderDetailContent() {
                         { color: isDark ? colors.gray[50] : colors.gray[900] },
                       ]}
                     >
-                      {t('order.totalPayment', 'Tổng thanh toán')}
+                      {packageTotals
+                        ? t('order.paidAmount', 'Đã trả')
+                        : t('order.totalPayment', 'Tổng thanh toán')}
                     </Text>
                     <Text
                       style={[
@@ -661,7 +699,9 @@ function OrderDetailContent() {
                     </Text>
                   </View>
                   <Text style={[ds.totalPrice, { color: primaryColor }]}>
-                    {formatCurrency(order.subtotal || 0)}
+                    {formatCurrency(
+                      packageTotals ? packageTotals.due : order.subtotal || 0,
+                    )}
                   </Text>
                 </View>
 

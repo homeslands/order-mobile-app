@@ -19,6 +19,7 @@ import {
 } from '@/lib/order-history-status'
 import type { IOrder } from '@/types'
 import { getProductImageUrl, IMAGE_PRESET } from '@/utils/product-image-url'
+import { isPackageInvoice } from '@/utils/service-package-order'
 
 const MAX_THUMBS = 4
 const THUMB = 44
@@ -28,6 +29,7 @@ export type OrderHistoryCardLabels = {
   status: Record<OrderHistoryStatus, string>
   itemCount: (n: number) => string
   total: string
+  servicePackage: string
   formatPrice: (n: number) => string
 }
 
@@ -91,6 +93,7 @@ export const OrderHistoryCard = memo(function OrderHistoryCard({
   const status = getOrderHistoryStatus(order)
   const muted = isDark ? colors.gray[400] : colors.gray[500]
   const strong = isDark ? colors.gray[50] : colors.gray[900]
+  const byPackage = isPackageInvoice(order)
   const typeLabel = labels.type[order.type] ?? ''
 
   return (
@@ -154,9 +157,11 @@ export const OrderHistoryCard = memo(function OrderHistoryCard({
           {labels.itemCount(view.qty)}
         </Text>
         <View style={s.totalRow}>
-          <Text style={[s.totalLabel, { color: muted }]}>{labels.total}</Text>
+          <Text style={[s.totalLabel, { color: muted }]}>
+            {byPackage ? labels.servicePackage : labels.total}
+          </Text>
           <Text style={[s.totalValue, { color: primaryColor }]}>
-            {labels.formatPrice(order.subtotal ?? 0)}
+            {labels.formatPrice(byPackage ? 0 : (order.subtotal ?? 0))}
           </Text>
         </View>
       </View>

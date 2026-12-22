@@ -1,6 +1,7 @@
 import { PaymentMethod } from '@/constants/payment.constant'
 import { ServicePackageStatus } from '@/constants/service-package.constant'
 import { OrderStatus, OrderTypeEnum } from '@/types/dish.type'
+import { getOrderHistoryStatus } from '@/lib/order-history-status'
 import type { IOrder, IOrderDetail, IOrderItem } from '@/types/dish.type'
 import type { IProductVariant } from '@/types/product.type'
 import type { ICustomerServicePackage } from '@/types/service-package.type'
@@ -95,6 +96,18 @@ export const getPackagePayBlocker = (
 
 export const isPaidByPackage = (order: Pick<IOrder, 'payment'>): boolean =>
   order.payment?.paymentMethod === PaymentMethod.SERVICE_PACKAGE
+
+/**
+ * Hiện đơn như hoá đơn trả bằng gói (0đ): chỉ khi đơn đã thanh toán — đơn
+ * chờ có phương thức gói là lần trả hỏng, giữ cách hiện thường.
+ */
+export const isPackageInvoice = (
+  order: Pick<IOrder, 'payment' | 'status'>,
+): boolean => {
+  if (!isPaidByPackage(order)) return false
+  const status = getOrderHistoryStatus(order)
+  return status === 'paid' || status === 'completed'
+}
 
 const totals = (listTotal: number, prepaid: number): PackageTotals => ({
   listTotal,

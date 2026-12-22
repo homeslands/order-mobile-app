@@ -107,3 +107,24 @@ it('lỗi tải: báo lỗi + Thử lại', () => {
   fireEvent.press(screen.getByText('Thử lại'))
   expect(mockRefetch).toHaveBeenCalled()
 })
+
+it('đơn đã trả bằng gói: 0 đ + nhãn "Trả bằng gói"; đơn chờ có phương thức gói giữ như thường', () => {
+  mockHistory.mockReturnValue(
+    ok([
+      order('o1', {
+        subtotal: 15800,
+        payment: { paymentMethod: 'service-package', statusCode: 'completed' },
+      }),
+      order('o2', {
+        status: 'pending',
+        payment: { paymentMethod: 'service-package', statusCode: 'pending' },
+      }),
+    ]),
+  )
+  render(<RecentOrders ready />)
+  expect(screen.getByText('0 đ')).toBeTruthy()
+  expect(screen.getByText('Đã thanh toán · Trả bằng gói')).toBeTruthy()
+  expect(screen.queryByText('15.800 đ')).toBeNull()
+  expect(screen.getByText('45.000 đ')).toBeTruthy()
+  expect(screen.getByText('Chưa thanh toán')).toBeTruthy()
+})

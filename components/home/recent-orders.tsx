@@ -31,6 +31,7 @@ import { getOrderHistoryStatus } from '@/lib/order-history-status'
 import { useUserStore } from '@/stores'
 import type { IOrder } from '@/types'
 import { formatCurrency } from '@/utils/format'
+import { isPackageInvoice } from '@/utils/service-package-order'
 
 const MAX_ROWS = 3
 
@@ -105,6 +106,7 @@ export const RecentOrders = memo(function RecentOrders({
     if (!orders) return undefined
     return orders.slice(0, MAX_ROWS).map((order) => {
       const status = getOrderHistoryStatus(order)
+      const byPackage = isPackageInvoice(order)
       const color = orderStatusBg(status)
       const typeKey = TYPE_LABEL_KEY[order.type]
       const when = dayjs(order.createdAt)
@@ -119,10 +121,12 @@ export const RecentOrders = memo(function RecentOrders({
         Icon: TYPE_ICON[order.type] ?? ShoppingBag,
         title: itemNames(order) || t('recentOrders.untitled'),
         subtitle,
-        value: formatCurrency(order.subtotal ?? 0),
+        value: formatCurrency(byPackage ? 0 : (order.subtotal ?? 0)),
         // Tổng tiền màu chữ thường — màu là của trạng thái
         valueColor: isDark ? colors.foreground.dark : colors.foreground.light,
-        caption: tMenu(`order.${status}`),
+        caption: byPackage
+          ? `${tMenu(`order.${status}`)} · ${tMenu('paymentMethod.servicePackage')}`
+          : tMenu(`order.${status}`),
         captionColor: color,
         onPress: () => openOrder(order.slug),
       }
