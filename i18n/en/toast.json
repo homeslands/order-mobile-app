@@ -442,6 +442,7 @@
     "pointQrCreateFailed": "Couldn't create the coin payment code",
     "pointQrInvalid": "Invalid QR code",
     "pointQrMismatch": "QR code doesn't match the order",
-    "updateProfileNetwork": "No connection, please try again"
+    "updateProfileNetwork": "No connection, please try again",
+    "servicePackageNotFound": "Package not found"
   }
 }

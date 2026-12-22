@@ -442,6 +442,7 @@
     "pointQrCreateFailed": "Không tạo được mã thanh toán xu",
     "pointQrInvalid": "Mã QR không hợp lệ",
     "pointQrMismatch": "Mã QR không khớp với đơn",
-    "updateProfileNetwork": "Không có kết nối, vui lòng thử lại"
+    "updateProfileNetwork": "Không có kết nối, vui lòng thử lại",
+    "servicePackageNotFound": "Không tìm thấy gói của bạn"
   }
 }

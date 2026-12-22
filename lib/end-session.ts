@@ -34,6 +34,7 @@ export const USER_SCOPED_QUERY_KEYS: readonly QueryKey[] = [
   ['profile'],
   [QUERYKEY.loyaltyPoints],
   [QUERYKEY.pointTransactions],
+  [QUERYKEY.servicePackages],
   [QUERYKEY.cardOrder],
   [QUERYKEY.userGiftCards],
   [QUERYKEY.giftCardDetail],

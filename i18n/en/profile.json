@@ -526,6 +526,34 @@
       "addressPlaceholder": "Street, ward, district"
     },
     "giftCardCodes": "Purchased codes",
-    "giftCardOrders": "Card orders"
+    "giftCardOrders": "Card orders",
+    "servicePackage": {
+      "title": "My packages",
+      "activeTitle": "Current package",
+      "pastTitle": "Past packages",
+      "remaining": "/ {{total}} drinks left",
+      "todayLeft": "Left today",
+      "todayLeftValue": "{{left}}/{{limit}} drinks",
+      "validUntil": "Valid until",
+      "validUntilValue": "End of {{date}}",
+      "daysLeft_one": "{{count}} day left",
+      "daysLeft_other": "{{count}} days left",
+      "unitPrice": "Price per drink",
+      "appliesTo": "Applies to",
+      "usedOfTotal": "{{used}}/{{total}} drinks",
+      "usageNumber": "Drink {{number}}/{{total}}",
+      "drink": "Drink",
+      "usageHistory": "Usage history",
+      "emptyTitle": "You have no packages yet",
+      "emptyHint": "Packages are sold at the counter — ask our staff when you visit.",
+      "noUsageTitle": "No drinks used yet",
+      "noUsageHint": "Each drink you use from the package shows up here.",
+      "notFound": "Package not found",
+      "status": {
+        "active": "Active",
+        "expired": "Expired",
+        "usedUp": "Used up"
+      }
+    }
   }
 }

@@ -323,6 +323,8 @@ const errorCodes: { [key: number]: string } = {
   159704: 'toast.policyValueMustBeInteger',
   158006: 'toast.cardPointAlreadyExists',
   158007: 'toast.cardTitleAlreadyExists',
+  // Gói (service package): gói không có hoặc của khách khác
+  161210: 'toast.servicePackageNotFound',
 }
 
 /**

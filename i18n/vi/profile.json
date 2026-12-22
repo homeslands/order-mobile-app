@@ -525,6 +525,33 @@
       "addressPlaceholder": "Số nhà, đường, phường, quận"
     },
     "giftCardCodes": "Mã thẻ đã mua",
-    "giftCardOrders": "Đơn mua thẻ"
+    "giftCardOrders": "Đơn mua thẻ",
+    "servicePackage": {
+      "title": "Gói của tôi",
+      "activeTitle": "Gói đang dùng",
+      "pastTitle": "Gói trước đây",
+      "remaining": "/ {{total}} ly còn lại",
+      "todayLeft": "Hôm nay còn dùng",
+      "todayLeftValue": "{{left}}/{{limit}} ly",
+      "validUntil": "Hạn dùng",
+      "validUntilValue": "Đến hết {{date}}",
+      "daysLeft": "còn {{count}} ngày",
+      "unitPrice": "Giá mỗi ly",
+      "appliesTo": "Áp dụng cho",
+      "usedOfTotal": "{{used}}/{{total}} ly",
+      "usageNumber": "Ly {{number}}/{{total}}",
+      "drink": "Đồ uống",
+      "usageHistory": "Lịch sử dùng",
+      "emptyTitle": "Bạn chưa có gói nào",
+      "emptyHint": "Gói được bán tại quầy — hỏi nhân viên khi đến cửa hàng.",
+      "noUsageTitle": "Chưa dùng ly nào",
+      "noUsageHint": "Mỗi ly dùng từ gói sẽ hiện ở đây.",
+      "notFound": "Không tìm thấy gói này",
+      "status": {
+        "active": "Đang dùng",
+        "expired": "Hết hạn",
+        "usedUp": "Đã dùng hết"
+      }
+    }
   }
 }
