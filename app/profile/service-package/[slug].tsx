@@ -236,7 +236,7 @@ export default function ServicePackageDetailScreen() {
 
   return (
     <View style={[s.container, { backgroundColor: bg }]}>
-      <FloatingHeader title={pkg?.name ?? t('profile.servicePackage.title')} />
+      <FloatingHeader title={t('profile.servicePackage.detailTitle')} />
       {content}
     </View>
   )

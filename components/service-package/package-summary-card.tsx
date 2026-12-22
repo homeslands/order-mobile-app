@@ -54,15 +54,13 @@ export const PackageSummaryCard = memo(function PackageSummaryCard({
     [pkg.items],
   )
 
+  // Ngày dùng cuối (endAt là 00:00 ngày sau): "08/01/2027 · còn 17 ngày"
+  const lastDay = lastUsableDay(pkg.endAt).format(SERVICE_PACKAGE_DATE)
   const validValue = isActive
-    ? `${t('profile.servicePackage.validUntilValue', {
-        date: lastUsableDay(pkg.endAt).format(SERVICE_PACKAGE_DATE),
-      })} · ${t('profile.servicePackage.daysLeft', {
+    ? `${lastDay} · ${t('profile.servicePackage.daysLeft', {
         count: daysLeft(pkg.endAt),
       })}`
-    : t('profile.servicePackage.validUntilValue', {
-        date: lastUsableDay(pkg.endAt).format(SERVICE_PACKAGE_DATE),
-      })
+    : lastDay
 
   const body = (
     <>
@@ -154,15 +152,17 @@ export const PackageSummaryCard = memo(function PackageSummaryCard({
       borderWidth: isDark ? 1 : 0,
     },
   ]
+  const surfaceID = testID ? `${testID}-surface` : undefined
 
+  // Không đưa style dạng hàm cho Pressable: NativeWind bỏ cả style đó (thẻ mất
+  // nền, đệm, khoảng cách). Nền nằm ở View con, độ mờ khi bấm qua children.
   return onPress ? (
-    <Pressable
-      testID={testID}
-      onPress={onPress}
-      accessibilityRole="button"
-      style={({ pressed }) => [cardStyle, pressed && s.pressed]}
-    >
-      {body}
+    <Pressable testID={testID} onPress={onPress} accessibilityRole="button">
+      {({ pressed }) => (
+        <View testID={surfaceID} style={[cardStyle, pressed && s.pressed]}>
+          {body}
+        </View>
+      )}
     </Pressable>
   ) : (
     <View testID={testID} style={cardStyle}>

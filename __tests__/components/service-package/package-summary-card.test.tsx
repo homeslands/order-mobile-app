@@ -79,9 +79,7 @@ it('gói đang dùng: còn / tổng, hôm nay còn, hạn dùng, giá mỗi ly, 
     ),
   ).toBeTruthy()
   // Ngày dùng cuối 08/01 (endAt là 00:00 ngày 09/01)
-  expect(
-    screen.getByText(/validUntilValue\{"date":"08\/01\/2027"\}/),
-  ).toBeTruthy()
+  expect(screen.getByText(/^08\/01\/2027 · /)).toBeTruthy()
   expect(screen.getByText('7.000 đ')).toBeTruthy()
   expect(screen.getAllByText('Cà phê sữa · M')).toHaveLength(1)
   expect(screen.getByText('Trà đào')).toBeTruthy()
@@ -101,6 +99,7 @@ it('gói hết hạn: không có dòng "hôm nay còn", không đếm ngày còn
   )
   expect(screen.queryByText('profile.servicePackage.todayLeft')).toBeNull()
   expect(screen.queryByText(/daysLeft/)).toBeNull()
+  expect(screen.getByText('08/01/2027')).toBeTruthy()
   expect(screen.getByText('profile.servicePackage.status.expired')).toBeTruthy()
 })
 
@@ -116,4 +115,23 @@ it('có onPress thì cả thẻ bấm được', () => {
   )
   fireEvent.press(screen.getByTestId('card'))
   expect(onPress).toHaveBeenCalled()
+})
+
+// NativeWind bỏ cả style khi Pressable nhận style dạng hàm: thẻ mất nền trắng,
+// đệm và khoảng cách (thấy trên iPhone). Nền phải nằm ở View thường.
+it('thẻ bấm được vẫn giữ nền thẻ trên một View thường', () => {
+  render(
+    <PackageSummaryCard
+      pkg={pkg()}
+      isDark={false}
+      onPress={() => {}}
+      testID="card"
+    />,
+  )
+  expect(typeof screen.getByTestId('card').props.style).not.toBe('function')
+  const surface = StyleSheet.flatten(
+    screen.getByTestId('card-surface').props.style,
+  )
+  expect(surface.backgroundColor).toBe('#ffffff')
+  expect(surface.padding).toBe(16)
 })
