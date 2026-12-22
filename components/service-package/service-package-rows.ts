@@ -87,7 +87,7 @@ const capFirst = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s)
 
 /**
  * Dòng lịch sử, cùng dáng "Đơn hàng gần đây" ở Home: tên món gộp (×số
- * lượng), giờ · ngày · chi nhánh, tổng giá trị các ly và số ly "Ly x/N"
+ * lượng), giờ · ngày, tổng giá trị các ly và số ly "Ly x/N"
  * (nhiều ly: "Ly a–b/N"). Bấm mở đơn.
  */
 export function usageGroupToRow(
@@ -103,12 +103,7 @@ export function usageGroupToRow(
   const { usages } = group
   const latest = usages[0]
   const when = dayjs(latest.usedAt)
-  const subtitle = [
-    when.isValid() ? when.format(`HH:mm · ${DATE}`) : undefined,
-    latest.branch?.name,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  const subtitle = when.isValid() ? when.format(`HH:mm · ${DATE}`) : undefined
 
   // Đếm từng món theo thứ tự gặp: "Cà phê sữa · M ×2, Trà đào"
   const counts = new Map<string, number>()
@@ -139,7 +134,7 @@ export function usageGroupToRow(
     key: group.key,
     Icon: CupSoda,
     title: title || opts.t('profile.servicePackage.drink'),
-    subtitle: subtitle || undefined,
+    subtitle,
     value: formatCurrency(usages.reduce((sum, u) => sum + u.unitPrice, 0)),
     valueColor: opts.isDark ? colors.foreground.dark : colors.foreground.light,
     caption,
