@@ -97,11 +97,14 @@ export function buildPackageOrderItem(
   const product = menuItem.product
   if (!product?.slug) return null
   const variants = product.variants ?? []
-  const variant = pickPackageVariant(
-    variants,
-    packageVariantSlugs(pkg, product.slug),
-  )
+  const allowed = packageVariantSlugs(pkg, product.slug)
+  const variant = pickPackageVariant(variants, allowed)
   if (!variant) return null
+  // Chỉ giữ size trong gói: sheet đổi size ở giỏ đọc allVariants
+  const packageVariants =
+    allowed === null
+      ? variants
+      : variants.filter((v) => allowed.includes(v.slug))
 
   return {
     id: `item_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`,
@@ -110,7 +113,7 @@ export function buildPackageOrderItem(
     name: product.name || '',
     quantity: 1,
     size: variant.size?.name || '',
-    allVariants: variants,
+    allVariants: packageVariants,
     variant,
     originalPrice: variant.price,
     productSlug: product.slug,

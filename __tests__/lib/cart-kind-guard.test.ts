@@ -316,6 +316,20 @@ describe('buildPackageOrderItem', () => {
     expect(buildPackageOrderItem(menuItem, pkg)?.variant.slug).toBe('v-s')
   })
 
+  it('BP4 gói chỉ size M ⇒ allVariants chỉ còn size M', () => {
+    const pkg = pkgWith([
+      { slug: 'i1', product: { slug: 'p-1' }, variant: { slug: 'v-m' } },
+    ])
+    const r = buildPackageOrderItem(menuItem, pkg)
+    expect(r?.allVariants?.map((v) => v.slug)).toEqual(['v-m'])
+  })
+
+  it('BP5 gói không ghi size ⇒ allVariants giữ mọi size', () => {
+    const pkg = pkgWith([{ slug: 'i1', product: { slug: 'p-1' } }])
+    const r = buildPackageOrderItem(menuItem, pkg)
+    expect(r?.allVariants?.map((v) => v.slug)).toEqual(['v-s', 'v-m'])
+  })
+
   it('BP3 món không thuộc gói ⇒ null', () => {
     const pkg = pkgWith([{ slug: 'i1', product: { slug: 'p-2' } }])
     expect(buildPackageOrderItem(menuItem, pkg)).toBeNull()
