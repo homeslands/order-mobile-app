@@ -83,23 +83,27 @@ jest.mock('@/hooks', () => ({
   useCalculateDeliveryFee: () => ({ deliveryFee: 0 }),
 }))
 let mockPkg: Record<string, unknown> | undefined
+let mockUseLocked = false
 jest.mock('@/hooks/use-service-package-use', () => ({
   useServicePackageUse: () => ({
     pkg: mockPkg,
-    enabled: !!mockPkg,
-    useLocked: false,
+    enabled: !!mockPkg && !mockUseLocked,
+    useLocked: mockUseLocked,
   }),
 }))
 const mockPay = jest.fn()
 jest.mock('@/hooks/use-package-checkout', () => ({
   usePackageCheckout: () => ({ payWithPackage: mockPay, isPaying: false }),
 }))
+let mockTaskQueue: (() => void)[] | null = null
 const mockPush = jest.fn()
 jest.mock('@/lib/navigation/navigation-engine', () => ({
   navigateNative: { push: (to: unknown) => mockPush(to) },
 }))
 jest.mock('@/lib/navigation', () => ({
-  scheduleTransitionTask: (fn: () => void) => fn(),
+  // Đang chuyển màn ⇒ task xếp hàng (như transition-task-queue), không chạy ngay
+  scheduleTransitionTask: (fn: () => void) =>
+    mockTaskQueue ? mockTaskQueue.push(fn) : fn(),
 }))
 const mockToast = jest.fn()
 jest.mock('@/providers/toast-provider', () => ({
@@ -171,6 +175,8 @@ beforeAll(async () => {
 })
 
 beforeEach(() => {
+  mockTaskQueue = null
+  mockUseLocked = false
   jest.clearAllMocks()
   store().clearOrderingData()
   mockPkg = {
@@ -275,6 +281,60 @@ it('tạo đơn lỗi ⇒ giỏ giữ nguyên, không trả', async () => {
   expect(store().orderingData?.orderItems).toHaveLength(1)
   expect(store().orderingData?.servicePackageSlug).toBe('pk1')
   expect(onClose).toHaveBeenCalled()
+})
+
+it.each([
+  ['trả ok', true],
+  ['trả lỗi', false],
+])(
+  '%s nhưng task dọn giỏ còn chờ animation ⇒ bấm lại không tạo đơn thứ hai',
+  async (_label, paid) => {
+    packageCart()
+    mockTaskQueue = []
+    mockCreateAsync.mockResolvedValue({ result: { slug: 'o1' } })
+    mockPay.mockResolvedValue(paid)
+    renderSheet()
+
+    fireEvent.press(screen.getByText('Đặt và trả bằng gói'))
+    await flush()
+    expect(mockPay).toHaveBeenCalledTimes(1)
+    // Giỏ gói vẫn còn, sheet chưa đóng — nút vẫn phải khoá
+    expect(store().orderingData?.servicePackageSlug).toBe('pk1')
+    expect(onClose).not.toHaveBeenCalled()
+    fireEvent.press(screen.getByRole('button', { busy: true }))
+    await flush()
+    expect(mockCreateAsync).toHaveBeenCalledTimes(1)
+
+    // Hết animation ⇒ chạy task: dọn giỏ, đóng sheet, mở khoá
+    const tasks = mockTaskQueue
+    mockTaskQueue = null
+    await act(async () => {
+      tasks.forEach((fn) => fn())
+    })
+    expect(store().orderingData).toBeNull()
+    expect(onClose).toHaveBeenCalled()
+    expect(mockCreateAsync).toHaveBeenCalledTimes(1)
+    expect(mockPay).toHaveBeenCalledTimes(1)
+  },
+)
+
+it('cờ dùng gói khoá ⇒ không tạo đơn, toast 1010040, ẩn dòng "Trả bằng gói"', async () => {
+  packageCart()
+  mockUseLocked = true
+  renderSheet()
+
+  expect(screen.queryByText(/Thanh toán: Trả bằng gói/)).toBeNull()
+  fireEvent.press(screen.getByText('Đặt và trả bằng gói'))
+  await flush()
+
+  expect(mockCreateAsync).not.toHaveBeenCalled()
+  expect(mockCreate).not.toHaveBeenCalled()
+  expect(mockPay).not.toHaveBeenCalled()
+  expect(mockToast).toHaveBeenCalledWith(
+    'Tính năng dùng gói đang tạm khoá',
+    'error',
+  )
+  expect(store().orderingData?.servicePackageSlug).toBe('pk1')
 })
 
 it('bấm hai lần ⇒ tạo đơn một lần', async () => {

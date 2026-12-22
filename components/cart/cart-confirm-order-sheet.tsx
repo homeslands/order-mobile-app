@@ -97,7 +97,7 @@ export const ConfirmOrderSheet = memo(function ConfirmOrderSheet({
 
   // Giỏ gói: trả bằng gói của chính giỏ (gói khác / chưa tải ⇒ không có)
   const packageSlug = useCartPackageSlug()
-  const { pkg } = useServicePackageUse()
+  const { pkg, useLocked } = useServicePackageUse()
   const cartPkg = packageSlug && pkg?.slug === packageSlug ? pkg : undefined
   const { payWithPackage } = usePackageCheckout()
   // Đơn gói: tạo đơn rồi trả ngay — khoá suốt hai bước. Ref đồng bộ chặn lần
@@ -115,6 +115,11 @@ export const ConfirmOrderSheet = memo(function ConfirmOrderSheet({
       return
     }
     const isPackageCart = !!order.servicePackageSlug
+    // Cờ SERVICE_PACKAGE/USE khoá ⇒ không tạo đơn (BE sẽ từ chối trả 1010040)
+    if (isPackageCart && useLocked) {
+      showErrorToast(1010040)
+      return
+    }
     if (isPackageCart && !cartPkg) {
       showErrorToast(161210)
       return
@@ -149,7 +154,11 @@ export const ConfirmOrderSheet = memo(function ConfirmOrderSheet({
 
     // Sang màn thanh toán của đơn vừa tạo, dọn giỏ. Đơn gói trả lỗi cũng đi
     // đường này — toast lý do đã hiện nên không báo "đặt thành công" đè lên.
-    const openPayment = (orderSlug: string, announce: boolean) => {
+    const openPayment = (
+      orderSlug: string,
+      announce: boolean,
+      afterClose?: () => void,
+    ) => {
       queryClient.prefetchQuery({
         queryKey: ['order', orderSlug],
         queryFn: () => getOrderBySlug(orderSlug),
@@ -164,6 +173,7 @@ export const ConfirmOrderSheet = memo(function ConfirmOrderSheet({
         useOrderFlowStore.getState().clearOrderingData()
         clearUpdatingData()
         onClose()
+        afterClose?.()
         if (announce) showToast(tToast('toast.createOrderSuccess'))
       })
     }
@@ -192,19 +202,27 @@ export const ConfirmOrderSheet = memo(function ConfirmOrderSheet({
         0,
         cartPkg.remainingToday - countCups(order.orderItems),
       )
+      // Mở khoá chỉ sau khi giỏ đã dọn + sheet đã đóng: task dọn giỏ có thể
+      // phải chờ hết animation, lúc đó giỏ gói vẫn còn — mở sớm là bấm được
+      // lần nữa, ra đơn thứ hai trả bằng gói.
+      const release = () => {
+        packageBusyRef.current = false
+        setIsPackageBusy(false)
+      }
       packageBusyRef.current = true
       setIsPackageBusy(true)
       void (async () => {
+        let orderSlug: string
         try {
-          let orderSlug: string
-          try {
-            orderSlug = (await createOrderAsync(req)).result.slug
-          } catch (error) {
-            onError(error)
-            return
-          }
+          orderSlug = (await createOrderAsync(req)).result.slug
+        } catch (error) {
+          release()
+          onError(error)
+          return
+        }
+        try {
           if (!(await payWithPackage(orderSlug))) {
-            openPayment(orderSlug, false)
+            openPayment(orderSlug, false, release)
             return
           }
           navigateNative.push({
@@ -214,13 +232,14 @@ export const ConfirmOrderSheet = memo(function ConfirmOrderSheet({
           scheduleTransitionTask(() => {
             useOrderFlowStore.getState().clearOrderingData()
             onClose()
+            release()
             showToast(
               tToast('toast.servicePackage.orderPlaced', { count: cupsLeft }),
             )
           })
-        } finally {
-          packageBusyRef.current = false
-          setIsPackageBusy(false)
+        } catch {
+          // Lỗi ngoài dự kiến (điều hướng…) — đừng để nút khoá mãi
+          release()
         }
       })()
       return
@@ -241,6 +260,7 @@ export const ConfirmOrderSheet = memo(function ConfirmOrderSheet({
     createOrderAsync,
     createOrderWithoutLogin,
     cartPkg,
+    useLocked,
     payWithPackage,
     queryClient,
     onClose,
@@ -368,6 +388,7 @@ export const ConfirmOrderSheet = memo(function ConfirmOrderSheet({
         branchSlug={branchSlug}
         bottomInset={bottomInset}
         isPackageCart={!!packageSlug}
+        packageLocked={useLocked}
         pkg={cartPkg}
       />
     </BottomSheetModal>
@@ -385,6 +406,7 @@ const ConfirmOrderBody = memo(function ConfirmOrderBody({
   branchSlug,
   bottomInset,
   isPackageCart,
+  packageLocked,
   pkg,
 }: {
   isDark: boolean
@@ -393,6 +415,8 @@ const ConfirmOrderBody = memo(function ConfirmOrderBody({
   branchSlug: string | undefined
   bottomInset: number
   isPackageCart: boolean
+  /** Cờ dùng gói đang khoá ⇒ không hiện "Trả bằng gói" */
+  packageLocked: boolean
   /** Gói của giỏ gói — chưa tải / không khớp ⇒ undefined */
   pkg: ICustomerServicePackage | undefined
 }) {
@@ -534,7 +558,7 @@ const ConfirmOrderBody = memo(function ConfirmOrderBody({
               </Text>
             </View>
           ))}
-          {isPackageCart ? (
+          {isPackageCart && !packageLocked ? (
             <View
               style={[
                 s.infoRow,
