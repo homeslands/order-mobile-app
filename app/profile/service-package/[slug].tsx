@@ -3,7 +3,8 @@
  * Route: /profile/service-package/[slug]
  *
  * Layout:
- *   [Thẻ tóm tắt gói — đọc từ danh sách gói (đi từ Gói của tôi thì có sẵn)]
+ *   [Thẻ hội viên + khối giá / món — đọc từ danh sách gói (đi từ Gói của tôi
+ *    thì có sẵn)]
  *   [Lịch sử dùng — mỗi dòng một ly, tải thêm 20/trang; bấm mở đơn hàng]
  */
 import { FlashList, type ListRenderItem } from '@shopify/flash-list'
@@ -21,7 +22,10 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { FloatingHeader } from '@/components/navigation/floating-header'
-import { PackageSummaryCard } from '@/components/service-package/package-summary-card'
+import {
+  PackageInfoCard,
+  PackageSummaryCard,
+} from '@/components/service-package/package-summary-card'
 import { usageToRow } from '@/components/service-package/service-package-rows'
 import {
   QueryErrorState,
@@ -152,6 +156,7 @@ export default function ServicePackageDetailScreen() {
         <View>
           <View style={s.cardWrap}>
             <PackageSummaryCard pkg={pkg} isDark={isDark} />
+            <PackageInfoCard pkg={pkg} isDark={isDark} />
           </View>
           <ListTitle
             title={t('profile.servicePackage.usageHistory')}
@@ -244,7 +249,7 @@ export default function ServicePackageDetailScreen() {
 
 const s = StyleSheet.create({
   container: { flex: 1 },
-  cardWrap: { marginHorizontal: 16, marginBottom: 24 },
+  cardWrap: { marginHorizontal: 16, marginBottom: 24, gap: 12 },
   footer: { paddingVertical: 16 },
   emptyWrap: { paddingTop: 32, alignItems: 'center', gap: 10 },
   emptyTitle: { fontSize: 16, fontWeight: '700' },

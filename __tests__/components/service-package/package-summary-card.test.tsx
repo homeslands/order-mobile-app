@@ -1,9 +1,13 @@
-// Thẻ tóm tắt gói: số ly còn / tổng, thanh tiến độ, "hôm nay còn" chỉ ở gói
+// Thẻ gói kiểu thẻ hội viên (nền tối, vòng ly, logo Trend chìm, đường đục lỗ)
+// + khối trắng giá mỗi ly / món áp dụng. "Hôm nay" và số ngày còn chỉ ở gói
 // đang dùng, hạn dùng là ngày trước endAt, món trùng nhãn gộp làm một.
 import { fireEvent, render, screen } from '@testing-library/react-native'
-import { StyleSheet } from 'react-native'
+import { processColor, StyleSheet } from 'react-native'
 
-import { PackageSummaryCard } from '@/components/service-package/package-summary-card'
+import {
+  PackageInfoCard,
+  PackageSummaryCard,
+} from '@/components/service-package/package-summary-card'
 import { ServicePackageStatus } from '@/constants/service-package.constant'
 import type { ICustomerServicePackage } from '@/types'
 
@@ -16,6 +20,9 @@ jest.mock('@/components/ui/text', () => ({
   Text: require('react-native').Text,
 }))
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }))
+jest.mock('@/hooks/use-primary-color', () => ({
+  usePrimaryColor: () => '#F7A737',
+}))
 jest.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
   useTranslation: () => ({
@@ -66,7 +73,7 @@ const pkg = (over: Partial<ICustomerServicePackage> = {}) =>
     ...over,
   }) as ICustomerServicePackage
 
-it('gói đang dùng: còn / tổng, hôm nay còn, hạn dùng, giá mỗi ly, món gộp trùng', () => {
+it('gói đang dùng: số ly còn, vòng ly, hôm nay, hạn dùng, số ngày còn', () => {
   render(<PackageSummaryCard pkg={pkg()} isDark={false} testID="card" />)
   expect(screen.getByText('30')).toBeTruthy()
   expect(
@@ -79,18 +86,23 @@ it('gói đang dùng: còn / tổng, hôm nay còn, hạn dùng, giá mỗi ly, 
     ),
   ).toBeTruthy()
   // Ngày dùng cuối 08/01 (endAt là 00:00 ngày 09/01)
-  expect(screen.getByText(/^08\/01\/2027 · /)).toBeTruthy()
-  expect(screen.getByText('7.000 đ')).toBeTruthy()
-  expect(screen.getAllByText('Cà phê sữa · M')).toHaveLength(1)
-  expect(screen.getByText('Trà đào')).toBeTruthy()
+  expect(screen.getByText('08/01/2027')).toBeTruthy()
+  expect(screen.getByText(/^profile\.servicePackage\.daysLeft/)).toBeTruthy()
   expect(screen.getByText('profile.servicePackage.status.active')).toBeTruthy()
-  const width = StyleSheet.flatten(
-    screen.getByTestId('card-progress').props.style,
-  ).width
-  expect(width).toBe('75%')
+  // Vòng: còn 30/40 → nét vẽ phủ 75% chu vi
+  const ring = screen.getByTestId('card-ring')
+  const c = 2 * Math.PI * 44 // vòng 96px, nét 8px
+  expect(Number(ring.props.strokeDashoffset)).toBeCloseTo(c * 0.25, 1)
 })
 
-it('gói hết hạn: không có dòng "hôm nay còn", không đếm ngày còn lại', () => {
+it('thẻ có logo Trend chìm, tô trắng', () => {
+  render(<PackageSummaryCard pkg={pkg()} isDark={false} testID="card" />)
+  expect(screen.getByTestId('card-logo').props.tintColor).toBe(
+    processColor('#ffffff'),
+  )
+})
+
+it('gói hết hạn: không có "hôm nay", không đếm ngày còn, hiện đã dùng', () => {
   render(
     <PackageSummaryCard
       pkg={pkg({ status: ServicePackageStatus.EXPIRED, remainingToday: 0 })}
@@ -100,6 +112,11 @@ it('gói hết hạn: không có dòng "hôm nay còn", không đếm ngày còn
   expect(screen.queryByText('profile.servicePackage.todayLeft')).toBeNull()
   expect(screen.queryByText(/daysLeft/)).toBeNull()
   expect(screen.getByText('08/01/2027')).toBeTruthy()
+  expect(
+    screen.getByText(
+      'profile.servicePackage.usedOfTotal{"used":10,"total":40}',
+    ),
+  ).toBeTruthy()
   expect(screen.getByText('profile.servicePackage.status.expired')).toBeTruthy()
 })
 
@@ -117,7 +134,7 @@ it('có onPress thì cả thẻ bấm được', () => {
   expect(onPress).toHaveBeenCalled()
 })
 
-// NativeWind bỏ cả style khi Pressable nhận style dạng hàm: thẻ mất nền trắng,
+// NativeWind bỏ cả style khi Pressable nhận style dạng hàm: thẻ mất nền,
 // đệm và khoảng cách (thấy trên iPhone). Nền phải nằm ở View thường.
 it('thẻ bấm được vẫn giữ nền thẻ trên một View thường', () => {
   render(
@@ -132,6 +149,26 @@ it('thẻ bấm được vẫn giữ nền thẻ trên một View thường', ()
   const surface = StyleSheet.flatten(
     screen.getByTestId('card-surface').props.style,
   )
-  expect(surface.backgroundColor).toBe('#ffffff')
-  expect(surface.padding).toBe(16)
+  expect(surface.backgroundColor).toBe('#1c1c1e')
+})
+
+it('khối thông tin: giá mỗi ly, món gộp trùng, dòng lịch sử khi có onHistoryPress', () => {
+  const onHistoryPress = jest.fn()
+  render(
+    <PackageInfoCard
+      pkg={pkg()}
+      isDark={false}
+      onHistoryPress={onHistoryPress}
+    />,
+  )
+  expect(screen.getByText('7.000 đ')).toBeTruthy()
+  expect(screen.getAllByText('Cà phê sữa · M')).toHaveLength(1)
+  expect(screen.getByText('Trà đào')).toBeTruthy()
+  fireEvent.press(screen.getByText('profile.servicePackage.usageHistory'))
+  expect(onHistoryPress).toHaveBeenCalled()
+})
+
+it('khối thông tin không có onHistoryPress thì không có dòng lịch sử', () => {
+  render(<PackageInfoCard pkg={pkg()} isDark={false} />)
+  expect(screen.queryByText('profile.servicePackage.usageHistory')).toBeNull()
 })

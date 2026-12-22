@@ -3,7 +3,7 @@
  * Route: /profile/service-packages
  *
  * Layout:
- *   [Gói đang dùng — thẻ tóm tắt, bấm sang chi tiết]
+ *   [Gói đang dùng — thẻ hội viên + khối giá / món / lịch sử, bấm sang chi tiết]
  *   [Gói trước đây — dòng nhóm kiểu iOS (hết hạn / dùng hết)]
  * Gói mua tại quầy, app chỉ xem. Danh sách tải một lần (vài gói mỗi năm).
  */
@@ -16,7 +16,10 @@ import { RefreshControl, StyleSheet, useColorScheme, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { FloatingHeader } from '@/components/navigation/floating-header'
-import { PackageSummaryCard } from '@/components/service-package/package-summary-card'
+import {
+  PackageInfoCard,
+  PackageSummaryCard,
+} from '@/components/service-package/package-summary-card'
 import { packageToRow } from '@/components/service-package/service-package-rows'
 import {
   QueryErrorState,
@@ -140,6 +143,11 @@ export default function ServicePackagesScreen() {
                 onPress={openActive}
                 testID="service-package-active"
               />
+              <PackageInfoCard
+                pkg={active}
+                isDark={isDark}
+                onHistoryPress={openActive}
+              />
             </View>
           </View>
         )}
@@ -208,7 +216,7 @@ const s = StyleSheet.create({
   container: { flex: 1 },
   header: { gap: 4 },
   section: { marginBottom: 20 },
-  cardWrap: { marginHorizontal: 16 },
+  cardWrap: { marginHorizontal: 16, gap: 12 },
   emptyWrap: { paddingTop: 48, alignItems: 'center', gap: 10 },
   emptyTitle: { fontSize: 16, fontWeight: '700' },
   emptyHint: {
