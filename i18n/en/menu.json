@@ -219,7 +219,7 @@
     "enterDeliveryAddress": "Enter delivery address",
     "confirmOrder": "Confirm order",
     "packageLabel": "Package",
-    "payByPackage": "Paid with package",
+    "payByPackage": "Pay with package",
     "packageCupsToday": "{{used}}/{{total}} drinks today",
     "packagePaymentLine": "Payment: Pay with package {{name}}",
     "packageDiscount": "Package discount",

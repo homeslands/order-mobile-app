@@ -16,6 +16,7 @@ import type { CartDisplayItem } from '@/components/cart/cart-display-item'
 import { CartFooter } from '@/components/cart/cart-footer'
 import { CartItemRow } from '@/components/cart/cart-item-row'
 import { CartOrderOptions } from '@/components/cart/cart-order-options'
+import { colors } from '@/constants/colors.constant'
 import { ServicePackageStatus } from '@/constants/service-package.constant'
 import { useOrderTypeOptions } from '@/hooks/use-order-type-options'
 import { useOrderFlowStore } from '@/stores/order-flow.store'
@@ -44,11 +45,12 @@ const mockPkg = {
   remainingToday: 2,
   items: [],
 }
+let mockUseLocked = false
 jest.mock('@/hooks/use-service-package-use', () => ({
   useServicePackageUse: () => ({
     pkg: mockPkg,
-    enabled: true,
-    useLocked: false,
+    enabled: !mockUseLocked,
+    useLocked: mockUseLocked,
   }),
 }))
 
@@ -162,6 +164,8 @@ function withQuery(ui: ReactElement) {
 beforeEach(() => {
   store().clearOrderingData()
   useUserStore.setState({ userInfo: null })
+  mockUseLocked = false
+  mockPkg.remainingToday = 2
 })
 
 afterEach(() => {
@@ -232,6 +236,45 @@ describe('chân giỏ', () => {
     ).toBeTruthy()
     // Không hiện giá niêm yết như số phải trả
     expect(screen.queryByText('60000đ')).toBeNull()
+  })
+
+  it('giỏ 2 ly, còn 2 ly ⇒ số ly màu thường', () => {
+    packageCart()
+    render(withQuery(<CartFooter isDark={false} primaryColor="#000" />))
+    const cups = screen.getByText('cart.packageCupsToday{"used":2,"total":2}')
+    expect(cups.props.style).not.toEqual(
+      expect.arrayContaining([{ color: colors.destructive.light }]),
+    )
+  })
+
+  it('giỏ 2 ly, còn 1 ly ⇒ số ly tô màu cảnh báo', () => {
+    mockPkg.remainingToday = 1
+    packageCart()
+    render(withQuery(<CartFooter isDark={false} primaryColor="#000" />))
+    const cups = screen.getByText('cart.packageCupsToday{"used":2,"total":1}')
+    expect(cups.props.style).toEqual(
+      expect.arrayContaining([{ color: colors.destructive.light }]),
+    )
+  })
+
+  it('giỏ gói + cờ dùng gói khoá ⇒ báo khoá thay "Trả bằng gói · 0đ", nút đặt tắt', () => {
+    mockUseLocked = true
+    packageCart()
+    render(withQuery(<CartFooter isDark={false} primaryColor="#000" />))
+    expect(screen.getByText('toast.servicePackage.useLocked')).toBeTruthy()
+    expect(screen.queryByText(/cart\.payByPackage/)).toBeNull()
+    expect(screen.queryByText('0đ')).toBeNull()
+    const button = screen.getByRole('button')
+    expect(button.props.accessibilityState).toMatchObject({ disabled: true })
+  })
+
+  it('giỏ thường + cờ dùng gói khoá ⇒ nút đặt vẫn bấm được', () => {
+    mockUseLocked = true
+    regularCart()
+    render(withQuery(<CartFooter isDark={false} primaryColor="#000" />))
+    expect(screen.queryByText('toast.servicePackage.useLocked')).toBeNull()
+    const button = screen.getByRole('button')
+    expect(button.props.accessibilityState).toMatchObject({ disabled: false })
   })
 
   it('giỏ thường ⇒ tổng tiền như cũ', () => {

@@ -196,10 +196,13 @@ function ProductDetailContent() {
       ? allVariants
       : allVariants.filter((v) => allowed.includes(v.slug))
   }, [isPackage, pkg, menuItem, allVariants])
-  const smallestVariant = useMemo(
-    () => pickPackageVariant(variants, null) ?? null,
-    [variants],
-  )
+  // Giỏ thường giữ cách chọn cũ (giá bằng nhau ⇒ size sau); nguồn Gói chọn
+  // như lúc thêm từ Menu (cart-kind-guard).
+  const smallestVariant = useMemo(() => {
+    if (variants.length === 0) return null
+    if (isPackage) return pickPackageVariant(variants, null) ?? null
+    return variants.reduce((p, c) => (p.price < c.price ? p : c))
+  }, [isPackage, variants])
   const noPackageVariant = isPackage && !!menuItem && variants.length === 0
   const description = menuItem?.product?.description ?? ''
   // catalogSlug là derived value thuần túy — không cần state, dùng biến để tránh double render

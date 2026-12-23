@@ -206,6 +206,23 @@ describe('ProductDetail — nguồn Gói', () => {
       kind: 'regular',
     })
   })
+
+  it('không có pkg, hai size cùng giá ⇒ chọn size sau như cũ', async () => {
+    mockParams = { id: 'am' }
+    const original = mockMenuItem.product.variants
+    mockMenuItem.product.variants = [
+      v('am-s', 'S', 20000),
+      v('am-m', 'M', 20000),
+    ]
+    try {
+      await openScreen()
+      expect(
+        useProductDetailSelectionStore.getState().selectedVariant?.slug,
+      ).toBe('am-m')
+    } finally {
+      mockMenuItem.product.variants = original
+    }
+  })
 })
 
 it('Menu mở chi tiết kèm pkg=1 khi nguồn là Gói (đọc lúc bấm)', () => {

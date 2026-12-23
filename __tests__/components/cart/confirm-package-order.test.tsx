@@ -337,6 +337,63 @@ it('cờ dùng gói khoá ⇒ không tạo đơn, toast 1010040, ẩn dòng "Tr�
   expect(store().orderingData?.servicePackageSlug).toBe('pk1')
 })
 
+it.each([
+  ['còn 1 ly', 1, 'Hôm nay gói chỉ còn 1 ly'],
+  ['hết ly', 0, 'Hôm nay bạn đã dùng đủ số ly của gói'],
+])(
+  'giỏ 2 ly, %s hôm nay ⇒ không tạo đơn, báo số ly còn',
+  async (_label, remainingToday, message) => {
+    packageCart()
+    mockPkg = { ...mockPkg, remainingToday }
+    renderSheet()
+
+    fireEvent.press(screen.getByText('Đặt và trả bằng gói'))
+    await flush()
+
+    expect(mockCreateAsync).not.toHaveBeenCalled()
+    expect(mockCreate).not.toHaveBeenCalled()
+    expect(mockPay).not.toHaveBeenCalled()
+    expect(mockToast).toHaveBeenCalledWith(message, 'warning')
+    expect(store().orderingData?.servicePackageSlug).toBe('pk1')
+  },
+)
+
+it('giỏ 2 ly, còn đúng 2 ly ⇒ vẫn đặt được', async () => {
+  packageCart()
+  mockPkg = { ...mockPkg, remainingToday: 2 }
+  mockCreateAsync.mockResolvedValue({ result: { slug: 'o1' } })
+  mockPay.mockResolvedValue(true)
+  renderSheet()
+
+  fireEvent.press(screen.getByText('Đặt và trả bằng gói'))
+  await flush()
+
+  expect(mockCreateAsync).toHaveBeenCalledTimes(1)
+  expect(mockPay).toHaveBeenCalledWith('o1')
+})
+
+it('trả ok nhưng điều hướng lỗi ⇒ vẫn dọn giỏ, không tạo đơn thứ hai', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+  packageCart()
+  mockCreateAsync.mockResolvedValue({ result: { slug: 'o1' } })
+  mockPay.mockResolvedValue(true)
+  mockPush.mockImplementationOnce(() => {
+    throw new Error('nav')
+  })
+  renderSheet()
+
+  fireEvent.press(screen.getByText('Đặt và trả bằng gói'))
+  await flush()
+
+  expect(mockPay).toHaveBeenCalledTimes(1)
+  expect(store().orderingData).toBeNull()
+  expect(onClose).toHaveBeenCalled()
+  // Giỏ trống ⇒ sheet không còn nút Đặt để bấm lần nữa
+  expect(screen.queryByText('Đặt và trả bằng gói')).toBeNull()
+  expect(mockCreateAsync).toHaveBeenCalledTimes(1)
+  warn.mockRestore()
+})
+
 it('bấm hai lần ⇒ tạo đơn một lần', async () => {
   packageCart()
   let resolve: (v: unknown) => void = () => {}

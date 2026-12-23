@@ -124,6 +124,23 @@ export const ConfirmOrderSheet = memo(function ConfirmOrderSheet({
       showErrorToast(161210)
       return
     }
+    // Giỏ vượt số ly còn hôm nay ⇒ không tạo đơn: tạo rồi trả gói sẽ lỗi
+    // 161204, khách bị bỏ lại với một đơn giá niêm yết chưa trả.
+    if (
+      isPackageCart &&
+      cartPkg &&
+      countCups(order.orderItems) > cartPkg.remainingToday
+    ) {
+      showToast(
+        cartPkg.remainingToday > 0
+          ? tToast('toast.servicePackage.dailyLimit', {
+              count: cartPkg.remainingToday,
+            })
+          : tToast('toast.servicePackage.dailyLimitReached'),
+        'warning',
+      )
+      return
+    }
     if (order.type === 'delivery') {
       const phoneOk =
         !!order.deliveryPhone && PHONE_NUMBER_REGEX.test(order.deliveryPhone)
@@ -220,8 +237,10 @@ export const ConfirmOrderSheet = memo(function ConfirmOrderSheet({
           onError(error)
           return
         }
+        let paid = false
         try {
-          if (!(await payWithPackage(orderSlug))) {
+          paid = await payWithPackage(orderSlug)
+          if (!paid) {
             openPayment(orderSlug, false, release)
             return
           }
@@ -237,8 +256,18 @@ export const ConfirmOrderSheet = memo(function ConfirmOrderSheet({
               tToast('toast.servicePackage.orderPlaced', { count: cupsLeft }),
             )
           })
-        } catch {
-          // Lỗi ngoài dự kiến (điều hướng…) — đừng để nút khoá mãi
+        } catch (error) {
+          if (__DEV__) {
+            // eslint-disable-next-line no-console
+            console.warn('[ConfirmOrderSheet] package order', error)
+          }
+          // Lỗi ngoài dự kiến (điều hướng…) — đừng để nút khoá mãi. Đã trả
+          // bằng gói thì vẫn dọn giỏ: giữ lại là bấm lần nữa ra đơn thứ hai
+          // trả bằng gói.
+          if (paid) {
+            useOrderFlowStore.getState().clearOrderingData()
+            onClose()
+          }
           release()
         }
       })()
