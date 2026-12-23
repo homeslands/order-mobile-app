@@ -22,12 +22,14 @@ import { showErrorToast, showToast } from '@/utils/toast'
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 const mockBack = jest.fn()
+const mockDismissTo = jest.fn()
 const mockReplace = jest.fn()
 const mockPush = jest.fn()
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ slug: 'tpl-1' }),
   router: {
     back: () => mockBack(),
+    dismissTo: (href: unknown) => mockDismissTo(href),
     replace: (href: unknown) => mockReplace(href),
     push: (href: string) => mockPush(href),
   },
@@ -241,7 +243,7 @@ test('không đủ xu: mục xu mờ + "Thiếu", chọn QR; mua → mở đơn 
   })
 })
 
-test('đủ xu: chọn sẵn xu, hỏi lại rồi mới mua; trả xong thì quay lại', async () => {
+test('đủ xu: chọn sẵn xu, hỏi lại rồi mới mua; trả xong thì về Gói của tôi', async () => {
   mockBuy.mockResolvedValue({ kind: 'paid' })
   renderScreen()
   const button = await buyButton()
@@ -253,7 +255,7 @@ test('đủ xu: chọn sẵn xu, hỏi lại rồi mới mua; trả xong thì qu
     fireEvent.press(screen.getByText('confirm-xu 299000 500000')),
   )
   expect(mockBuy).toHaveBeenCalledWith('tpl-1', 'point')
-  expect(mockBack).toHaveBeenCalledTimes(1)
+  expect(mockDismissTo).toHaveBeenCalledWith('/profile/service-packages')
   // Hook đã toast, màn không toast lại
   expect(showToast).not.toHaveBeenCalled()
 })
@@ -317,10 +319,10 @@ test('mua xong khi màn không ở trước: đợi về lại màn mới điề
   await act(async () =>
     fireEvent.press(screen.getByText('confirm-xu 299000 500000')),
   )
-  expect(mockBack).not.toHaveBeenCalled()
+  expect(mockDismissTo).not.toHaveBeenCalled()
   mockIsFocused = true
   again()
-  expect(mockBack).toHaveBeenCalledTimes(1)
+  expect(mockDismissTo).toHaveBeenCalledWith('/profile/service-packages')
 })
 
 test('gói hết bán trong lúc đang mua: đợi mua xong mới quay lại', async () => {

@@ -1,5 +1,5 @@
-// "Gói của tôi": thẻ đơn mua chờ và mục "Gói đang bán" khi khách chưa có gói
-// đang dùng.
+// "Gói của tôi": thẻ đơn mua chờ, hoặc khối "Bạn chưa có gói" kèm nút sang màn
+// Mua gói khi khách không có gói đang dùng.
 import {
   focusManager,
   QueryClient,
@@ -17,10 +17,7 @@ import ServicePackagesScreen from '@/app/profile/service-packages'
 import { cancelMyServicePackageOrder, getMyServicePackageOrder } from '@/api'
 import { QUERYKEY, ServicePackageStatus } from '@/constants'
 import { useMyServicePackages } from '@/hooks/use-service-package'
-import {
-  usePendingServicePackageOrder,
-  useServicePackagesForSale,
-} from '@/hooks/use-service-package-buy'
+import { usePendingServicePackageOrder } from '@/hooks/use-service-package-buy'
 import { useServicePackageSale } from '@/hooks/use-service-package-use'
 import i18n from '@/i18n'
 import { showErrorToast, showToast } from '@/utils/toast'
@@ -131,7 +128,6 @@ jest.mock('@/hooks/use-service-package', () => ({
 }))
 jest.mock('@/hooks/use-service-package-buy', () => ({
   usePendingServicePackageOrder: jest.fn(),
-  useServicePackagesForSale: jest.fn(),
 }))
 jest.mock('@/hooks/use-service-package-use', () => ({
   useServicePackageUse: () => ({ enabled: false }),
@@ -149,26 +145,14 @@ jest.mock('@/utils/toast', () => ({
 
 const usePackages = useMyServicePackages as jest.Mock
 const usePending = usePendingServicePackageOrder as jest.Mock
-const useForSale = useServicePackagesForSale as jest.Mock
 const useSale = useServicePackageSale as jest.Mock
 const cancel = cancelMyServicePackageOrder as jest.Mock
 const getOrder = getMyServicePackageOrder as jest.Mock
 
-const template = (n: number) => ({
-  slug: `tpl-${n}`,
-  name: `Gói mẫu ${n}`,
-  image: null,
-  price: 500000,
-  unitPrice: 25000,
-  quantity: 20,
-  durationDays: 30,
-  dailyLimit: 2,
-})
 const ORDER = { slug: 'ord-1', servicePackageName: 'Gói chờ', price: 450000 }
 
 const refetchPackages = jest.fn(() => Promise.resolve())
 const refetchPending = jest.fn(() => Promise.resolve())
-const refetchForSale = jest.fn(() => Promise.resolve())
 
 /** Giả query: tắt ⇒ chưa tải, bật ⇒ trả `data`. */
 const fakeQuery =
@@ -183,7 +167,6 @@ const fakeQuery =
 function setup({
   packages = [] as unknown[],
   pending = null as unknown,
-  forSale = [template(1), template(2)] as unknown[],
   saleLocked = false,
   packagesError = false,
   pendingError = false,
@@ -204,7 +187,6 @@ function setup({
         })
       : fakeQuery(pending, refetchPending, pendingError),
   )
-  useForSale.mockImplementation(fakeQuery(forSale, refetchForSale))
   useSale.mockReturnValue({ saleLocked })
   const client = new QueryClient({
     defaultOptions: { mutations: { retry: false, gcTime: Infinity } },
@@ -226,32 +208,20 @@ beforeEach(() => {
   getOrder.mockResolvedValue({ result: { ...ORDER, status: 'pending' } })
 })
 
-it('chưa có gói: liệt kê gói đang bán, bấm dòng mở màn mua', () => {
+it('chưa có gói: hiện "Bạn chưa có gói nào", nút Mua gói mở màn mua', () => {
   setup()
-  expect(screen.getByText('Gói đang bán')).toBeTruthy()
-  expect(screen.getByText('Gói mẫu 1')).toBeTruthy()
-  expect(screen.getByText('Gói mẫu 2')).toBeTruthy()
-  expect(
-    screen.getAllByText(
-      /^20 ly · 25\.000.*\/ly · 30 ngày · tối đa 2 ly\/ngày$/,
-    ),
-  ).toHaveLength(2)
-  expect(screen.queryByTestId('service-package-empty')).toBeNull()
+  expect(screen.getByTestId('service-package-empty')).toBeTruthy()
+  expect(screen.getByText('Bạn chưa có gói nào')).toBeTruthy()
 
-  fireEvent.press(screen.getByTestId('package-for-sale-0'))
-  expect(mockPush).toHaveBeenCalledWith({
-    pathname: '/profile/service-package/buy/[slug]',
-    params: { slug: 'tpl-1' },
-  })
+  fireEvent.press(screen.getByTestId('open-package-shop'))
+  expect(mockPush).toHaveBeenCalledWith('/profile/service-package/buy')
 })
 
 it('có đơn chờ: hiện thẻ đơn, "Thanh toán tiếp" mở đơn, không bán thêm', () => {
   setup({ pending: ORDER })
   expect(screen.getByText('Đơn mua gói đang chờ thanh toán')).toBeTruthy()
   expect(screen.getByText(/^Gói chờ · 450\.000/)).toBeTruthy()
-  expect(screen.queryByText('Gói đang bán')).toBeNull()
   expect(screen.queryByTestId('service-package-empty')).toBeNull()
-  expect(useForSale).not.toHaveBeenCalledWith(true)
 
   fireEvent.press(screen.getByText('Thanh toán tiếp'))
   expect(mockPush).toHaveBeenCalledWith({
@@ -358,60 +328,50 @@ it('đang huỷ: khoá "Huỷ đơn" và "Thanh toán tiếp", chỉ gửi một
   expect(cancel).toHaveBeenCalledTimes(1)
 })
 
-it('khoá bán: không mục bán, không thẻ chờ, giữ lời hỏi nhân viên', () => {
+it('khoá bán: không thẻ chờ, không nút mua, nhắc hỏi nhân viên', () => {
   setup({ saleLocked: true, pending: ORDER })
-  expect(screen.queryByText('Gói đang bán')).toBeNull()
   expect(screen.queryByText('Đơn mua gói đang chờ thanh toán')).toBeNull()
   expect(screen.getByTestId('service-package-empty')).toBeTruthy()
+  expect(screen.getByText(/Gói được bán tại quầy/)).toBeTruthy()
+  expect(screen.queryByTestId('open-package-shop')).toBeNull()
   expect(usePending).not.toHaveBeenCalledWith(true)
-  expect(useForSale).not.toHaveBeenCalledWith(true)
 })
 
-it('đang có gói: không bán thêm, hai truy vấn mua bị tắt', () => {
+it('đang có gói: không khối trống, không tra đơn chờ', () => {
   setup({
     packages: [{ slug: 'p1', status: ServicePackageStatus.ACTIVE }],
     pending: ORDER,
   })
-  expect(screen.queryByText('Gói đang bán')).toBeNull()
+  expect(screen.queryByTestId('service-package-empty')).toBeNull()
   expect(screen.queryByText('Đơn mua gói đang chờ thanh toán')).toBeNull()
-  expect(useForSale).toHaveBeenCalledWith(false)
-  expect(useForSale).not.toHaveBeenCalledWith(true)
   expect(usePending).not.toHaveBeenCalledWith(true)
 })
 
-it('chỉ có gói cũ: mục bán nằm trên "Gói trước đây"', () => {
+it('chỉ có gói cũ: báo chưa có gói đang dùng, nằm trên "Gói trước đây"', () => {
   setup({
     packages: [{ slug: 'old', status: ServicePackageStatus.EXPIRED }],
   })
   const titles = screen
-    .getAllByText(/^(Gói đang bán|Gói trước đây)$/)
+    .getAllByText(/^(Bạn chưa có gói đang dùng|Gói trước đây)$/)
     .map((node) => node.props.children)
-  expect(titles).toEqual(['Gói đang bán', 'Gói trước đây'])
+  expect(titles).toEqual(['Bạn chưa có gói đang dùng', 'Gói trước đây'])
 })
 
-it('không có gói bán: hiện lời hỏi nhân viên', () => {
-  setup({ forSale: [] })
-  expect(screen.queryByText('Gói đang bán')).toBeNull()
-  expect(screen.getByTestId('service-package-empty')).toBeTruthy()
-})
-
-it('tra đơn chờ lỗi: vẫn hiện gói đang bán', () => {
+it('tra đơn chờ lỗi: vẫn có nút Mua gói', () => {
   setup({ pendingError: true })
-  expect(screen.getByText('Gói đang bán')).toBeTruthy()
+  expect(screen.getByTestId('open-package-shop')).toBeTruthy()
 })
 
-it('đang tải mục mua: khung chờ, chưa hiện lời hỏi nhân viên', () => {
+it('đang tải mục mua: khung chờ, chưa hiện khối trống', () => {
   setup({ pendingLoading: true })
   expect(screen.getByTestId('package-buy-loading')).toBeTruthy()
   expect(screen.queryByTestId('service-package-empty')).toBeNull()
-  expect(screen.queryByText('Gói đang bán')).toBeNull()
 })
 
-it('lỗi tải gói: không có mục mua', () => {
+it('lỗi tải gói: không báo chưa có gói', () => {
   setup({ packagesError: true })
-  expect(screen.queryByText('Gói đang bán')).toBeNull()
+  expect(screen.queryByTestId('service-package-empty')).toBeNull()
   expect(usePending).not.toHaveBeenCalledWith(true)
-  expect(useForSale).not.toHaveBeenCalledWith(true)
 })
 
 /** Về lại màn: chạy lại hiệu ứng focus rồi gỡ, không để sót lần đăng ký. */
@@ -461,12 +421,11 @@ describe('app trở lại từ nền', () => {
   })
 })
 
-it('kéo làm mới: tải lại gói, đơn chờ và gói đang bán', async () => {
+it('kéo làm mới: tải lại gói và đơn chờ', async () => {
   setup()
   await act(async () => {
     screen.getByTestId('list').props.refreshControl.props.onRefresh()
   })
   expect(refetchPackages).toHaveBeenCalled()
   expect(refetchPending).toHaveBeenCalled()
-  expect(refetchForSale).toHaveBeenCalled()
 })

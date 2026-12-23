@@ -123,6 +123,7 @@ jest.mock('react-i18next', () => {
 const QR_LABELS = ['Mã định danh', 'Quét trả đơn', 'Trả bằng xu', 'Mua thẻ quà']
 const UTILITY_LABELS = [
   'Đặt món',
+  'Mua gói',
   'Gói của tôi',
   'Tặng thẻ',
   'Nhập mã',
@@ -134,6 +135,7 @@ const LABELS = [...QR_LABELS, ...UTILITY_LABELS]
 const QR_IDS = ['memberId', 'scanPay', 'coinPayment', 'topUp']
 const UTILITY_IDS = [
   'order',
+  'buyPackage',
   'servicePackage',
   'gift',
   'giftCardRedeem',
@@ -159,7 +161,7 @@ afterEach(() => {
 })
 
 describe('HomeActionGrid', () => {
-  it('G1 mười ô đúng nhãn, đúng thứ tự', () => {
+  it('G1 mười một ô đúng nhãn, đúng thứ tự', () => {
     render(<HomeActionGrid />)
     const json = JSON.stringify(screen.toJSON())
     const idx = LABELS.map((l) => json.indexOf(l))
@@ -233,10 +235,10 @@ describe('HomeActionGrid', () => {
     expect(title).toBeLessThan(json.indexOf('Đặt món'))
   })
 
-  it('G9 tấm QR bốn ô, Tiện ích sáu ô', () => {
+  it('G9 tấm QR bốn ô, Tiện ích bảy ô', () => {
     render(<HomeActionGrid />)
     expect(screen.getByTestId('home-qr-card').children).toHaveLength(4)
-    expect(screen.getByTestId('home-utilities').children).toHaveLength(6)
+    expect(screen.getByTestId('home-utilities').children).toHaveLength(7)
   })
 
   it.each(['vi', 'en'])(
@@ -274,11 +276,11 @@ describe('HomeActionGrid', () => {
     expect(card.elevation ?? 0).toBe(0)
   })
 
-  it('G12 cả mười ô có phản hồi khi chạm (NativeGesturePressable)', () => {
+  it('G12 cả mười một ô có phản hồi khi chạm (NativeGesturePressable)', () => {
     // Chuẩn của repo: mọi phần tử chạm được thu nhỏ 0.97 bằng
     // SPRING_CONFIGS.press. Ô chạm mà không phản hồi gì thì trông "chết".
     render(<HomeActionGrid />)
-    expect(screen.getAllByTestId('press-feedback')).toHaveLength(10)
+    expect(screen.getAllByTestId('press-feedback')).toHaveLength(11)
   })
 
   it('G13 Nạp xu / Tặng xu mở màn mua đúng ý định; không phiên → đăng nhập', () => {
@@ -311,7 +313,7 @@ describe('HomeActionGrid', () => {
     )
     render(<HomeActionGrid />)
     expect(screen.queryByText('Liên hệ')).toBeNull()
-    expect(screen.getByTestId('home-utilities').children).toHaveLength(5)
+    expect(screen.getByTestId('home-utilities').children).toHaveLength(6)
   })
 
   it('G16 nền icon Tiện ích là hình tròn', () => {
@@ -322,9 +324,9 @@ describe('HomeActionGrid', () => {
     }
   })
 
-  it('G17 mười icon một màu đen (foreground), không điểm nhấn, không mảng lót', () => {
+  it('G17 mười một icon một màu đen (foreground), không điểm nhấn, không mảng lót', () => {
     render(<HomeActionGrid />)
-    expect(mockIconProps).toHaveLength(10)
+    expect(mockIconProps).toHaveLength(11)
     for (const p of mockIconProps) {
       expect(p.stroke).toBe(colors.foreground.light)
       expect(p.accent).toBe(colors.foreground.light)
@@ -352,6 +354,15 @@ describe('HomeActionGrid', () => {
     expect(mockPush).toHaveBeenLastCalledWith('/profile/service-packages')
     mockSession = false
     fireEvent.press(screen.getByText('Gói của tôi'))
+    expect(mockPush).toHaveBeenLastCalledWith('/auth/login')
+  })
+
+  it('G21 Mua gói mở màn gói đang bán; không phiên → đăng nhập', () => {
+    render(<HomeActionGrid />)
+    fireEvent.press(screen.getByText('Mua gói'))
+    expect(mockPush).toHaveBeenLastCalledWith('/profile/service-package/buy')
+    mockSession = false
+    fireEvent.press(screen.getByText('Mua gói'))
     expect(mockPush).toHaveBeenLastCalledWith('/auth/login')
   })
 })

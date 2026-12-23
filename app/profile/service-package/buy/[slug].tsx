@@ -122,7 +122,7 @@ export default function ServicePackageBuyScreen() {
         pathname: '/profile/service-package/order/[slug]',
         params: { slug: outcome.orderSlug },
       })
-    } else router.back()
+    } else router.dismissTo('/profile/service-packages')
   }, [outcome, isBuying, isFocused])
 
   const handleBuy = useCallback(() => {
