@@ -167,7 +167,11 @@ beforeEach(() => {
   mockIsFocused = true
   mockCoin = { balance: 600000, hasData: true, isError: false }
   client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+    defaultOptions: {
+      queries: { retry: false, gcTime: Infinity },
+      // Hẹn giờ dọn mutation (5 phút) giữ tiến trình jest không thoát
+      mutations: { gcTime: Infinity },
+    },
   })
   invalidate = jest.spyOn(client, 'invalidateQueries')
   current = withQr()
