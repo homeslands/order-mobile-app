@@ -6,7 +6,8 @@
  *                       (hôm nay / hạn dùng / còn mấy ngày — gói đã hết thì
  *                       hạn dùng / đã dùng).
  *   PackageInfoCard     khối trắng: giá mỗi ly, món áp dụng, dòng "Lịch sử
- *                       dùng" (khi có onHistoryPress).
+ *                       dùng" (khi có onHistoryPress). Màn mua ẩn dòng giá vì
+ *                       thẻ xem trước đã có.
  *
  * Dùng ở đầu màn Gói của tôi (gói đang dùng, bấm sang chi tiết) và ở màn
  * chi tiết. Thẻ nền tối ở cả chế độ sáng lẫn tối.
@@ -43,6 +44,57 @@ const CARD_TEXT = colors.white.light
 const CARD_SUB = colors.gray[400]
 const RING_TRACK = 'rgba(255,255,255,0.12)'
 const DASH = 'rgba(255,255,255,0.16)'
+
+/** Mộc TREND chìm tràn mép góc trên trái, như vé voucher bên web: vòng ngoài
+ *  liền, vòng trong nét đứt, logo ở giữa — tô trắng vì thẻ nền tối. */
+export const CardStamp = memo(function CardStamp({
+  testID,
+}: {
+  testID?: string
+}) {
+  return (
+    <View style={s.stamp} pointerEvents="none">
+      <View style={s.stampInner}>
+        <Image
+          testID={testID ? `${testID}-logo` : undefined}
+          source={Images.Brand.LogoIcon}
+          style={s.stampLogo}
+          contentFit="contain"
+          tintColor={colors.white.light}
+          accessible={false}
+        />
+      </View>
+    </View>
+  )
+})
+
+/** Đường đục lỗ: nét đứt vẽ bằng SVG (viền dashed một cạnh trên iOS ra nét
+ *  liền), hai vết khuyết tô màu nền màn hình — như thẻ voucher. */
+export const CardPerforation = memo(function CardPerforation({
+  screenBg,
+}: {
+  screenBg: string
+}) {
+  return (
+    <View style={s.perforation}>
+      <View style={[s.notch, s.notchLeft, { backgroundColor: screenBg }]} />
+      <View style={s.dashWrap}>
+        <Svg height={2} width="100%">
+          <Line
+            x1="0"
+            y1="1"
+            x2="100%"
+            y2="1"
+            stroke={DASH}
+            strokeWidth={2}
+            strokeDasharray="6 5"
+          />
+        </Svg>
+      </View>
+      <View style={[s.notch, s.notchRight, { backgroundColor: screenBg }]} />
+    </View>
+  )
+})
 
 export const PackageSummaryCard = memo(function PackageSummaryCard({
   pkg,
@@ -123,21 +175,7 @@ export const PackageSummaryCard = memo(function PackageSummaryCard({
 
   const body = (
     <>
-      {/* Mộc TREND chìm tràn mép góc trên trái, như vé voucher bên web:
-          vòng ngoài liền, vòng trong nét đứt, logo ở giữa — tô trắng vì thẻ
-          nền tối */}
-      <View style={s.stamp} pointerEvents="none">
-        <View style={s.stampInner}>
-          <Image
-            testID={testID ? `${testID}-logo` : undefined}
-            source={Images.Brand.LogoIcon}
-            style={s.stampLogo}
-            contentFit="contain"
-            tintColor={colors.white.light}
-            accessible={false}
-          />
-        </View>
-      </View>
+      <CardStamp testID={testID} />
       <View style={s.top}>
         <View style={s.head}>
           <Text
@@ -203,25 +241,7 @@ export const PackageSummaryCard = memo(function PackageSummaryCard({
         </View>
       </View>
 
-      {/* Đường đục lỗ: nét đứt vẽ bằng SVG (viền dashed một cạnh trên iOS ra
-          nét liền), hai vết khuyết tô màu nền màn hình — như thẻ voucher */}
-      <View style={s.perforation}>
-        <View style={[s.notch, s.notchLeft, { backgroundColor: screenBg }]} />
-        <View style={s.dashWrap}>
-          <Svg height={2} width="100%">
-            <Line
-              x1="0"
-              y1="1"
-              x2="100%"
-              y2="1"
-              stroke={DASH}
-              strokeWidth={2}
-              strokeDasharray="6 5"
-            />
-          </Svg>
-        </View>
-        <View style={[s.notch, s.notchRight, { backgroundColor: screenBg }]} />
-      </View>
+      <CardPerforation screenBg={screenBg} />
 
       <View style={s.columns}>
         {columns.map((col) => (
@@ -290,9 +310,11 @@ export const PackageInfoCard = memo(function PackageInfoCard({
   pkg,
   isDark,
   onHistoryPress,
+  showUnitPrice = true,
 }: {
-  pkg: ICustomerServicePackage
+  pkg: Pick<ICustomerServicePackage, 'unitPrice' | 'items'>
   isDark: boolean
+  showUnitPrice?: boolean
   /** Có thì thêm dòng "Lịch sử dùng" ở cuối khối. */
   onHistoryPress?: () => void
 }) {
@@ -310,6 +332,8 @@ export const PackageInfoCard = memo(function PackageInfoCard({
     [pkg.items],
   )
 
+  if (!showUnitPrice && !itemLabels.length && !onHistoryPress) return null
+
   return (
     <View
       style={[
@@ -321,21 +345,23 @@ export const PackageInfoCard = memo(function PackageInfoCard({
         },
       ]}
     >
-      <View style={s.infoRow}>
-        <Text style={[s.infoLabel, { color: sub }]}>
-          {t('profile.servicePackage.unitPrice')}
-        </Text>
-        <Text
-          className="font-sans-semibold"
-          style={[s.infoValue, { color: fg }]}
-        >
-          {formatCurrency(pkg.unitPrice)}
-        </Text>
-      </View>
+      {showUnitPrice && (
+        <View style={s.infoRow}>
+          <Text style={[s.infoLabel, { color: sub }]}>
+            {t('profile.servicePackage.unitPrice')}
+          </Text>
+          <Text
+            className="font-sans-semibold"
+            style={[s.infoValue, { color: fg }]}
+          >
+            {formatCurrency(pkg.unitPrice)}
+          </Text>
+        </View>
+      )}
 
       {itemLabels.length > 0 && (
         <>
-          <View style={[s.sep, { backgroundColor: sep }]} />
+          {showUnitPrice && <View style={[s.sep, { backgroundColor: sep }]} />}
           <View style={s.itemsWrap}>
             <Text style={[s.infoLabel, { color: sub }]}>
               {t('profile.servicePackage.appliesTo')}

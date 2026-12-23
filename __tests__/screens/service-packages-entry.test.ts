@@ -52,8 +52,9 @@ it('mã lỗi 161210 có câu vi + en', () => {
 })
 
 it('gói là đơn vị "ly", không gọi là xu hay điểm', () => {
-  const vi = JSON.stringify(
-    JSON.parse(read('i18n/vi/profile.json')).profile.servicePackage,
-  )
-  expect(vi).not.toMatch(/\bxu\b|điểm/i)
+  const { buy, ...rest } = JSON.parse(read('i18n/vi/profile.json')).profile
+    .servicePackage
+  expect(JSON.stringify(rest)).not.toMatch(/\bxu\b|điểm/i)
+  // Phần mua gói được nói "xu" (cách trả), vẫn không bao giờ "điểm"
+  expect(JSON.stringify(buy)).not.toMatch(/điểm/i)
 })

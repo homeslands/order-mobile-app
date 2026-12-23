@@ -12,6 +12,9 @@ import { ServicePackageOrderStatus } from '@/types'
 
 const FOR_SALE_PAGE_SIZE = 20
 
+/** Gói mẫu không còn / đã ngừng bán. */
+export const TEMPLATE_GONE_CODES = [161001, 161007]
+
 /** Gói mẫu đang bán. Chỉ tải khi `enabled` và khách đã đăng nhập. */
 export function useServicePackagesForSale(enabled: boolean) {
   const userSlug = useUserStore((s) => s.userInfo?.slug)
@@ -30,6 +33,8 @@ export function useServicePackageTemplate(slug: string | undefined) {
     queryFn: () => getServicePackageTemplate(slug!),
     select: (data) => data.result,
     enabled: !!slug,
+    // Gói không còn bán: màn mua tự báo rồi quay lại, để chỉ có một toast
+    meta: { skipGlobalErrorCodes: TEMPLATE_GONE_CODES },
   })
 }
 
