@@ -137,18 +137,11 @@ const ForSaleRow = memo(function ForSaleRow({
           {specs.map((spec) => (
             <View
               key={spec}
-              style={[
-                s.pill,
-                {
-                  backgroundColor: isDark
-                    ? colors.border.dark
-                    : colors.background.light,
-                },
-              ]}
+              style={[s.pill, { backgroundColor: colors.background.dark }]}
             >
               <Text
                 className="font-sans-medium"
-                style={[s.pillText, { color: textColor }]}
+                style={[s.pillText, { color: colors.white.light }]}
                 numberOfLines={1}
               >
                 {spec}
