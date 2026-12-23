@@ -190,7 +190,11 @@ function OrderDetailContent() {
   const insets = useSafeAreaInsets()
   const queryClient = useQueryClient()
   const getUserInfo = useUserStore((s) => s.getUserInfo)
-  const isPending_ = order?.status === OrderStatus.PENDING
+  // Trả xong mà đơn còn PENDING: BE đổi trạng thái đơn sau một lúc. Xét cả thanh
+  // toán, để không chào huỷ / cập nhật / trả lại một đơn đã trả.
+  const isPending_ =
+    order?.status === OrderStatus.PENDING &&
+    getOrderHistoryStatus(order) === 'unpaid'
   const isDelivery = order?.type === OrderTypeEnum.DELIVERY
   const secondaryBg = isDark ? colors.gray[800] : colors.gray[100]
   const discountColor = isDark ? colors.success.dark : colors.success.solid

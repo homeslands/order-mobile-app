@@ -162,3 +162,25 @@ it('đơn chờ có phương thức gói (lần trả hỏng) giữ cách hiện
   expect(screen.getAllByText('15.800 đ').length).toBeGreaterThan(0)
   expect(screen.queryByText('0 đ')).toBeNull()
 })
+
+it.each([PaymentMethod.SERVICE_PACKAGE, PaymentMethod.POINT])(
+  'đã trả (%s) mà đơn còn PENDING ⇒ không có Huỷ / Cập nhật / Thanh toán',
+  (paymentMethod) => {
+    mockOrder = order({
+      status: OrderStatus.PENDING,
+      payment: { paymentMethod, statusCode: 'completed' },
+    })
+    renderPage()
+    expect(screen.queryByText('cancel-dialog')).toBeNull()
+    expect(screen.queryByText('Cập nhật')).toBeNull()
+    expect(screen.queryByText('Thanh toán')).toBeNull()
+  },
+)
+
+it('đơn chưa trả ⇒ vẫn đủ Huỷ / Cập nhật / Thanh toán', () => {
+  mockOrder = order({ status: OrderStatus.PENDING, payment: null })
+  renderPage()
+  expect(screen.getByText('cancel-dialog')).toBeTruthy()
+  expect(screen.getByText('Cập nhật')).toBeTruthy()
+  expect(screen.getAllByText('Thanh toán').length).toBeGreaterThan(0)
+})
