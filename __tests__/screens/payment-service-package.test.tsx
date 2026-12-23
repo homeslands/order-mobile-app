@@ -375,3 +375,43 @@ it('thanh toán gói cũ trên server nhưng đơn không đủ điều kiện �
   expect(mockPay).not.toHaveBeenCalled()
   expect(mockInitiate).not.toHaveBeenCalled()
 })
+
+// Trả bằng gói mà phản hồi lỗi dù server đã trả: màn này mở ra với đơn đã
+// thanh toán — không được chào nút trả nào nữa.
+const payActions = () =>
+  screen.queryAllByRole('button', {
+    name: /^(Thanh toán|Trả bằng gói|Chưa chọn phương thức|Kiểm tra thanh toán|Tạo lại mã QR|Hết hạn thanh toán)$/,
+  })
+
+it('đơn đã thanh toán (PAID) ⇒ không có nút thanh toán', async () => {
+  mockBlocker.mockReturnValue('notPending')
+  mockOrder = {
+    ...baseOrder,
+    status: OrderStatus.PAID,
+    payment: {
+      paymentMethod: PaymentMethod.SERVICE_PACKAGE,
+      statusCode: 'completed',
+      statusMessage: 'completed',
+    },
+  }
+  renderPage()
+  await waitFor(() => expect(mockBlocker).toHaveBeenCalled())
+  expect(payActions()).toHaveLength(0)
+})
+
+it('thanh toán gói đã xong mà đơn còn PENDING (chưa cập nhật) ⇒ không có nút thanh toán', async () => {
+  mockBlocker.mockReturnValue(null)
+  mockOrder = {
+    ...baseOrder,
+    payment: {
+      paymentMethod: PaymentMethod.SERVICE_PACKAGE,
+      statusCode: 'completed',
+      statusMessage: 'completed',
+    },
+  }
+  renderPage()
+  await waitFor(() => expect(mockBlocker).toHaveBeenCalled())
+  expect(payActions()).toHaveLength(0)
+  expect(mockPay).not.toHaveBeenCalled()
+  expect(mockInitiate).not.toHaveBeenCalled()
+})

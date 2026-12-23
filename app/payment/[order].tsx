@@ -51,6 +51,7 @@ import { useLoyaltyPoints } from '@/hooks/use-loyalty-point'
 import { usePackageCheckout } from '@/hooks/use-package-checkout'
 import { useServicePackageUse } from '@/hooks/use-service-package-use'
 import { navigateNative } from '@/lib/navigation'
+import { getOrderHistoryStatus } from '@/lib/order-history-status'
 import { hexToRgba } from '@/lib/utils'
 import {
   getBankTransferState,
@@ -1517,25 +1518,29 @@ function PaymentPageContent() {
           </View>
         </GestureScrollView>
 
-        {/* Bottom Action Bar */}
-        {order.status === OrderStatus.PENDING && (
-          <BottomActionBar
-            insetBottom={insets.bottom}
-            isDark={isDark}
-            mode={bankTransfer.button}
-            isBusy={
-              isInitiatingPayment ||
-              isCheckingPayment ||
-              isRefreshingAfterPay ||
-              isPayingPackage
-            }
-            primaryColor={primaryColor}
-            onSubmit={handlePaymentSubmit}
-            payLabel={
-              isPackageSelected ? t('paymentMethod.payWithPackage') : undefined
-            }
-          ></BottomActionBar>
-        )}
+        {/* Bottom Action Bar — thanh toán đã xong mà đơn chưa kịp cập nhật
+            (vd. trả gói phản hồi lỗi dù server đã trả) cũng không chào trả */}
+        {order.status === OrderStatus.PENDING &&
+          getOrderHistoryStatus(order) === 'unpaid' && (
+            <BottomActionBar
+              insetBottom={insets.bottom}
+              isDark={isDark}
+              mode={bankTransfer.button}
+              isBusy={
+                isInitiatingPayment ||
+                isCheckingPayment ||
+                isRefreshingAfterPay ||
+                isPayingPackage
+              }
+              primaryColor={primaryColor}
+              onSubmit={handlePaymentSubmit}
+              payLabel={
+                isPackageSelected
+                  ? t('paymentMethod.payWithPackage')
+                  : undefined
+              }
+            ></BottomActionBar>
+          )}
         <FloatingHeader
           title={t('menu.payment')}
           onBack={handleBack}
