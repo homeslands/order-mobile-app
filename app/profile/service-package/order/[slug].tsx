@@ -20,7 +20,7 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { cancelMyServicePackageOrder, payMyServicePackageOrder } from '@/api'
+import { payMyServicePackageOrder } from '@/api'
 import { ConfirmationDialog } from '@/components/dialog/confirmation-dialog'
 import { FloatingHeader } from '@/components/navigation/floating-header'
 import { PackageQrSection } from '@/components/service-package/package-qr-section'
@@ -35,20 +35,18 @@ import { STATIC_TOP_INSET } from '@/constants/status-bar'
 import { useCardOrderPolling } from '@/hooks/use-gift-card-order-payment'
 import { usePrimaryColor } from '@/hooks/use-primary-color'
 import { useServicePackageOrder } from '@/hooks/use-service-package-buy'
-import { extractStatusCode } from '@/lib/global-error-gate'
+import {
+  cancelUnpaidPackageOrder,
+  isPackagePaymentReceived,
+  toastPackageBuyError,
+} from '@/lib/service-package-buy'
 import { useUserStore } from '@/stores/user.store'
 import { ServicePackageOrderStatus } from '@/types'
-import { showErrorToast, showToast } from '@/utils/toast'
+import { showToast } from '@/utils/toast'
 
 // dismissTo: về đúng màn "Gói của tôi" đang có trong stack (gỡ cả màn mua),
 // không chồng bản thứ hai
 const goToList = () => router.dismissTo('/profile/service-packages')
-
-function toastError(error: unknown) {
-  const code = extractStatusCode(error)
-  if (code) showErrorToast(code)
-  else showToast('toast.requestFailed', 'error')
-}
 
 export default function ServicePackageOrderScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>()
@@ -68,6 +66,8 @@ export default function ServicePackageOrderScreen() {
     status === ServicePackageOrderStatus.CANCELLED ||
     status === ServicePackageOrderStatus.FAIL
   const qrCode = order?.payment?.qrCode
+  // Tiền đã tới nhưng đơn chưa hoàn tất: không trả thêm, không huỷ, chỉ chờ
+  const isReceived = isPending && isPackagePaymentReceived(order)
 
   useCardOrderPolling(refetch, isPending && isFocused)
   useFocusEffect(
@@ -79,23 +79,34 @@ export default function ServicePackageOrderScreen() {
   const [isPaying, setIsPaying] = useState(false)
   const createQr = useCallback(async () => {
     setIsPaying(true)
+    let payError: unknown
     try {
       await payMyServicePackageOrder(slug, 'bank-transfer')
     } catch (error) {
-      toastError(error)
+      payError = error
     }
-    // Lỗi cũng hỏi lại: đơn có thể đã đổi trạng thái
-    await refetch()
+    // Lỗi cũng hỏi lại: đơn có thể đã có QR hoặc đã hoàn tất
+    const { data: latest } = await refetch()
+    if (
+      payError &&
+      latest?.status !== ServicePackageOrderStatus.COMPLETED &&
+      !latest?.payment?.qrCode
+    ) {
+      toastPackageBuyError(payError, queryClient)
+    }
     setIsPaying(false)
-  }, [slug, refetch])
+  }, [slug, refetch, queryClient])
 
   // Tự tạo QR một lần cho mỗi đơn; lỗi thì khách bấm thử lại, không tự lặp
   const autoPaidRef = useRef<string | null>(null)
   useEffect(() => {
-    if (!isPending || qrCode || autoPaidRef.current === slug) return
+    if (!isPending || isReceived || qrCode || autoPaidRef.current === slug)
+      return
     autoPaidRef.current = slug
+    // Gọi mạng một lần mỗi đơn, setState chỉ để hiện spinner của lần gọi đó
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void createQr()
-  }, [isPending, qrCode, slug, createQr])
+  }, [isPending, isReceived, qrCode, slug, createQr])
 
   const invalidatePackages = useCallback(() => {
     void queryClient.invalidateQueries({
@@ -103,35 +114,45 @@ export default function ServicePackageOrderScreen() {
     })
   }, [queryClient])
 
-  const completedRef = useRef(false)
+  // Làm mới ngay khi hoàn tất; báo và rời màn thì đợi màn ở trước
+  const refreshedRef = useRef(false)
   useEffect(() => {
-    if (!isCompleted || completedRef.current) return
-    completedRef.current = true
+    if (!isCompleted || refreshedRef.current) return
+    refreshedRef.current = true
     invalidatePackages()
     void queryClient.invalidateQueries({
       queryKey: [QUERYKEY.profile, 'balance', userSlug],
     })
+  }, [isCompleted, invalidatePackages, queryClient, userSlug])
+
+  const completedRef = useRef(false)
+  useEffect(() => {
+    if (!isCompleted || !isFocused || completedRef.current) return
+    completedRef.current = true
     showToast(t('profile.servicePackage.buy.bought'), 'success')
     goToList()
-  }, [isCompleted, invalidatePackages, queryClient, userSlug, t])
+  }, [isCompleted, isFocused, t])
 
   const [confirmOpen, setConfirmOpen] = useState(false)
   const cancellingRef = useRef(false)
+  const [isCancelling, setIsCancelling] = useState(false)
   const handleCancel = useCallback(async () => {
     setConfirmOpen(false)
     if (cancellingRef.current) return
     cancellingRef.current = true
-    try {
-      await cancelMyServicePackageOrder(slug)
+    setIsCancelling(true)
+    const result = await cancelUnpaidPackageOrder(slug, queryClient)
+    if (result === 'cancelled') {
+      // Giữ khoá: đơn đã huỷ, QR không được hiện lại trong lúc rời màn
       invalidatePackages()
       goToList()
-    } catch (error) {
-      toastError(error)
-      void refetch()
-    } finally {
-      cancellingRef.current = false
+      return
     }
-  }, [slug, invalidatePackages, refetch])
+    // Tải lại xong mới mở khoá, để QR cũ không nháy lại khi đơn đã đổi
+    await refetch()
+    cancellingRef.current = false
+    setIsCancelling(false)
+  }, [slug, queryClient, invalidatePackages, refetch])
 
   const bg = isDark ? colors.background.dark : colors.background.light
   const textColor = isDark ? colors.gray[50] : colors.gray[900]
@@ -159,21 +180,37 @@ export default function ServicePackageOrderScreen() {
   } else if (!order || isCompleted) {
     // Hoàn tất: giữ khung chờ trong lúc rời màn
     content = <Skeleton style={s.skeleton} />
+  } else if (isReceived) {
+    content = (
+      <View style={s.center}>
+        <Text style={[s.title, { color: textColor }]}>
+          {order.servicePackageName}
+        </Text>
+        <ActivityIndicator color={primaryColor} />
+        <Text style={[s.buttonText, { color: textColor }]}>
+          {t('profile.servicePackage.buy.paymentReceived')}
+        </Text>
+      </View>
+    )
   } else {
     content = (
       <>
         <Text style={[s.title, { color: textColor }]}>
           {order.servicePackageName}
         </Text>
-        {qrCode ? (
+        {isCancelling || (isPaying && !qrCode) ? (
+          <ActivityIndicator
+            testID="package-order-spinner"
+            color={primaryColor}
+            style={s.spinner}
+          />
+        ) : qrCode ? (
           <PackageQrSection
             qrCode={qrCode}
             amount={order.price}
             primaryColor={primaryColor}
             isDark={isDark}
           />
-        ) : isPaying ? (
-          <ActivityIndicator color={primaryColor} style={s.spinner} />
         ) : (
           <Pressable
             accessibilityRole="button"
@@ -187,7 +224,9 @@ export default function ServicePackageOrderScreen() {
         )}
         <Pressable
           accessibilityRole="button"
-          style={s.cancel}
+          accessibilityState={{ disabled: isCancelling }}
+          disabled={isCancelling}
+          style={[s.cancel, isCancelling && s.dimmed]}
           onPress={() => setConfirmOpen(true)}
         >
           <Text
@@ -217,7 +256,7 @@ export default function ServicePackageOrderScreen() {
         {content}
       </ScrollView>
       <ConfirmationDialog
-        isOpen={confirmOpen}
+        isOpen={confirmOpen && isPending && !isReceived}
         onOpenChange={setConfirmOpen}
         title={t('profile.servicePackage.buy.cancelTitle')}
         description={t('profile.servicePackage.buy.cancelDescription')}
@@ -250,4 +289,5 @@ const s = StyleSheet.create({
   },
   buttonText: { fontSize: 15, fontWeight: '600' },
   cancel: { alignSelf: 'center', minHeight: 44, justifyContent: 'center' },
+  dimmed: { opacity: 0.5 },
 })

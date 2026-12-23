@@ -61,5 +61,7 @@ export function useServicePackageOrder(slug: string | undefined) {
     queryFn: () => getMyServicePackageOrder(slug!),
     select: (data) => data.result,
     enabled: !!slug,
+    // Về từ app ngân hàng: hỏi lại ngay, không chờ nhịp kiểm tra định kỳ
+    refetchOnWindowFocus: 'always',
   })
 }

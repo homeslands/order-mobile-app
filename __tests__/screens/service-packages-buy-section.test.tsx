@@ -1,6 +1,10 @@
 // "Gói của tôi": thẻ đơn mua chờ và mục "Gói đang bán" khi khách chưa có gói
 // đang dùng.
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  focusManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query'
 import {
   act,
   fireEvent,
@@ -10,7 +14,7 @@ import {
 } from '@testing-library/react-native'
 
 import ServicePackagesScreen from '@/app/profile/service-packages'
-import { cancelMyServicePackageOrder } from '@/api'
+import { cancelMyServicePackageOrder, getMyServicePackageOrder } from '@/api'
 import { QUERYKEY, ServicePackageStatus } from '@/constants'
 import { useMyServicePackages } from '@/hooks/use-service-package'
 import {
@@ -19,14 +23,14 @@ import {
 } from '@/hooks/use-service-package-buy'
 import { useServicePackageSale } from '@/hooks/use-service-package-use'
 import i18n from '@/i18n'
-import { showErrorToast } from '@/utils/toast'
+import { showErrorToast, showToast } from '@/utils/toast'
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 const mockPush = jest.fn()
 jest.mock('expo-router', () => ({
   router: { push: (href: unknown) => mockPush(href) },
 }))
-let mockFocus: () => void
+let mockFocus: () => (() => void) | void
 jest.mock('@react-navigation/native', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react')
   return {
@@ -96,11 +100,23 @@ jest.mock('@/components/ui/text', () => ({
 jest.mock('@/components/dialog/confirmation-dialog', () => {
   const { Text } = require('react-native')
   return {
-    ConfirmationDialog: (p: { isOpen: boolean; onConfirm: () => void }) =>
-      p.isOpen ? <Text onPress={p.onConfirm}>confirm-cancel</Text> : null,
+    ConfirmationDialog: (p: {
+      isOpen: boolean
+      description: string
+      onConfirm: () => void
+    }) =>
+      p.isOpen ? (
+        <>
+          <Text>{p.description}</Text>
+          <Text onPress={p.onConfirm}>confirm-cancel</Text>
+        </>
+      ) : null,
   }
 })
-jest.mock('@/api', () => ({ cancelMyServicePackageOrder: jest.fn() }))
+jest.mock('@/api', () => ({
+  cancelMyServicePackageOrder: jest.fn(),
+  getMyServicePackageOrder: jest.fn(),
+}))
 jest.mock('@/hooks/use-primary-color', () => ({
   usePrimaryColor: () => 'orange',
 }))
@@ -136,6 +152,7 @@ const usePending = usePendingServicePackageOrder as jest.Mock
 const useForSale = useServicePackagesForSale as jest.Mock
 const useSale = useServicePackageSale as jest.Mock
 const cancel = cancelMyServicePackageOrder as jest.Mock
+const getOrder = getMyServicePackageOrder as jest.Mock
 
 const template = (n: number) => ({
   slug: `tpl-${n}`,
@@ -204,7 +221,10 @@ function setup({
 beforeAll(async () => {
   await i18n.changeLanguage('vi')
 })
-beforeEach(() => jest.clearAllMocks())
+beforeEach(() => {
+  jest.clearAllMocks()
+  getOrder.mockResolvedValue({ result: { ...ORDER, status: 'pending' } })
+})
 
 it('chưa có gói: liệt kê gói đang bán, bấm dòng mở màn mua', () => {
   setup()
@@ -269,6 +289,75 @@ it('huỷ lỗi: toast theo mã, tải lại đơn chờ, ở lại màn', async
   expect(mockPush).not.toHaveBeenCalled()
 })
 
+const confirmCancel = () => {
+  fireEvent.press(screen.getByText('Huỷ đơn'))
+  fireEvent.press(screen.getByText('confirm-cancel'))
+}
+
+it('hộp thoại huỷ cảnh báo khách đã chuyển khoản', () => {
+  setup({ pending: ORDER })
+  fireEvent.press(screen.getByText('Huỷ đơn'))
+  expect(
+    screen.getByText(
+      /Nếu bạn đã chuyển khoản, đừng huỷ\. Chờ vài phút để hệ thống xác nhận\./,
+    ),
+  ).toBeTruthy()
+})
+
+it('xác nhận huỷ nhưng đơn đã completed: không huỷ, làm mới nhóm gói', async () => {
+  getOrder.mockResolvedValue({ result: { ...ORDER, status: 'completed' } })
+  const { invalidate } = setup({ pending: ORDER })
+  confirmCancel()
+  await waitFor(() =>
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: [QUERYKEY.servicePackages],
+    }),
+  )
+  expect(getOrder).toHaveBeenCalledWith('ord-1')
+  expect(cancel).not.toHaveBeenCalled()
+  expect(showErrorToast).not.toHaveBeenCalled()
+})
+
+it('xác nhận huỷ nhưng tiền đã tới: không huỷ, báo đang xử lý', async () => {
+  getOrder.mockResolvedValue({
+    result: {
+      ...ORDER,
+      status: 'pending',
+      payment: { statusCode: 'completed' },
+    },
+  })
+  setup({ pending: ORDER })
+  confirmCancel()
+  await waitFor(() =>
+    expect(showToast).toHaveBeenCalledWith('Đã nhận tiền, đang xử lý', 'info'),
+  )
+  expect(cancel).not.toHaveBeenCalled()
+})
+
+it('hỏi lại đơn lỗi khi huỷ: không huỷ, báo lỗi chung', async () => {
+  getOrder.mockRejectedValue(new Error('net'))
+  setup({ pending: ORDER })
+  confirmCancel()
+  await waitFor(() =>
+    expect(showToast).toHaveBeenCalledWith('toast.requestFailed', 'error'),
+  )
+  expect(cancel).not.toHaveBeenCalled()
+})
+
+it('đang huỷ: khoá "Huỷ đơn" và "Thanh toán tiếp", chỉ gửi một lần', async () => {
+  let done: (v: unknown) => void = () => {}
+  cancel.mockReturnValue(new Promise((r) => (done = r)))
+  setup({ pending: ORDER })
+  confirmCancel()
+  await waitFor(() => expect(cancel).toHaveBeenCalledTimes(1))
+  fireEvent.press(screen.getByText('Thanh toán tiếp'))
+  expect(mockPush).not.toHaveBeenCalled()
+  fireEvent.press(screen.getByText('Huỷ đơn'))
+  expect(screen.queryByText('confirm-cancel')).toBeNull()
+  await act(async () => done({}))
+  expect(cancel).toHaveBeenCalledTimes(1)
+})
+
 it('khoá bán: không mục bán, không thẻ chờ, giữ lời hỏi nhân viên', () => {
   setup({ saleLocked: true, pending: ORDER })
   expect(screen.queryByText('Gói đang bán')).toBeNull()
@@ -325,18 +414,51 @@ it('lỗi tải gói: không có mục mua', () => {
   expect(useForSale).not.toHaveBeenCalledWith(true)
 })
 
+/** Về lại màn: chạy lại hiệu ứng focus rồi gỡ, không để sót lần đăng ký. */
+const refocus = () => act(() => mockFocus()?.())
+
 it('quay lại màn: tải lại đơn chờ và danh sách gói, bỏ lần đầu', () => {
   setup()
   expect(refetchPending).not.toHaveBeenCalled()
-  act(() => mockFocus())
+  refocus()
   expect(refetchPending).toHaveBeenCalledTimes(1)
   expect(refetchPackages).toHaveBeenCalledTimes(1)
 })
 
 it('quay lại màn khi đang có gói: không chạy truy vấn mua đã tắt', () => {
   setup({ packages: [{ slug: 'p1', status: ServicePackageStatus.ACTIVE }] })
-  act(() => mockFocus())
+  refocus()
   expect(refetchPending).not.toHaveBeenCalled()
+})
+
+describe('app trở lại từ nền', () => {
+  const comeBack = () =>
+    act(() => {
+      focusManager.setFocused(false)
+      focusManager.setFocused(true)
+    })
+  afterEach(() => focusManager.setFocused(undefined))
+
+  it('tải lại đơn chờ cùng danh sách gói', () => {
+    setup({ pending: ORDER })
+    comeBack()
+    expect(refetchPending).toHaveBeenCalledTimes(1)
+    expect(refetchPackages).toHaveBeenCalledTimes(1)
+  })
+
+  it('rời màn rồi thì thôi nghe', () => {
+    setup({ pending: ORDER })
+    screen.unmount()
+    comeBack()
+    expect(refetchPending).not.toHaveBeenCalled()
+  })
+
+  it('đang có gói: không tải gì', () => {
+    setup({ packages: [{ slug: 'p1', status: ServicePackageStatus.ACTIVE }] })
+    comeBack()
+    expect(refetchPending).not.toHaveBeenCalled()
+    expect(refetchPackages).not.toHaveBeenCalled()
+  })
 })
 
 it('kéo làm mới: tải lại gói, đơn chờ và gói đang bán', async () => {

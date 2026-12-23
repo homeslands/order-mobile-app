@@ -12,6 +12,7 @@
  */
 import { useFocusEffect } from '@react-navigation/native'
 import { FlashList, type ListRenderItem } from '@shopify/flash-list'
+import { focusManager } from '@tanstack/react-query'
 import { router } from 'expo-router'
 import { Package } from 'lucide-react-native'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -113,7 +114,8 @@ export default function ServicePackagesScreen() {
   )
 
   // Quay về từ màn mua / màn đơn: đơn QR mới tạo không làm mới truy vấn nào,
-  // và đơn có thể đã hoàn tất — tải lại đơn chờ cùng danh sách gói
+  // và đơn có thể đã hoàn tất — tải lại đơn chờ cùng danh sách gói. App trở
+  // lại từ nền (vd. từ app ngân hàng) lúc màn đang mở cũng vậy
   const refocusRef = useRef<() => void>(() => {})
   useEffect(() => {
     refocusRef.current = () => {
@@ -127,6 +129,9 @@ export default function ServicePackagesScreen() {
     useCallback(() => {
       if (focusedOnceRef.current) refocusRef.current()
       focusedOnceRef.current = true
+      return focusManager.subscribe((focused) => {
+        if (focused) refocusRef.current()
+      })
     }, []),
   )
 

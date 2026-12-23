@@ -16,7 +16,7 @@ import {
   getMyServicePackageOrder,
   payMyServicePackageOrder,
 } from '@/api'
-import { QUERYKEY } from '@/constants'
+import { QUERYKEY, SystemLockFeatureGroup } from '@/constants'
 import { useCardOrderPolling } from '@/hooks/use-gift-card-order-payment'
 import i18n from '@/i18n'
 import { ServicePackageOrderStatus } from '@/types'
@@ -25,6 +25,7 @@ import { showErrorToast, showToast } from '@/utils/toast'
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 const mockDismissTo = jest.fn()
+let mockIsFocused = true
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ slug: 'ord-1' }),
   router: { dismissTo: (href: string) => mockDismissTo(href) },
@@ -32,7 +33,7 @@ jest.mock('expo-router', () => ({
 jest.mock('@react-navigation/native', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react')
   return {
-    useIsFocused: () => true,
+    useIsFocused: () => mockIsFocused,
     useFocusEffect: (fn: () => void) => useEffect(fn, [fn]),
   }
 })
@@ -56,9 +57,15 @@ jest.mock('@/components/dialog/confirmation-dialog', () => {
   return {
     ConfirmationDialog: (p: {
       isOpen: boolean
-      confirmLabel: string
+      description: string
       onConfirm: () => void
-    }) => (p.isOpen ? <Text onPress={p.onConfirm}>confirm-cancel</Text> : null),
+    }) =>
+      p.isOpen ? (
+        <>
+          <Text>{p.description}</Text>
+          <Text onPress={p.onConfirm}>confirm-cancel</Text>
+        </>
+      ) : null,
   }
 })
 jest.mock('@/api', () => ({
@@ -111,14 +118,22 @@ let client: QueryClient
 let invalidate: jest.SpyInstance
 
 function renderScreen() {
-  const ui = (
+  // Phần tử mới mỗi lần: cùng một phần tử thì React bỏ qua, không render lại
+  const ui = () => (
     <QueryClientProvider client={client}>
       <ServicePackageOrderScreen />
     </QueryClientProvider>
   )
-  const utils = render(ui)
-  return { ...utils, again: () => utils.rerender(ui) }
+  const utils = render(ui())
+  return { ...utils, again: () => utils.rerender(ui()) }
 }
+
+/** Tải lại đơn; chờ React Query báo observer (setTimeout 0) ngay trong act. */
+const refetchOrder = () =>
+  act(async () => {
+    await client.refetchQueries({ queryKey: ORDER_KEY })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
 
 beforeAll(async () => {
   await i18n.changeLanguage('vi')
@@ -126,6 +141,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   jest.clearAllMocks()
+  mockIsFocused = true
   client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity } },
   })
@@ -148,7 +164,7 @@ test('đơn chờ chưa có QR: tạo QR bank-transfer đúng một lần rồi 
   expect(image.props.source).toBe(QR)
   expect(screen.getByText('500.000 đ')).toBeTruthy()
   again()
-  await act(() => client.refetchQueries({ queryKey: ORDER_KEY }))
+  await refetchOrder()
   expect(pay).toHaveBeenCalledTimes(1)
   expect(pay).toHaveBeenCalledWith('ord-1', 'bank-transfer')
 })
@@ -179,7 +195,7 @@ test('chuyển completed rồi render lại: toast + điều hướng đúng m�
   const { again } = renderScreen()
   await screen.findByTestId('package-qr-image')
   current = order({ status: ServicePackageOrderStatus.COMPLETED })
-  await act(() => client.refetchQueries({ queryKey: ORDER_KEY }))
+  await refetchOrder()
   await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith(LIST))
   again()
   again()
@@ -230,6 +246,127 @@ test('huỷ đơn lỗi: báo theo mã, hỏi lại đơn, ở lại màn', asyn
     expect(getOrder.mock.calls.length).toBeGreaterThan(before),
   )
   expect(mockDismissTo).not.toHaveBeenCalled()
+})
+
+/** Mở hộp thoại huỷ khi đơn trên màn còn chờ. */
+async function openCancelDialog() {
+  renderScreen()
+  fireEvent.press(await screen.findByText('Huỷ đơn'))
+}
+
+test('hộp thoại huỷ cảnh báo khách đã chuyển khoản', async () => {
+  await openCancelDialog()
+  expect(
+    screen.getByText(
+      /Nếu bạn đã chuyển khoản, đừng huỷ\. Chờ vài phút để hệ thống xác nhận\./,
+    ),
+  ).toBeTruthy()
+})
+
+test('xác nhận huỷ nhưng đơn vừa completed: không huỷ, chạy đường hoàn tất', async () => {
+  await openCancelDialog()
+  current = order({ status: ServicePackageOrderStatus.COMPLETED })
+  fireEvent.press(screen.getByText('confirm-cancel'))
+  await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith(LIST))
+  expect(cancel).not.toHaveBeenCalled()
+  expect(showToast).toHaveBeenCalledWith('Đã mua gói', 'success')
+})
+
+test('xác nhận huỷ nhưng tiền vừa tới: không huỷ, hiện đang xử lý', async () => {
+  await openCancelDialog()
+  current = order({ payment: { qrCode: QR, statusCode: 'completed' } })
+  fireEvent.press(screen.getByText('confirm-cancel'))
+  expect(await screen.findByText('Đã nhận tiền, đang xử lý')).toBeTruthy()
+  expect(cancel).not.toHaveBeenCalled()
+  expect(mockDismissTo).not.toHaveBeenCalled()
+})
+
+test('hỏi lại đơn lỗi khi huỷ: không huỷ, báo lỗi chung, hiện lại QR', async () => {
+  await openCancelDialog()
+  getOrder.mockRejectedValue(new Error('net'))
+  fireEvent.press(screen.getByText('confirm-cancel'))
+  await waitFor(() =>
+    expect(showToast).toHaveBeenCalledWith('toast.requestFailed', 'error'),
+  )
+  expect(cancel).not.toHaveBeenCalled()
+  expect(await screen.findByTestId('package-qr-image')).toBeTruthy()
+})
+
+test('đang huỷ: ẩn QR, khoá nút huỷ, chỉ gửi một lần', async () => {
+  let done: (v: unknown) => void = () => {}
+  cancel.mockReturnValue(new Promise((r) => (done = r)))
+  await openCancelDialog()
+  fireEvent.press(screen.getByText('confirm-cancel'))
+  await waitFor(() => expect(cancel).toHaveBeenCalledTimes(1))
+  expect(screen.queryByTestId('package-qr-image')).toBeNull()
+  expect(screen.getByTestId('package-order-spinner')).toBeTruthy()
+  fireEvent.press(screen.getByText('Huỷ đơn'))
+  expect(screen.queryByText('confirm-cancel')).toBeNull()
+  await act(async () => done({ result: {} }))
+  expect(cancel).toHaveBeenCalledTimes(1)
+})
+
+test('hộp thoại huỷ đang mở mà đơn completed: tự đóng', async () => {
+  await openCancelDialog()
+  expect(screen.getByText('confirm-cancel')).toBeTruthy()
+  current = order({ status: ServicePackageOrderStatus.COMPLETED })
+  await refetchOrder()
+  expect(screen.queryByText('confirm-cancel')).toBeNull()
+})
+
+test.each([
+  ['có QR', { qrCode: QR, statusCode: 'completed' }],
+  ['chưa có QR', { statusCode: 'completed' }],
+])(
+  'đơn chờ mà tiền đã tới (%s): không QR, không huỷ, không gọi trả tiền, vẫn hỏi trạng thái',
+  async (_name, payment) => {
+    current = order({ payment })
+    renderScreen()
+    expect(await screen.findByText('Đã nhận tiền, đang xử lý')).toBeTruthy()
+    expect(screen.queryByTestId('package-qr-image')).toBeNull()
+    expect(screen.queryByText('Huỷ đơn')).toBeNull()
+    expect(screen.queryByText('Tạo lại mã QR')).toBeNull()
+    expect(pay).not.toHaveBeenCalled()
+    expect(polling).toHaveBeenLastCalledWith(expect.any(Function), true)
+  },
+)
+
+test('hoàn tất khi màn không ở trước: làm mới ngay, về lại màn mới báo và rời', async () => {
+  const { again } = renderScreen()
+  await screen.findByTestId('package-qr-image')
+  mockIsFocused = false
+  again()
+  current = order({ status: ServicePackageOrderStatus.COMPLETED })
+  await refetchOrder()
+  await waitFor(() =>
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: [QUERYKEY.servicePackages],
+    }),
+  )
+  expect(mockDismissTo).not.toHaveBeenCalled()
+  expect(showToast).not.toHaveBeenCalled()
+  mockIsFocused = true
+  again()
+  expect(mockDismissTo).toHaveBeenCalledTimes(1)
+  expect(showToast).toHaveBeenCalledWith('Đã mua gói', 'success')
+})
+
+test('tạo QR khi cờ SALE khoá: lời riêng cho mua gói, tải lại cờ', async () => {
+  current = order()
+  pay.mockRejectedValue({ response: { data: { statusCode: 1010040 } } })
+  renderScreen()
+  await screen.findByText('Tạo lại mã QR')
+  expect(showToast).toHaveBeenCalledWith(
+    'toast.servicePackageBuy.saleLocked',
+    'error',
+  )
+  expect(showErrorToast).not.toHaveBeenCalled()
+  expect(invalidate).toHaveBeenCalledWith({
+    queryKey: [
+      QUERYKEY.systemFeatureFlagsByGroup,
+      SystemLockFeatureGroup.SERVICE_PACKAGE,
+    ],
+  })
 })
 
 test('tải đơn lỗi: màn lỗi có thử lại', async () => {

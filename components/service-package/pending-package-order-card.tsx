@@ -8,15 +8,14 @@ import { memo, useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Pressable, StyleSheet, View } from 'react-native'
 
-import { cancelMyServicePackageOrder } from '@/api'
 import { ConfirmationDialog } from '@/components/dialog/confirmation-dialog'
 import { Text } from '@/components/ui/text'
 import { colors, QUERYKEY } from '@/constants'
 import { usePrimaryColor } from '@/hooks/use-primary-color'
-import { extractStatusCode } from '@/lib/global-error-gate'
+import { cancelUnpaidPackageOrder } from '@/lib/service-package-buy'
 import type { IServicePackageOrder } from '@/types'
 import { formatCurrency } from '@/utils/format'
-import { showErrorToast, showToast } from '@/utils/toast'
+import { showToast } from '@/utils/toast'
 
 export const PendingPackageOrderCard = memo(function PendingPackageOrderCard({
   order,
@@ -40,25 +39,26 @@ export const PendingPackageOrderCard = memo(function PendingPackageOrderCard({
 
   const [confirmOpen, setConfirmOpen] = useState(false)
   const cancellingRef = useRef(false)
+  const [isCancelling, setIsCancelling] = useState(false)
   const handleCancel = useCallback(async () => {
     setConfirmOpen(false)
     if (cancellingRef.current) return
     cancellingRef.current = true
-    try {
-      await cancelMyServicePackageOrder(order.slug)
+    setIsCancelling(true)
+    const result = await cancelUnpaidPackageOrder(order.slug, queryClient)
+    if (result === 'failed') onCancelFailed()
+    else {
+      if (result === 'received') {
+        showToast(t('profile.servicePackage.buy.paymentReceived'), 'info')
+      }
       // Giữ khoá tới khi tải lại xong: thẻ còn đó thì không huỷ lần hai
       await queryClient.invalidateQueries({
         queryKey: [QUERYKEY.servicePackages],
       })
-    } catch (error) {
-      const code = extractStatusCode(error)
-      if (code) showErrorToast(code)
-      else showToast('toast.requestFailed', 'error')
-      onCancelFailed()
-    } finally {
-      cancellingRef.current = false
     }
-  }, [order.slug, queryClient, onCancelFailed])
+    cancellingRef.current = false
+    setIsCancelling(false)
+  }, [order.slug, queryClient, onCancelFailed, t])
 
   const textColor = isDark ? colors.gray[50] : colors.gray[900]
   const subColor = isDark ? colors.gray[400] : colors.gray[500]
@@ -88,9 +88,17 @@ export const PendingPackageOrderCard = memo(function PendingPackageOrderCard({
       <View style={s.actions}>
         <Pressable
           accessibilityRole="button"
+          accessibilityState={{ disabled: isCancelling }}
+          disabled={isCancelling}
           onPress={() => setConfirmOpen(true)}
         >
-          <View style={[s.button, { borderColor: danger }]}>
+          <View
+            style={[
+              s.button,
+              { borderColor: danger },
+              isCancelling && s.dimmed,
+            ]}
+          >
             <Text
               className="font-sans-semibold"
               style={[s.buttonText, { color: danger }]}
@@ -99,11 +107,18 @@ export const PendingPackageOrderCard = memo(function PendingPackageOrderCard({
             </Text>
           </View>
         </Pressable>
-        <Pressable accessibilityRole="button" style={s.pay} onPress={openOrder}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: isCancelling }}
+          disabled={isCancelling}
+          style={s.pay}
+          onPress={openOrder}
+        >
           <View
             style={[
               s.button,
               { borderColor: primaryColor, backgroundColor: primaryColor },
+              isCancelling && s.dimmed,
             ]}
           >
             <Text
@@ -141,6 +156,7 @@ const s = StyleSheet.create({
   sub: { fontSize: 13 },
   actions: { flexDirection: 'row', gap: 10 },
   pay: { flex: 1 },
+  dimmed: { opacity: 0.5 },
   button: {
     minHeight: 44,
     paddingHorizontal: 20,

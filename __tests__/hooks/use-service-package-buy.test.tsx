@@ -1,10 +1,19 @@
 // Hook mua gói: gói đang bán, đơn chờ, cờ SALE.
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { renderHook, waitFor } from '@testing-library/react-native'
+import {
+  focusManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query'
+import { act, renderHook, waitFor } from '@testing-library/react-native'
 
-import { getMyServicePackageOrders, getServicePackagesForSale } from '@/api'
+import {
+  getMyServicePackageOrder,
+  getMyServicePackageOrders,
+  getServicePackagesForSale,
+} from '@/api'
 import {
   usePendingServicePackageOrder,
+  useServicePackageOrder,
   useServicePackagesForSale,
 } from '@/hooks/use-service-package-buy'
 import { useServicePackageSale } from '@/hooks/use-service-package-use'
@@ -103,6 +112,33 @@ describe('usePendingServicePackageOrder', () => {
   it('enabled false ⇒ không gọi API', () => {
     renderHook(() => usePendingServicePackageOrder(false), { wrapper })
     expect(getMyServicePackageOrders).not.toHaveBeenCalled()
+  })
+})
+
+describe('useServicePackageOrder', () => {
+  it('app trở lại từ nền ⇒ hỏi lại đơn dù dữ liệu còn mới', async () => {
+    client = new QueryClient({
+      defaultOptions: {
+        queries: {
+          retry: false,
+          staleTime: 30_000,
+          refetchOnWindowFocus: false,
+        },
+      },
+    })
+    const get = getMyServicePackageOrder as jest.Mock
+    get.mockResolvedValue({ result: { slug: 'o1' } })
+    const { result } = renderHook(() => useServicePackageOrder('o1'), {
+      wrapper,
+    })
+    await waitFor(() => expect(result.current.data).toEqual({ slug: 'o1' }))
+    client.mount()
+    act(() => focusManager.setFocused(false))
+    expect(get).toHaveBeenCalledTimes(1)
+    act(() => focusManager.setFocused(true))
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2))
+    client.unmount()
+    focusManager.setFocused(undefined)
   })
 })
 
