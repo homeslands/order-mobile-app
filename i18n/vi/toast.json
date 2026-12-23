@@ -462,6 +462,16 @@
       "notOrderOwner": "Chỉ chủ đơn mới được trả bằng gói của mình",
       "useLocked": "Tính năng dùng gói đang tạm khoá",
       "orderPlaced": "Đã đặt bằng gói — còn {{count}} ly hôm nay"
+    },
+    "servicePackageBuy": {
+      "unavailable": "Gói này không còn",
+      "discontinued": "Gói này đã ngừng bán",
+      "orderNotFound": "Không tìm thấy đơn mua gói",
+      "orderNotPending": "Đơn mua gói không còn chờ thanh toán",
+      "alreadyHasActive": "Bạn đang có gói còn hiệu lực",
+      "phoneRequired": "Cần số điện thoại để mua gói",
+      "methodNotAllowed": "Cách thanh toán này không dùng được",
+      "hasPendingOrder": "Bạn đang có đơn mua gói chờ thanh toán"
     }
   }
 }

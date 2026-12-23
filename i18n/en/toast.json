@@ -464,6 +464,16 @@
       "useLocked": "Using packages is temporarily unavailable",
       "orderPlaced": "Ordered with your package — {{count}} drinks left today",
       "orderPlaced_one": "Ordered with your package — {{count}} drink left today"
+    },
+    "servicePackageBuy": {
+      "unavailable": "This package is no longer available",
+      "discontinued": "This package is no longer sold",
+      "orderNotFound": "Package order not found",
+      "orderNotPending": "This package order is no longer awaiting payment",
+      "alreadyHasActive": "You already have an active package",
+      "phoneRequired": "A phone number is required to buy a package",
+      "methodNotAllowed": "This payment method is not available",
+      "hasPendingOrder": "You have a package order awaiting payment"
     }
   }
 }

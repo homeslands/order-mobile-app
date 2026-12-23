@@ -2,9 +2,13 @@ import type {
   IApiResponse,
   ICustomerServicePackage,
   IPaginationResponse,
+  IServicePackageOrder,
   IServicePackagePageQuery,
+  IServicePackageTemplate,
   IServicePackageUsage,
   IServicePackageUsageQuery,
+  ServicePackageBuyMethod,
+  ServicePackageOrderStatus,
 } from '@/types'
 import { http } from '@/utils'
 
@@ -60,4 +64,79 @@ export async function getMyServicePackageUsages({
     ...response.data,
     result: toPage(response.data.result, params),
   }
+}
+
+/** Gói mẫu đang bán. */
+export async function getServicePackagesForSale(
+  params: IServicePackagePageQuery,
+): Promise<IApiResponse<IPaginationResponse<IServicePackageTemplate>>> {
+  const response = await http.get<
+    IApiResponse<ListResult<IServicePackageTemplate>>
+  >('/service-package', { params })
+  return {
+    ...response.data,
+    result: toPage(response.data.result, params),
+  }
+}
+
+export async function getServicePackageTemplate(
+  slug: string,
+): Promise<IApiResponse<IServicePackageTemplate>> {
+  const response = await http.get<IApiResponse<IServicePackageTemplate>>(
+    `/service-package/${encodeURIComponent(slug)}`,
+  )
+  return response.data
+}
+
+/** Tạo đơn mua gói (chờ thanh toán). Khách lấy từ token. */
+export async function createMyServicePackageOrder(
+  servicePackageSlug: string,
+): Promise<IApiResponse<IServicePackageOrder>> {
+  const response = await http.post<IApiResponse<IServicePackageOrder>>(
+    '/service-package-order/me',
+    { servicePackageSlug },
+  )
+  return response.data
+}
+
+export async function getMyServicePackageOrders(
+  params: IServicePackagePageQuery & { status?: ServicePackageOrderStatus },
+): Promise<IApiResponse<IPaginationResponse<IServicePackageOrder>>> {
+  const response = await http.get<
+    IApiResponse<ListResult<IServicePackageOrder>>
+  >('/service-package-order/me', { params })
+  return {
+    ...response.data,
+    result: toPage(response.data.result, params),
+  }
+}
+
+export async function getMyServicePackageOrder(
+  slug: string,
+): Promise<IApiResponse<IServicePackageOrder>> {
+  const response = await http.get<IApiResponse<IServicePackageOrder>>(
+    `/service-package-order/me/${encodeURIComponent(slug)}`,
+  )
+  return response.data
+}
+
+/** Trả đơn mua gói: `point` = xu, `bank-transfer` = QR. */
+export async function payMyServicePackageOrder(
+  slug: string,
+  paymentMethod: ServicePackageBuyMethod,
+): Promise<IApiResponse<IServicePackageOrder>> {
+  const response = await http.post<IApiResponse<IServicePackageOrder>>(
+    `/service-package-order/me/${encodeURIComponent(slug)}/payment`,
+    { paymentMethod },
+  )
+  return response.data
+}
+
+export async function cancelMyServicePackageOrder(
+  slug: string,
+): Promise<IApiResponse<IServicePackageOrder>> {
+  const response = await http.post<IApiResponse<IServicePackageOrder>>(
+    `/service-package-order/me/${encodeURIComponent(slug)}/cancel`,
+  )
+  return response.data
 }

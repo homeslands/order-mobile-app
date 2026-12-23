@@ -340,6 +340,14 @@ export const errorCodes: { [key: number]: string } = {
   161214: 'toast.servicePackage.orderTypeNotAllowed',
   161215: 'toast.servicePackage.notOrderOwner',
   1010040: 'toast.servicePackage.useLocked',
+  161001: 'toast.servicePackageBuy.unavailable',
+  161007: 'toast.servicePackageBuy.discontinued',
+  161101: 'toast.servicePackageBuy.orderNotFound',
+  161102: 'toast.servicePackageBuy.orderNotPending',
+  161103: 'toast.servicePackageBuy.alreadyHasActive',
+  161104: 'toast.servicePackageBuy.phoneRequired',
+  161105: 'toast.servicePackageBuy.methodNotAllowed',
+  161106: 'toast.servicePackageBuy.hasPendingOrder',
 }
 
 /**

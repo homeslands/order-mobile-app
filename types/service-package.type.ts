@@ -5,6 +5,8 @@
  */
 import type { ServicePackageStatus } from '@/constants/service-package.constant'
 
+import type { IPayment } from './dish.type'
+
 /** Món / size trong gói. Swagger chỉ chắc `slug` — tên, ảnh, size có thể thiếu. */
 export interface IServicePackageProduct {
   slug: string
@@ -72,4 +74,49 @@ export interface IServicePackagePageQuery {
 
 export interface IServicePackageUsageQuery extends IServicePackagePageQuery {
   slug: string
+}
+
+/** Trạng thái đơn mua gói (BE ServicePackageOrder). */
+export enum ServicePackageOrderStatus {
+  PENDING = 'pending',
+  COMPLETED = 'completed',
+  CANCELLED = 'cancelled',
+  FAIL = 'fail',
+}
+
+/** Cách trả khi mua gói: `point` là xu, `bank-transfer` là QR chuyển khoản. */
+export type ServicePackageBuyMethod = 'point' | 'bank-transfer'
+
+/** Gói mẫu đang bán (ServicePackageResponseDto). */
+export interface IServicePackageTemplate {
+  slug: string
+  name: string
+  description?: string | null
+  image?: string | null
+  price: number
+  unitPrice: number
+  quantity: number
+  packageFee: number
+  durationDays: number
+  dailyLimit: number
+  isActive: boolean
+  items: IServicePackageItem[]
+}
+
+/** Đơn mua gói (ServicePackageOrderResponseDto). */
+export interface IServicePackageOrder {
+  slug: string
+  code: string
+  status: ServicePackageOrderStatus
+  paymentMethod?: string | null
+  paidAt?: string | null
+  payment?: IPayment | null
+  servicePackageName: string
+  price: number
+  unitPrice: number
+  quantity: number
+  durationDays: number
+  dailyLimit: number
+  customerServicePackage?: ICustomerServicePackage | null
+  createdAt: string
 }
