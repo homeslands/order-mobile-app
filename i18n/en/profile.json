@@ -557,7 +557,11 @@
         "phoneTitle": "A phone number is required to buy a package",
         "phoneDescription": "Add a phone number to your profile, then come back to buy.",
         "phoneConfirm": "Edit profile",
-        "phoneCancel": "Later"
+        "phoneCancel": "Later",
+        "forSaleTitle": "Packages on sale",
+        "forSaleMeta": "{{quantity}} drinks · {{unitPrice}}/drink · {{days}} days · up to {{limit}} drinks a day",
+        "pendingTitle": "Package order awaiting payment",
+        "payContinue": "Continue payment"
       },
       "title": "My packages",
       "detailTitle": "Package details",

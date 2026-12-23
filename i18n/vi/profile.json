@@ -555,7 +555,11 @@
         "phoneTitle": "Cần số điện thoại để mua gói",
         "phoneDescription": "Thêm số điện thoại vào hồ sơ rồi quay lại mua gói.",
         "phoneConfirm": "Sửa hồ sơ",
-        "phoneCancel": "Để sau"
+        "phoneCancel": "Để sau",
+        "forSaleTitle": "Gói đang bán",
+        "forSaleMeta": "{{quantity}} ly · {{unitPrice}}/ly · {{days}} ngày · tối đa {{limit}} ly/ngày",
+        "pendingTitle": "Đơn mua gói đang chờ thanh toán",
+        "payContinue": "Thanh toán tiếp"
       },
       "title": "Gói của tôi",
       "detailTitle": "Chi tiết gói",

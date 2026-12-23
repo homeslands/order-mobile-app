@@ -3,24 +3,30 @@
  * Route: /profile/service-packages
  *
  * Layout:
+ *   [Đơn mua chờ thanh toán, hoặc "Gói đang bán" — khi không có gói đang dùng
+ *    và cờ SALE không khoá]
  *   [Gói đang dùng — thẻ hội viên + khối giá / món / lịch sử, bấm sang chi tiết]
  *   [Gói trước đây — dòng nhóm kiểu iOS (hết hạn / dùng hết)]
- * Gói mua tại quầy, app chỉ xem. Danh sách tải một lần (vài gói mỗi năm).
+ * Gói mua trên app (xu hoặc chuyển khoản QR) hoặc tại quầy. Danh sách gói tải
+ * một lần (vài gói mỗi năm), tải lại khi quay về màn lúc đang được mua.
  */
+import { useFocusEffect } from '@react-navigation/native'
 import { FlashList, type ListRenderItem } from '@shopify/flash-list'
 import { router } from 'expo-router'
 import { Package } from 'lucide-react-native'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { RefreshControl, StyleSheet, useColorScheme, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { openPackageMenu } from '@/components/menu/menu-source-tabs'
 import { FloatingHeader } from '@/components/navigation/floating-header'
+import { PackageForSaleList } from '@/components/service-package/package-for-sale-list'
 import {
   PackageInfoCard,
   PackageSummaryCard,
 } from '@/components/service-package/package-summary-card'
+import { PendingPackageOrderCard } from '@/components/service-package/pending-package-order-card'
 import { packageToRow } from '@/components/service-package/service-package-rows'
 import {
   QueryErrorState,
@@ -38,7 +44,14 @@ import { STATIC_TOP_INSET } from '@/constants/status-bar'
 import { usePrimaryColor } from '@/hooks/use-primary-color'
 import { useRunAfterTransition } from '@/hooks/use-run-after-transition'
 import { useMyServicePackages } from '@/hooks/use-service-package'
-import { useServicePackageUse } from '@/hooks/use-service-package-use'
+import {
+  usePendingServicePackageOrder,
+  useServicePackagesForSale,
+} from '@/hooks/use-service-package-buy'
+import {
+  useServicePackageSale,
+  useServicePackageUse,
+} from '@/hooks/use-service-package-use'
 import { useUserStore } from '@/stores'
 import type { ICustomerServicePackage } from '@/types'
 
@@ -71,6 +84,52 @@ export default function ServicePackagesScreen() {
     [packages, active],
   )
 
+  // Chỉ bán khi đã có danh sách gói, không có gói đang dùng (BE 161103) và
+  // cờ SALE không khoá
+  const { saleLocked } = useServicePackageSale()
+  const canBuy = ready && !!packages && !active && !saleLocked
+  const pendingQuery = usePendingServicePackageOrder(canBuy)
+  const pendingOrder = canBuy ? pendingQuery.data : undefined
+  // Chờ tra đơn chờ xong mới tải gói bán, để danh sách không nháy trước thẻ
+  // đơn. Dùng isFetched: tải lại sau lỗi không được tắt danh sách đang hiện
+  const canList = canBuy && pendingQuery.isFetched && !pendingOrder
+  const forSaleQuery = useServicePackagesForSale(canList)
+  const forSale = canList ? forSaleQuery.data : undefined
+  const buyLoading =
+    canBuy && !pendingOrder && !(canList && forSaleQuery.isFetched)
+  const hasForSale = !!forSale?.length
+
+  // refetch() chạy cả truy vấn đang tắt, nên chỉ gọi khi được phép
+  const { refetch: refetchPending } = pendingQuery
+  const { refetch: refetchForSale } = forSaleQuery
+  const refreshAll = useCallback(
+    () =>
+      Promise.all([
+        refetch(),
+        canBuy ? refetchPending() : undefined,
+        canList ? refetchForSale() : undefined,
+      ]),
+    [refetch, canBuy, refetchPending, canList, refetchForSale],
+  )
+
+  // Quay về từ màn mua / màn đơn: đơn QR mới tạo không làm mới truy vấn nào,
+  // và đơn có thể đã hoàn tất — tải lại đơn chờ cùng danh sách gói
+  const refocusRef = useRef<() => void>(() => {})
+  useEffect(() => {
+    refocusRef.current = () => {
+      if (!canBuy) return
+      void refetch()
+      void refetchPending()
+    }
+  }, [canBuy, refetch, refetchPending])
+  const focusedOnceRef = useRef(false)
+  useFocusEffect(
+    useCallback(() => {
+      if (focusedOnceRef.current) refocusRef.current()
+      focusedOnceRef.current = true
+    }, []),
+  )
+
   const bg = isDark ? colors.background.dark : colors.background.light
   const textColor = isDark ? colors.gray[50] : colors.gray[900]
   const subColor = isDark ? colors.gray[400] : colors.gray[500]
@@ -87,8 +146,8 @@ export default function ServicePackagesScreen() {
   const [userRefreshing, setUserRefreshing] = useState(false)
   const handleRefresh = useCallback(() => {
     setUserRefreshing(true)
-    void refetch().finally(() => setUserRefreshing(false))
-  }, [refetch])
+    void refreshAll().finally(() => setUserRefreshing(false))
+  }, [refreshAll])
 
   const handleRetry = useCallback(() => {
     void refetch()
@@ -134,6 +193,23 @@ export default function ServicePackagesScreen() {
   const ListHeader = useMemo(
     () => (
       <View style={s.header}>
+        {pendingOrder ? (
+          <View style={s.section}>
+            <PendingPackageOrderCard
+              order={pendingOrder}
+              isDark={isDark}
+              onCancelFailed={refreshAll}
+            />
+          </View>
+        ) : hasForSale ? (
+          <View style={s.section}>
+            <PackageForSaleList templates={forSale} isDark={isDark} />
+          </View>
+        ) : buyLoading ? (
+          <View style={s.section} testID="package-buy-loading">
+            <InsetListSkeleton isDark={isDark} rows={2} />
+          </View>
+        ) : null}
         {active && (
           <View style={s.section}>
             <ListTitle
@@ -164,25 +240,40 @@ export default function ServicePackagesScreen() {
         )}
       </View>
     ),
-    [active, past.length, t, isDark, openActive, canUsePackage],
+    [
+      active,
+      past.length,
+      t,
+      isDark,
+      openActive,
+      canUsePackage,
+      pendingOrder,
+      hasForSale,
+      forSale,
+      buyLoading,
+      refreshAll,
+    ],
   )
 
   const showError = shouldShowQueryError({ isError, hasData: !!packages })
 
-  const ListEmpty =
-    packages && packages.length > 0 ? null : showError ? (
-      <QueryErrorState onRetry={handleRetry} />
-    ) : (
-      <View style={s.emptyWrap} testID="service-package-empty">
-        <Package size={40} color={colors.gray[400]} />
-        <Text style={[s.emptyTitle, { color: textColor }]}>
-          {t('profile.servicePackage.emptyTitle')}
-        </Text>
-        <Text style={[s.emptyHint, { color: subColor }]}>
-          {t('profile.servicePackage.emptyHint')}
-        </Text>
-      </View>
-    )
+  // Có thẻ đơn chờ / gói đang bán (hoặc đang tải) thì không hiện khối trống
+  const hideEmpty =
+    !!packages?.length || !!pendingOrder || hasForSale || buyLoading
+
+  const ListEmpty = hideEmpty ? null : showError ? (
+    <QueryErrorState onRetry={handleRetry} />
+  ) : (
+    <View style={s.emptyWrap} testID="service-package-empty">
+      <Package size={40} color={colors.gray[400]} />
+      <Text style={[s.emptyTitle, { color: textColor }]}>
+        {t('profile.servicePackage.emptyTitle')}
+      </Text>
+      <Text style={[s.emptyHint, { color: subColor }]}>
+        {t('profile.servicePackage.emptyHint')}
+      </Text>
+    </View>
+  )
 
   const isLoading = !ready || (isPending && !isError)
 
