@@ -9,6 +9,9 @@
  * - QR cũ: khách đổi voucher / điểm / phương thức sau khi đã có QR thì tổng
  *   tiền khác số tiền trong QR → ẩn QR, bắt tạo lại.
  * - Hết hạn: ẩn QR.
+ * - Trả bằng gói mà mục gói không được chào (đơn hết đủ điều kiện, server còn
+ *   giữ phương thức gói cũ): coi như chưa chọn — nút "Thanh toán" bấm được
+ *   mà không làm gì là ngõ cụt.
  */
 import { PaymentMethod } from '@/constants'
 
@@ -31,6 +34,8 @@ export interface BankTransferInput {
   /** Khách đã đổi voucher / điểm / phương thức sau khi có QR. */
   qrStale: boolean
   isExpired: boolean
+  /** Mục "Trả bằng gói" đang được chào (đơn đủ điều kiện trả bằng gói). */
+  packageOffered?: boolean
 }
 
 export interface BankTransferState {
@@ -49,9 +54,12 @@ export function getBankTransferState({
   serverQr,
   qrStale,
   isExpired,
+  packageOffered = false,
 }: BankTransferInput): BankTransferState {
-  const effectiveMethod =
+  const method =
     selectedMethod ?? (serverMethod ? (serverMethod as PaymentMethod) : null)
+  const effectiveMethod =
+    method === PaymentMethod.SERVICE_PACKAGE && !packageOffered ? null : method
   const isBankTransfer = effectiveMethod === PaymentMethod.BANK_TRANSFER
   const qr =
     isBankTransfer && !qrStale && !isExpired

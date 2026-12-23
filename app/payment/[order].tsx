@@ -362,7 +362,9 @@ const PaymentMethodSection = React.memo(function PaymentMethodSection({
       <View style={pSectionStyles.cardBody}>
         <PaymentMethodRadioGroup
           order={order}
-          value={selectedMethod}
+          // '' thay cho null: radio coi null là "không điều khiển" và vẽ lựa
+          // chọn cũ của nó (vd. gói vừa bị bỏ chọn) dù màn đang chưa chọn gì.
+          value={selectedMethod ?? ''}
           defaultValue={order.payment?.paymentMethod || null}
           disabledMethods={disabledMethods}
           disabledReasons={disabledReasons}
@@ -862,6 +864,7 @@ function PaymentPageContent() {
         serverQr: isOrderPending ? order?.payment?.qrCode : undefined,
         qrStale,
         isExpired,
+        packageOffered: !!servicePackageOption,
       }),
     [
       paymentForm.method,
@@ -871,6 +874,7 @@ function PaymentPageContent() {
       order?.payment?.qrCode,
       qrStale,
       isExpired,
+      servicePackageOption,
     ],
   )
   const selectedPaymentMethod = bankTransfer.effectiveMethod

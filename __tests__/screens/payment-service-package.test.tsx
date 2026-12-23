@@ -17,6 +17,7 @@ import {
 import type { ReactNode } from 'react'
 
 import PaymentPage from '@/app/payment/[order]'
+import { RadioGroup } from '@/components/ui/radio'
 import { PaymentMethod } from '@/constants'
 import i18n from '@/i18n'
 import { useUserStore } from '@/stores/user.store'
@@ -304,7 +305,37 @@ it('đang chọn gói mà đơn hết đủ điều kiện ⇒ bỏ chọn gói'
   expect(screen.queryByText('0 đ')).toBeNull()
 })
 
-it('thanh toán gói cũ trên server nhưng đơn không đủ điều kiện ⇒ không trả bằng gói', async () => {
+it('gói bị bỏ chọn rồi đơn đủ điều kiện lại ⇒ radio không còn chọn gói, nút chưa chọn phương thức', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { gcTime: Infinity } },
+  })
+  const tree = () => (
+    <QueryClientProvider client={client}>
+      <PaymentPage />
+    </QueryClientProvider>
+  )
+  const view = render(tree())
+  fireEvent.press(await screen.findByText(PACKAGE))
+  expect(screen.UNSAFE_getByType(RadioGroup).props.value).toBe(
+    PaymentMethod.SERVICE_PACKAGE,
+  )
+  // Áp voucher ⇒ đơn hết đủ điều kiện ⇒ bỏ chọn gói
+  mockBlocker.mockReturnValue('voucher')
+  mockOrder = { ...baseOrder, voucher: { slug: 'v1', code: 'V1' } }
+  view.rerender(tree())
+  await waitFor(() => expect(screen.queryByText(PACKAGE)).toBeNull())
+  // Gỡ voucher ⇒ mục gói hiện lại nhưng không được vẽ là đang chọn
+  mockBlocker.mockReturnValue(null)
+  mockOrder = { ...baseOrder }
+  view.rerender(tree())
+  expect(await screen.findByText(PACKAGE)).toBeTruthy()
+  expect(screen.UNSAFE_getByType(RadioGroup).props.value).toBe('')
+  expect(
+    screen.getByRole('button', { name: 'Chưa chọn phương thức' }),
+  ).toBeTruthy()
+})
+
+it('thanh toán gói cũ trên server nhưng đơn không đủ điều kiện ⇒ nút "Chưa chọn phương thức" tắt, không trả bằng gói', async () => {
   mockBlocker.mockReturnValue('voucher')
   mockOrder = {
     ...baseOrder,
@@ -316,9 +347,12 @@ it('thanh toán gói cũ trên server nhưng đơn không đủ điều kiện �
   renderPage()
   expect(await screen.findByText('loyalty-input')).toBeTruthy()
   expect(screen.queryByText('0 đ')).toBeNull()
-  expect(payButton().props.accessibilityLabel).toBe('Thanh toán')
+  // Không để nút "Thanh toán" bấm được mà không làm gì
+  const button = screen.getByRole('button', { name: 'Chưa chọn phương thức' })
+  expect(button.props.accessibilityState).toMatchObject({ disabled: true })
+  expect(screen.queryByRole('button', { name: 'Thanh toán' })).toBeNull()
   await act(async () => {
-    fireEvent.press(payButton())
+    fireEvent.press(button)
   })
   expect(mockPay).not.toHaveBeenCalled()
   expect(mockInitiate).not.toHaveBeenCalled()

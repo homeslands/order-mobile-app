@@ -112,3 +112,32 @@ it('BT8 khách đổi sang Xu dù server đang chờ chuyển khoản: không hi
     button: 'pay',
   })
 })
+
+it('BT9 server giữ "trả bằng gói" mà đơn hết đủ điều kiện: coi như chưa chọn', () => {
+  expect(
+    getBankTransferState({
+      ...base,
+      serverMethod: PaymentMethod.SERVICE_PACKAGE,
+      packageOffered: false,
+    }),
+  ).toMatchObject({ effectiveMethod: null, button: 'noMethod' })
+  expect(
+    getBankTransferState({
+      ...base,
+      selectedMethod: PaymentMethod.SERVICE_PACKAGE,
+    }),
+  ).toMatchObject({ effectiveMethod: null, button: 'noMethod' })
+})
+
+it('BT10 mục gói đang được chào: trả bằng gói như thường', () => {
+  expect(
+    getBankTransferState({
+      ...base,
+      serverMethod: PaymentMethod.SERVICE_PACKAGE,
+      packageOffered: true,
+    }),
+  ).toMatchObject({
+    effectiveMethod: PaymentMethod.SERVICE_PACKAGE,
+    button: 'pay',
+  })
+})
