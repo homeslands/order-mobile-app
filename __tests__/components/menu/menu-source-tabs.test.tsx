@@ -105,6 +105,19 @@ it('MS4 giỏ thường / giỏ gói khác không trừ; không âm', () => {
   expect(badge(0)).toBeTruthy()
 })
 
+it('MS6 một viên nền trượt chung, đúng ô đang chọn được báo selected', () => {
+  render(<MenuSourceTabs />)
+  expect(screen.getAllByTestId('menu-source-thumb')).toHaveLength(1)
+  const selected = () =>
+    screen
+      .getAllByRole('tab')
+      .map((tab) => tab.props.accessibilityState?.selected as boolean)
+  expect(selected()).toEqual([true, false])
+  fireEvent.press(badge(2))
+  expect(selected()).toEqual([false, true])
+  expect(screen.getAllByTestId('menu-source-thumb')).toHaveLength(1)
+})
+
 it('MS5 nút trên thẻ gói: chọn nguồn gói rồi sang tab Menu', () => {
   openPackageMenu()
   expect(useMenuSourceStore.getState().source).toBe('package')

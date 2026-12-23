@@ -6,12 +6,25 @@
  * Tự đọc giỏ ở đây (không qua màn Menu) để thêm / bớt món chỉ vẽ lại khối nhỏ
  * này, không vẽ lại cả danh sách.
  */
-import { memo, useCallback } from 'react'
+import { memo, useCallback, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Pressable, StyleSheet, useColorScheme, View } from 'react-native'
+import {
+  type LayoutChangeEvent,
+  Pressable,
+  StyleSheet,
+  useColorScheme,
+  View,
+} from 'react-native'
+import Animated, {
+  interpolateColor,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated'
 
+import { AnimatedText } from '@/components/ui/animated-text'
 import { Text } from '@/components/ui/text'
-import { colors } from '@/constants'
+import { colors, SPRING_CONFIGS } from '@/constants'
 import { TAB_ROUTES } from '@/constants/navigation.config'
 import { usePrimaryColor } from '@/hooks/use-primary-color'
 import { useServicePackageUse } from '@/hooks/use-service-package-use'
@@ -20,6 +33,8 @@ import { useMenuSourceStore } from '@/stores/menu-source.store'
 import { useOrderFlowStore } from '@/stores/order-flow.store'
 import { lastUsableDay } from '@/utils/service-package'
 import { countCups } from '@/utils/service-package-order'
+
+const TRACK_PAD = 3
 
 /** Mở tab Menu ở nguồn "Gói của tôi" (nút trên thẻ gói). */
 export function openPackageMenu() {
@@ -41,12 +56,6 @@ export const MenuSourceTabs = memo(function MenuSourceTabs() {
       : 0,
   )
 
-  const selectAll = useCallback(() => setSource('all'), [setSource])
-  const selectPackage = useCallback(() => setSource('package'), [setSource])
-
-  if (!enabled || !pkg) return null
-
-  const remaining = Math.max(0, pkg.remainingToday - cupsInCart)
   const isPackage = source === 'package'
   const trackBg = isDark ? colors.border.dark : colors.border.light
   const allPillBg = isDark ? colors.gray[700] : colors.card.light
@@ -54,24 +63,91 @@ export const MenuSourceTabs = memo(function MenuSourceTabs() {
   const muted = isDark
     ? colors.mutedForeground.dark
     : colors.mutedForeground.light
+  const packageFg = colors.white.light
+  const packagePillBg = colors.card.dark
+
+  // Viên nền trượt trên UI thread: 0 = Tất cả, 1 = Gói của tôi (cùng hiệu ứng
+  // với tab màn sửa đơn). Chạy ngay lúc bấm, trước khi đổi nguồn: đổi nguồn vẽ
+  // lại cả danh sách món, đợi xong mới trượt thì viên nền đứng khựng.
+  const tabPos = useSharedValue(isPackage ? 1 : 0)
+  const trackWidth = useSharedValue(0)
+  const slideTo = useCallback(
+    (pos: 0 | 1) => {
+      tabPos.set(withSpring(pos, SPRING_CONFIGS.segmentThumb))
+    },
+    [tabPos],
+  )
+  // Nguồn đổi từ nơi khác (nút trên thẻ gói, gói hết hạn…)
+  useEffect(() => slideTo(isPackage ? 1 : 0), [isPackage, slideTo])
+
+  const selectAll = useCallback(() => {
+    slideTo(0)
+    setSource('all')
+  }, [slideTo, setSource])
+  const selectPackage = useCallback(() => {
+    slideTo(1)
+    setSource('package')
+  }, [slideTo, setSource])
+
+  const handleTrackLayout = useCallback(
+    (e: LayoutChangeEvent) => {
+      trackWidth.set(e.nativeEvent.layout.width)
+    },
+    [trackWidth],
+  )
+  const thumbStyle = useAnimatedStyle(() => {
+    const segW = Math.max(0, (trackWidth.value - TRACK_PAD * 2) / 2)
+    return {
+      width: segW,
+      transform: [{ translateX: tabPos.value * segW }],
+      backgroundColor: interpolateColor(
+        tabPos.value,
+        [0, 1],
+        [allPillBg, packagePillBg],
+      ),
+    }
+  }, [allPillBg, packagePillBg])
+  // Chữ đổi màu theo viên nền: đổi ngay thì chữ trắng nằm trên nền sáng một lúc
+  const allLabelStyle = useAnimatedStyle(
+    () => ({ color: interpolateColor(tabPos.value, [0, 1], [fg, muted]) }),
+    [fg, muted],
+  )
+  const packageLabelStyle = useAnimatedStyle(
+    () => ({
+      color: interpolateColor(tabPos.value, [0, 1], [muted, packageFg]),
+    }),
+    [muted, packageFg],
+  )
+
+  if (!enabled || !pkg) return null
+
+  const remaining = Math.max(0, pkg.remainingToday - cupsInCart)
   const packageLabel = t('menu.sourcePackage', { count: remaining })
 
   return (
     <View style={s.wrap}>
-      <View style={[s.track, { backgroundColor: trackBg }]}>
+      <View
+        style={[s.track, { backgroundColor: trackBg }]}
+        onLayout={handleTrackLayout}
+      >
+        <Animated.View
+          testID="menu-source-thumb"
+          pointerEvents="none"
+          style={[s.thumb, thumbStyle]}
+        />
         <Pressable
           style={s.segment}
           onPress={selectAll}
           accessibilityRole="tab"
           accessibilityState={{ selected: !isPackage }}
         >
-          <View style={[s.pill, !isPackage && { backgroundColor: allPillBg }]}>
-            <Text
+          <View style={s.pill}>
+            <AnimatedText
               className="font-sans-semibold"
-              style={[s.label, { color: isPackage ? muted : fg }]}
+              style={[s.label, allLabelStyle]}
             >
               {t('menu.sourceAll')}
-            </Text>
+            </AnimatedText>
           </View>
         </Pressable>
         <Pressable
@@ -81,18 +157,13 @@ export const MenuSourceTabs = memo(function MenuSourceTabs() {
           accessibilityLabel={packageLabel}
           accessibilityState={{ selected: isPackage }}
         >
-          <View
-            style={[s.pill, isPackage && { backgroundColor: colors.card.dark }]}
-          >
-            <Text
+          <View style={s.pill}>
+            <AnimatedText
               className="font-sans-semibold"
-              style={[
-                s.label,
-                { color: isPackage ? colors.white.light : muted },
-              ]}
+              style={[s.label, packageLabelStyle]}
             >
               {t('menu.sourcePackageName')}
-            </Text>
+            </AnimatedText>
             <View style={[s.badge, { backgroundColor: primary }]}>
               <Text style={[s.badgeText, { color: colors.white.light }]}>
                 {t('menu.sourcePackageCount', { count: remaining })}
@@ -125,11 +196,17 @@ export const MenuSourceTabs = memo(function MenuSourceTabs() {
 
 const s = StyleSheet.create({
   wrap: { paddingHorizontal: 16, paddingBottom: 8, gap: 8 },
-  track: { flexDirection: 'row', borderRadius: 12, padding: 3 },
+  track: { flexDirection: 'row', borderRadius: 12, padding: TRACK_PAD },
+  thumb: {
+    position: 'absolute',
+    top: TRACK_PAD,
+    bottom: TRACK_PAD,
+    left: TRACK_PAD,
+    borderRadius: 10,
+  },
   segment: { flex: 1 },
   pill: {
     minHeight: 36,
-    borderRadius: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
