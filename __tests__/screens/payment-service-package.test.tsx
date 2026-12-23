@@ -415,3 +415,33 @@ it('thanh toán gói đã xong mà đơn còn PENDING (chưa cập nhật) ⇒ k
   expect(mockPay).not.toHaveBeenCalled()
   expect(mockInitiate).not.toHaveBeenCalled()
 })
+
+it.each([
+  ['chưa có thanh toán', null, 'Thanh toán'],
+  [
+    'thanh toán đã huỷ',
+    {
+      paymentMethod: PaymentMethod.BANK_TRANSFER,
+      statusCode: 'cancelled',
+      statusMessage: 'cancelled',
+    },
+    'Thanh toán',
+  ],
+  [
+    'đang chờ chuyển khoản (có QR)',
+    {
+      paymentMethod: PaymentMethod.BANK_TRANSFER,
+      statusCode: 'pending',
+      statusMessage: 'pending',
+      qrCode: 'https://qr.example/o1.png',
+      createdAt: '2026-12-22T08:00:00.000Z',
+    },
+    'Kiểm tra thanh toán',
+  ],
+])('đơn PENDING, %s ⇒ vẫn có nút bấm được', async (_case, payment, label) => {
+  mockBlocker.mockReturnValue('voucher')
+  mockOrder = { ...baseOrder, payment }
+  renderPage()
+  const button = await screen.findByRole('button', { name: label })
+  expect(button.props.accessibilityState?.disabled).toBeFalsy()
+})

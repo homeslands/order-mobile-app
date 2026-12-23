@@ -260,3 +260,36 @@ it('lỗi và hỏi lại đơn cũng lỗi ⇒ false, toast theo mã của lầ
   expect(mockShowErrorToast).toHaveBeenCalledTimes(1)
   expect(mockShowErrorToast).toHaveBeenCalledWith(161207)
 })
+
+it('lần tải đơn cũ đang chạy (bắt đầu trước khi server ghi) ⇒ hỏi lại không dính bản cũ, vẫn true', async () => {
+  let resolveStale: (v: unknown) => void = () => {}
+  mockGetOrder
+    .mockReturnValueOnce(new Promise((r) => (resolveStale = r)))
+    .mockResolvedValueOnce({ result: paidByPackage })
+  mockInitiate.mockRejectedValue(new Error('timeout of 30000ms exceeded'))
+  const { result, queryClient } = setup()
+  // Vd. màn thanh toán tải lại đơn ngay trước khi server trả xong
+  void queryClient
+    .fetchQuery({
+      queryKey: ['order', 'o1'],
+      queryFn: () => mockGetOrder('o1') as Promise<unknown>,
+      staleTime: 0,
+    })
+    .catch(() => {})
+
+  let ok: boolean | undefined
+  await act(async () => {
+    const run = result.current.payWithPackage('o1')
+    // Bản cũ về sau khi lần hỏi lại đã bắt đầu
+    setTimeout(() => resolveStale({ result: pendingOrder }), 0)
+    ok = await run
+  })
+
+  expect(ok).toBe(true)
+  expect(mockGetOrder).toHaveBeenCalledTimes(2)
+  expect(queryClient.getQueryData(['order', 'o1'])).toEqual({
+    result: paidByPackage,
+  })
+  expect(mockShowToast).not.toHaveBeenCalled()
+  expect(mockShowErrorToast).not.toHaveBeenCalled()
+})

@@ -54,6 +54,9 @@ export function usePackageCheckout() {
       // ⇒ coi như chưa trả, giữ đường lỗi cũ.
       const isPaidOnServer = async (): Promise<boolean> => {
         try {
+          // Lần tải đơn đang chạy (vd. màn thanh toán tải lại) có thể bắt đầu
+          // trước khi server ghi — fetchQuery sẽ nhập vào nó và nhận bản cũ.
+          await queryClient.cancelQueries({ queryKey: ['order', orderSlug] })
           const { result: order } = await queryClient.fetchQuery({
             queryKey: ['order', orderSlug],
             queryFn: () => getOrderBySlug(orderSlug),
