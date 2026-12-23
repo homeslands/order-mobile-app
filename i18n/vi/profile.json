@@ -528,7 +528,17 @@
     "giftCardOrders": "Đơn mua thẻ",
     "servicePackage": {
       "buy": {
-        "bought": "Đã mua gói"
+        "bought": "Đã mua gói",
+        "orderTitle": "Thanh toán mua gói",
+        "saveQr": "Lưu ảnh QR",
+        "retryQr": "Tạo lại mã QR",
+        "cancelOrder": "Huỷ đơn",
+        "cancelTitle": "Huỷ đơn mua gói?",
+        "cancelDescription": "Mã QR của đơn này sẽ không dùng được nữa.",
+        "cancelConfirm": "Huỷ đơn",
+        "cancelKeep": "Giữ đơn",
+        "cancelled": "Đơn đã huỷ",
+        "back": "Quay lại"
       },
       "title": "Gói của tôi",
       "detailTitle": "Chi tiết gói",

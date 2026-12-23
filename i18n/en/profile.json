@@ -529,7 +529,17 @@
     "giftCardOrders": "Card orders",
     "servicePackage": {
       "buy": {
-        "bought": "Package purchased"
+        "bought": "Package purchased",
+        "orderTitle": "Package payment",
+        "saveQr": "Save QR image",
+        "retryQr": "Create QR again",
+        "cancelOrder": "Cancel order",
+        "cancelTitle": "Cancel this package order?",
+        "cancelDescription": "The QR code for this order will stop working.",
+        "cancelConfirm": "Cancel order",
+        "cancelKeep": "Keep order",
+        "cancelled": "Order cancelled",
+        "back": "Go back"
       },
       "title": "My packages",
       "detailTitle": "Package details",
