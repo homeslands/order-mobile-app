@@ -215,7 +215,7 @@ const ProfileTest = () => {
     router.push('/profile/gift-card-orders')
   }, [router])
 
-  // Gói mua tại quầy — app chỉ xem gói và lịch sử dùng
+  // Gói đang dùng, gói đang bán và lịch sử dùng
   const openServicePackages = useCallback(() => {
     router.push('/profile/service-packages')
   }, [router])
