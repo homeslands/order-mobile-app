@@ -131,10 +131,8 @@ export default function ServicePackageBuyScreen() {
 
   const closeConfirm = useCallback(() => setConfirmOpen(false), [])
 
-  const openProfile = useCallback(() => {
-    setPhoneOpen(false)
-    router.push('/profile/edit')
-  }, [])
+  // App chưa có chỗ thêm số điện thoại ⇒ nhắc khách nhờ nhân viên
+  const closePhone = useCallback(() => setPhoneOpen(false), [])
 
   const bg = isDark ? colors.background.dark : colors.background.light
   const textColor = isDark ? colors.gray[50] : colors.gray[900]
@@ -318,8 +316,7 @@ export default function ServicePackageBuyScreen() {
         title={t('profile.servicePackage.buy.phoneTitle')}
         description={t('profile.servicePackage.buy.phoneDescription')}
         confirmLabel={t('profile.servicePackage.buy.phoneConfirm')}
-        cancelLabel={t('profile.servicePackage.buy.phoneCancel')}
-        onConfirm={openProfile}
+        onConfirm={closePhone}
       />
     </View>
   )

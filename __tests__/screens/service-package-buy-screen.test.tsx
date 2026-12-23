@@ -258,15 +258,15 @@ test('đơn mua còn chờ: mở đơn đó', async () => {
   )
 })
 
-test('cần số điện thoại: hộp thoại, nút sang hồ sơ', async () => {
+test('cần số điện thoại: nhắc liên hệ nhân viên, một nút đóng', async () => {
   mockCoin = knownBalance(0)
   mockBuy.mockResolvedValue({ kind: 'needPhone' })
   renderScreen()
   const button = await buyButton()
   await act(async () => fireEvent.press(button))
   expect(screen.getByText('Cần số điện thoại để mua gói')).toBeTruthy()
-  fireEvent.press(screen.getByText('Sửa hồ sơ'))
-  expect(mockPush).toHaveBeenCalledWith('/profile/edit')
+  fireEvent.press(screen.getByText('Đã hiểu'))
+  expect(mockPush).not.toHaveBeenCalled()
   expect(screen.queryByText('Cần số điện thoại để mua gói')).toBeNull()
 })
 
