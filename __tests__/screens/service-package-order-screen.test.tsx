@@ -115,7 +115,7 @@ jest.mock('@/stores/user.store', () => ({
 jest.mock('@/utils/toast', () => ({
   showToast: jest.fn(),
   showErrorToast: jest.fn(),
-  errorCodes: { 103009: 'toast.initiateQrCodeFail', 161105: 'x' },
+  errorCodes: { 103009: 'toast.initiateQrCodeFail' },
 }))
 jest.mock('@/utils/download-image', () => ({
   downloadAndSaveImage: jest.fn(() => Promise.resolve(true)),
@@ -247,7 +247,10 @@ test('tạo QR lỗi: báo theo mã, không tự lặp, bấm thử lại đư�
   pay.mockRejectedValueOnce({ response: { data: { statusCode: 161105 } } })
   renderScreen()
   const retry = await screen.findByText('Tạo lại mã QR')
-  expect(showErrorToast).toHaveBeenCalledWith(161105)
+  expect(showToast).toHaveBeenCalledWith(
+    expect.stringContaining('(mã 161105)'),
+    'error',
+  )
   expect(pay).toHaveBeenCalledTimes(1)
   fireEvent.press(retry)
   await screen.findByTestId('package-qr-image')
@@ -255,15 +258,35 @@ test('tạo QR lỗi: báo theo mã, không tự lặp, bấm thử lại đư�
 })
 
 test.each([
-  [103009, 'Khởi tạo mã QR thất bại'],
-  [500, 'Khởi tạo mã QR thất bại (mã 500)'],
-])('tạo QR lỗi %s: lý do nằm lại trên màn', async (statusCode, text) => {
+  ['103009', { data: { statusCode: 103009 } }, '(mã 103009)'],
+  ['500', { data: { statusCode: 500 } }, '(mã 500)'],
+  ['502 trang HTML', { status: 502, data: '<html>' }, '(mã 502)'],
+  ['mất mạng', undefined, '(không kết nối được). Vui lòng thử lại'],
+])('tạo QR lỗi %s: lý do nằm lại trên màn', async (_name, response, tail) => {
+  const text = `Khởi tạo mã QR thất bại ${tail}`
   current = order()
-  pay.mockRejectedValue({ response: { data: { statusCode } } })
+  pay.mockRejectedValue({ response })
   renderScreen()
   expect((await screen.findByTestId('qr-error')).props.children).toBe(text)
   expect(showToast).not.toHaveBeenCalledWith('toast.requestFailed', 'error')
 })
+
+test.each([
+  ['thanh toán rỗng', { statusCode: 'pending' }],
+  ['chỉ còn QR đã huỷ', { qrCode: QR, statusCode: 'cancelled' }],
+])(
+  'BE báo thành công mà không có mã QR (%s): báo rõ, không im lặng',
+  async (_name, payment) => {
+    current = order({ payment })
+    pay.mockImplementation(() => Promise.resolve({ result: current }))
+    renderScreen()
+    const text =
+      'Ngân hàng không trả mã QR cho đơn này. Bạn trả bằng xu, hoặc huỷ đơn rồi mua lại'
+    expect((await screen.findByTestId('qr-error')).props.children).toBe(text)
+    expect(showToast).toHaveBeenCalledWith(text, 'error')
+    expect(pay).toHaveBeenCalledTimes(1)
+  },
+)
 
 describe('đủ thông tin gói như màn mua', () => {
   test('thẻ gói, mô tả, món áp dụng, cách trả, nút chính', async () => {

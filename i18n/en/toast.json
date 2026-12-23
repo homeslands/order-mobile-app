@@ -467,8 +467,10 @@
       "orderPlaced_one": "Ordered with your package — {{count}} drink left today"
     },
     "servicePackageBuy": {
-      "qrFailed": "Failed to create the QR code. Please try again",
-      "qrFailedCode": "Failed to create the QR code (code {{code}})",
+      "qrNoImage": "The bank did not return a QR code for this order. Pay with coins, or cancel it and buy again",
+      "qrTimeout": "Failed to create the QR code (timed out). Please try again",
+      "qrOffline": "Failed to create the QR code (no connection). Please try again",
+      "errorCode": "(code {{code}})",
       "unavailable": "This package is no longer available",
       "discontinued": "This package is no longer sold",
       "paying": "Payment in progress, please wait a moment",

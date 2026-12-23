@@ -24,7 +24,7 @@ const mockToastCode = jest.fn()
 jest.mock('@/utils/toast', () => ({
   showToast: (...a: unknown[]) => mockToast(...a),
   showErrorToast: (...a: unknown[]) => mockToastCode(...a),
-  errorCodes: { 103009: 'x', 161105: 'x' },
+  errorCodes: { 103009: 'toast.initiateQrCodeFail' },
 }))
 jest.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
@@ -39,7 +39,10 @@ const apiError = (code: number) =>
   Object.assign(new Error('x'), { response: { data: { statusCode: code } } })
 
 /** Lỗi không mang mã nghiệp vụ: hết giờ chờ, hoặc 5xx trần (statusCode 500). */
-const timeoutError = () => new Error('timeout of 10000ms exceeded')
+const timeoutError = () =>
+  Object.assign(new Error('timeout of 10000ms exceeded'), {
+    code: 'ECONNABORTED',
+  })
 const orderIs = (status: string, payment: unknown = null) => ({
   result: { slug: 'ord-1', status, payment },
 })
@@ -265,9 +268,9 @@ it('tạo QR lỗi, hỏi lại cũng lỗi: báo lỗi, không huỷ, failed', 
   expect(await buyWithTimers(result, 'bank-transfer')).toEqual({
     kind: 'failed',
   })
-  // Hết giờ chờ ngân hàng: nói rõ là mã QR, không phải "Yêu cầu thất bại"
+  // Nói rõ là mã QR, không phải "Yêu cầu thất bại"
   expect(mockToast.mock.calls).toEqual([
-    ['Khởi tạo mã QR thất bại. Vui lòng thử lại', 'error'],
+    ['Khởi tạo mã QR thất bại (hết giờ chờ). Vui lòng thử lại', 'error'],
   ])
   expect(mockCancel).not.toHaveBeenCalled()
   expect(invalidate).toHaveBeenCalledWith(PACKAGES)
@@ -321,8 +324,9 @@ it('ngân hàng từ chối tạo QR (103009): báo theo mã', async () => {
   mockGet.mockResolvedValue(orderIs('pending'))
   const { result } = setup()
   await buyWithTimers(result, 'bank-transfer')
-  expect(mockToastCode.mock.calls).toEqual([[103009]])
-  expect(mockToast).not.toHaveBeenCalled()
+  expect(mockToast.mock.calls).toEqual([
+    ['Khởi tạo mã QR thất bại (mã 103009)', 'error'],
+  ])
 })
 
 it('QR trả lỗi: báo, giữ đơn chờ (không huỷ), failed', async () => {
@@ -332,7 +336,10 @@ it('QR trả lỗi: báo, giữ đơn chờ (không huỷ), failed', async () =>
   await act(async () => {
     r = await result.current.buy('tpl', 'bank-transfer')
   })
-  expect(mockToastCode).toHaveBeenCalledWith(161105)
+  expect(mockToast).toHaveBeenCalledWith(
+    expect.stringContaining('(mã 161105)'),
+    'error',
+  )
   expect(mockCancel).not.toHaveBeenCalled()
   expect(r).toEqual({ kind: 'failed' })
 })

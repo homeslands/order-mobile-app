@@ -465,8 +465,10 @@
       "orderPlaced": "Đã đặt bằng gói — còn {{count}} ly hôm nay"
     },
     "servicePackageBuy": {
-      "qrFailed": "Khởi tạo mã QR thất bại. Vui lòng thử lại",
-      "qrFailedCode": "Khởi tạo mã QR thất bại (mã {{code}})",
+      "qrNoImage": "Ngân hàng không trả mã QR cho đơn này. Bạn trả bằng xu, hoặc huỷ đơn rồi mua lại",
+      "qrTimeout": "Khởi tạo mã QR thất bại (hết giờ chờ). Vui lòng thử lại",
+      "qrOffline": "Khởi tạo mã QR thất bại (không kết nối được). Vui lòng thử lại",
+      "errorCode": "(mã {{code}})",
       "unavailable": "Gói này không còn",
       "discontinued": "Gói này đã ngừng bán",
       "paying": "Đang thanh toán, vui lòng chờ trong giây lát",

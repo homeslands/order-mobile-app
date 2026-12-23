@@ -37,7 +37,7 @@ import {
 } from '@/components/ui/query-error-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
-import { colors, paymentStatus, QUERYKEY } from '@/constants'
+import { colors, QUERYKEY } from '@/constants'
 import { STATIC_TOP_INSET } from '@/constants/status-bar'
 import { useCoinBalance } from '@/hooks/use-coin-balance'
 import { useCardOrderPolling } from '@/hooks/use-gift-card-order-payment'
@@ -51,6 +51,7 @@ import {
 import {
   cancelUnpaidPackageOrder,
   isPackagePaymentReceived,
+  livePackageQr,
   packageQrErrorText,
   toastPackageQrError,
 } from '@/lib/service-package-buy'
@@ -93,11 +94,7 @@ export default function ServicePackageOrderScreen() {
   const isCancelled =
     status === ServicePackageOrderStatus.CANCELLED ||
     status === ServicePackageOrderStatus.FAIL
-  // QR đã huỷ (vd. trả xu không thành) thì không được hiện lại
-  const qrCode =
-    order?.payment?.statusCode === paymentStatus.CANCELLED
-      ? undefined
-      : order?.payment?.qrCode
+  const qrCode = livePackageQr(order)
   // Tiền đã tới nhưng đơn chưa hoàn tất: không trả thêm, không huỷ, chỉ chờ
   const isReceived = isPending && isPackagePaymentReceived(order)
 
@@ -140,7 +137,8 @@ export default function ServicePackageOrderScreen() {
   const createQr = useCallback(async () => {
     setIsPaying(true)
     setQrError(null)
-    let payError: unknown
+    // null = API báo thành công; vẫn phải có mã QR mới coi là xong
+    let payError: unknown = null
     try {
       await payMyServicePackageOrder(slug, 'bank-transfer')
     } catch (error) {
@@ -149,10 +147,9 @@ export default function ServicePackageOrderScreen() {
     // Lỗi cũng hỏi lại: đơn có thể đã có QR hoặc đã hoàn tất
     const { data: latest } = await refetch()
     if (
-      payError &&
       latest?.status === ServicePackageOrderStatus.PENDING &&
       !isPackagePaymentReceived(latest) &&
-      !latest.payment?.qrCode
+      !livePackageQr(latest)
     ) {
       setQrError(packageQrErrorText(payError))
       toastPackageQrError(payError, queryClient)

@@ -36,20 +36,41 @@ export function toastPackageBuyError(
   else showToast('toast.requestFailed', 'error')
 }
 
+/** Mã QR còn dùng được của đơn; QR đã huỷ (vd. trả xu không thành) thì bỏ. */
+export const livePackageQr = (
+  order: Pick<IServicePackageOrder, 'payment'> | undefined,
+): string | undefined =>
+  order?.payment?.statusCode === paymentStatus.CANCELLED
+    ? undefined
+    : order?.payment?.qrCode || undefined
+
 /**
- * Lý do không tạo được mã QR: lời riêng của mã lỗi nếu có (103009, 103008…).
- * Mã lạ thì kèm số mã để tra; không có phản hồi (hết giờ chờ ngân hàng, mất
- * mạng) thì mời thử lại.
+ * Lý do không tạo được mã QR, luôn kèm số mã BE trả để tra. `null` = BE báo
+ * thành công mà đơn không có mã: ngân hàng không trả ảnh, BE giữ thanh toán
+ * rỗng đó nên tạo lại cũng vô ích ⇒ mời trả xu hoặc huỷ đơn mua lại.
  */
 export function packageQrErrorText(error: unknown): string {
-  const code = extractStatusCode(error)
-  if (code === ERR_FEATURE_LOCKED) {
-    return i18n.t('toast.servicePackageBuy.saleLocked', { ns: 'toast' })
+  const text = (key: string, code?: number) =>
+    i18n.t(key, { ns: 'toast', code })
+  if (error === null) return text('toast.servicePackageBuy.qrNoImage')
+  const { response, code: networkCode } = error as {
+    response?: { status?: number }
+    code?: string
   }
-  if (!code) return i18n.t('toast.servicePackageBuy.qrFailed', { ns: 'toast' })
-  return errorCodes[code]
-    ? i18n.t(errorCodes[code], { ns: 'toast' })
-    : i18n.t('toast.servicePackageBuy.qrFailedCode', { ns: 'toast', code })
+  // Máy chủ trung gian (502, 504…) trả trang HTML, không có mã trong nội dung
+  const code = extractStatusCode(error) ?? response?.status
+  if (code === ERR_FEATURE_LOCKED) {
+    return text('toast.servicePackageBuy.saleLocked')
+  }
+  if (!code) {
+    return text(
+      networkCode === 'ECONNABORTED' || networkCode === 'ETIMEDOUT'
+        ? 'toast.servicePackageBuy.qrTimeout'
+        : 'toast.servicePackageBuy.qrOffline',
+    )
+  }
+  const reason = text(errorCodes[code] ?? 'toast.initiateQrCodeFail')
+  return `${reason} ${text('toast.servicePackageBuy.errorCode', code)}`
 }
 
 /** Báo lỗi tạo mã QR — không để rơi về "Yêu cầu thất bại". */
@@ -57,8 +78,7 @@ export function toastPackageQrError(
   error: unknown,
   queryClient: QueryClient,
 ): void {
-  const code = extractStatusCode(error)
-  if (code && (code === ERR_FEATURE_LOCKED || errorCodes[code])) {
+  if (extractStatusCode(error) === ERR_FEATURE_LOCKED) {
     toastPackageBuyError(error, queryClient)
   } else showToast(packageQrErrorText(error), 'error')
 }

@@ -13,6 +13,7 @@ import { QUERYKEY } from '@/constants'
 import { extractStatusCode } from '@/lib/global-error-gate'
 import {
   isPackagePaymentReceived,
+  livePackageQr,
   toastPackageBuyError,
   toastPackageQrError,
 } from '@/lib/service-package-buy'
@@ -150,7 +151,7 @@ export function usePackagePurchase() {
             // QR đã tạo xong dù phản hồi lỗi (hết giờ chờ ngân hàng)
             if (
               order?.status === ServicePackageOrderStatus.PENDING &&
-              order.payment?.qrCode
+              livePackageQr(order)
             ) {
               return { kind: 'qr', orderSlug }
             }
