@@ -1,7 +1,6 @@
 import { cn } from '@/lib/utils'
 import { SPRING_CONFIGS } from '@/constants/motion'
 import { colors } from '@/constants'
-import { GlassSurface } from '@/components/ui/glass-surface'
 import { X } from 'lucide-react-native'
 import React, { ReactNode, useEffect } from 'react'
 import {
@@ -41,8 +40,8 @@ interface DialogContentProps extends BaseProps {
   onExitComplete?: () => void
   open?: boolean
   /**
-   * Bo góc của lớp kính nền — phải khớp bo góc thật của thẻ, vì `className`
-   * (vd. `rounded-md`) chỉ đổi bo góc hiển thị, không đổi bo góc kính.
+   * Bo góc của lớp nền — phải khớp bo góc thật của thẻ, vì `className`
+   * (vd. `rounded-md`) chỉ đổi bo góc viền, không đổi bo góc lớp nền.
    */
   radius?: number
 }
@@ -212,10 +211,15 @@ function DialogContent({
             className,
           )}
         >
-          <GlassSurface
-            color={cardColor}
-            radius={radius}
-            style={StyleSheet.absoluteFill}
+          {/* Nền đặc, KHÔNG dùng GlassSurface: khung bao chạy opacity 0 → 1, mà
+              iOS không vẽ Liquid Glass khi view cha có alpha < 1 ⇒ hộp mất
+              nền (cùng lỗi đã gặp ở components/ui/toast.tsx). */}
+          <View
+            testID="dialog-background"
+            style={[
+              StyleSheet.absoluteFill,
+              { backgroundColor: cardColor, borderRadius: radius },
+            ]}
           />
           {children}
         </View>

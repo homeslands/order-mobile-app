@@ -12,7 +12,6 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { LightweightDialog } from '@/components/ui/lightweight-dialog'
 import { colors } from '@/constants'
 import { formatCurrency } from '@/utils'
-import { GlassSurface } from '@/components/ui/glass-surface'
 import { Text } from '@/components/ui/text'
 
 type Props = {
@@ -67,10 +66,15 @@ export const PointConfirmDialog = memo(function PointConfirmDialog({
     <LightweightDialog visible={visible} onClose={onClose}>
       {(dismiss) => (
         <View style={s.card}>
-          <GlassSurface
-            color={theme.cardColor}
-            radius={16}
-            style={StyleSheet.absoluteFill}
+          {/* Nền đặc, KHÔNG dùng GlassSurface: khung bao chạy opacity 0 → 1, mà
+              iOS không vẽ Liquid Glass khi view cha có alpha < 1 ⇒ hộp mất
+              nền (cùng lỗi đã gặp ở components/ui/toast.tsx). */}
+          <View
+            testID="point-confirm-background"
+            style={[
+              StyleSheet.absoluteFill,
+              { backgroundColor: theme.cardColor, borderRadius: 16 },
+            ]}
           />
           <Text style={[s.title, theme.title]}>
             {t(
