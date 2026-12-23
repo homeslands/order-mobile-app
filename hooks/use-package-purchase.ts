@@ -55,10 +55,13 @@ export type PurchaseResult =
   | { kind: 'failed' }
 
 /**
- * Mua gói: tạo đơn → trả bằng xu (`point`) hoặc tạo QR (`bank-transfer`).
+ * `buy` — mua gói: tạo đơn → trả bằng xu (`point`) hoặc tạo QR (`bank-transfer`).
  * Hook chỉ trả kết quả; màn gọi tự điều hướng / mở hộp thoại. Hai mutation
  * bỏ toast chung của MutationCache (`skipGlobalError`) — chỉ hook này báo lỗi.
  * Bấm liên tiếp dùng chung một lượt (ref giữ promise đang chạy).
+ *
+ * `payPendingWithXu` — đơn đang chờ chuyển khoản đổi sang trả xu; BE tự huỷ QR
+ * cũ. Trả không được thì đơn vẫn chờ, không huỷ: khách còn tạo lại QR được.
  */
 export function usePackagePurchase() {
   const queryClient = useQueryClient()
@@ -91,9 +94,14 @@ export function usePackagePurchase() {
   /**
    * Trả xu báo lỗi chưa chắc là chưa trừ xu: BE ghi xong rồi mới dựng phản
    * hồi. Hỏi lại đơn; chỉ huỷ khi BE đã từ chối rõ ràng và đơn vẫn còn chờ.
+   * `keepOrder`: đơn có từ trước lượt trả này ⇒ không huỷ dù bị từ chối.
    */
   const settleFailedXu = useCallback(
-    async (orderSlug: string, error: unknown): Promise<'paid' | 'failed'> => {
+    async (
+      orderSlug: string,
+      error: unknown,
+      keepOrder = false,
+    ): Promise<'paid' | 'failed'> => {
       for (let i = 0; i <= RECHECK_TIMES; i++) {
         if (i > 0) await new Promise((r) => setTimeout(r, RECHECK_DELAY_MS))
         const order = await readOrder(orderSlug)
@@ -104,11 +112,13 @@ export function usePackagePurchase() {
           return 'failed'
         }
         if (isBusinessError(error) && !isPackagePaymentReceived(order)) {
-          try {
-            await cancelMyServicePackageOrder(orderSlug)
-          } catch {
-            // Huỷ lỗi có thể vì đơn vừa trả xong; còn chờ thì hiện ở thẻ đơn chờ
-            if (isCompleted(await readOrder(orderSlug))) return 'paid'
+          if (!keepOrder) {
+            try {
+              await cancelMyServicePackageOrder(orderSlug)
+            } catch {
+              // Huỷ lỗi có thể vì đơn vừa trả xong; còn chờ thì hiện ở thẻ đơn chờ
+              if (isCompleted(await readOrder(orderSlug))) return 'paid'
+            }
           }
           toastError(error)
           return 'failed'
@@ -155,6 +165,21 @@ export function usePackagePurchase() {
     [pay, settleFailedXu, toastError, t],
   )
 
+  // Mọi kết cục đều làm mới: lỗi vẫn có thể để lại đơn chờ / đã trừ xu
+  const refreshAfterPay = useCallback(
+    (method: ServicePackageBuyMethod) => {
+      invalidatePackages()
+      if (method !== 'point') return
+      void queryClient.invalidateQueries({
+        queryKey: [QUERYKEY.profile, 'balance', userSlug],
+      })
+      void queryClient.invalidateQueries({
+        queryKey: [QUERYKEY.pointTransactions],
+      })
+    },
+    [invalidatePackages, queryClient, userSlug],
+  )
+
   const run = useCallback(
     async (
       templateSlug: string,
@@ -198,38 +223,70 @@ export function usePackagePurchase() {
       try {
         return await payOrder(orderSlug, method)
       } finally {
-        // Mọi kết cục đều làm mới: lỗi vẫn có thể để lại đơn chờ / đã trừ xu.
         // Chạy sau cùng để màn mua nhận kết quả trước khi gói mẫu tải lại
-        invalidatePackages()
-        if (method === 'point') {
-          void queryClient.invalidateQueries({
-            queryKey: [QUERYKEY.profile, 'balance', userSlug],
-          })
-          void queryClient.invalidateQueries({
-            queryKey: [QUERYKEY.pointTransactions],
-          })
-        }
+        refreshAfterPay(method)
       }
     },
-    [create, payOrder, queryClient, invalidatePackages, toastError, userSlug],
+    [create, payOrder, invalidatePackages, refreshAfterPay, toastError],
   )
+
+  const runPending = useCallback(
+    async (orderSlug: string): Promise<PurchaseResult> => {
+      const onPaid = (): PurchaseResult => {
+        showToast(t('profile.servicePackage.buy.bought'), 'success')
+        return { kind: 'paid' }
+      }
+      try {
+        // Khách có thể đã chuyển khoản xong: hỏi lại đơn trước khi trừ xu
+        const order = await readOrder(orderSlug)
+        if (isCompleted(order)) return onPaid()
+        if (!order) {
+          showToast('toast.requestFailed', 'error')
+          return { kind: 'failed' }
+        }
+        // Tiền đã tới / đơn đã huỷ: màn đơn tự hiện đúng trạng thái
+        if (
+          order.status !== ServicePackageOrderStatus.PENDING ||
+          isPackagePaymentReceived(order)
+        ) {
+          return { kind: 'failed' }
+        }
+        await pay({ slug: orderSlug, method: 'point' })
+        return onPaid()
+      } catch (error) {
+        const outcome = await settleFailedXu(orderSlug, error, true)
+        return outcome === 'paid' ? onPaid() : { kind: 'failed' }
+      } finally {
+        refreshAfterPay('point')
+      }
+    },
+    [pay, settleFailedXu, refreshAfterPay, t],
+  )
+
+  const once = useCallback((start: () => Promise<PurchaseResult>) => {
+    if (inFlightRef.current) return inFlightRef.current
+    setIsBuying(true)
+    const promise = start().finally(() => {
+      inFlightRef.current = null
+      setIsBuying(false)
+    })
+    inFlightRef.current = promise
+    return promise
+  }, [])
 
   const buy = useCallback(
     (
       templateSlug: string,
       method: ServicePackageBuyMethod,
-    ): Promise<PurchaseResult> => {
-      if (inFlightRef.current) return inFlightRef.current
-      setIsBuying(true)
-      const promise = run(templateSlug, method).finally(() => {
-        inFlightRef.current = null
-        setIsBuying(false)
-      })
-      inFlightRef.current = promise
-      return promise
-    },
-    [run],
+    ): Promise<PurchaseResult> => once(() => run(templateSlug, method)),
+    [once, run],
   )
 
-  return { buy, isBuying }
+  const payPendingWithXu = useCallback(
+    (orderSlug: string): Promise<PurchaseResult> =>
+      once(() => runPending(orderSlug)),
+    [once, runPending],
+  )
+
+  return { buy, payPendingWithXu, isBuying }
 }

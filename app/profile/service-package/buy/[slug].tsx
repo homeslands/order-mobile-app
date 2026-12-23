@@ -4,7 +4,6 @@
  */
 import { useQueryClient } from '@tanstack/react-query'
 import { router, useLocalSearchParams } from 'expo-router'
-import { Check } from 'lucide-react-native'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -20,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { PointConfirmDialog } from '@/app/payment/payment-point-confirm-dialog'
 import { ConfirmationDialog } from '@/components/dialog/confirmation-dialog'
 import { FloatingHeader } from '@/components/navigation/floating-header'
+import { PackagePayMethods } from '@/components/service-package/package-pay-methods'
 import { PackagePreviewCard } from '@/components/service-package/package-preview-card'
 import { PackageInfoCard } from '@/components/service-package/package-summary-card'
 import {
@@ -40,7 +40,7 @@ import {
 import { useServicePackageSale } from '@/hooks/use-service-package-use'
 import { extractStatusCode } from '@/lib/global-error-gate'
 import type { ServicePackageBuyMethod } from '@/types'
-import { formatCurrency, formatPoints } from '@/utils/format'
+import { formatCurrency } from '@/utils/format'
 import { showErrorToast } from '@/utils/toast'
 
 export default function ServicePackageBuyScreen() {
@@ -135,84 +135,7 @@ export default function ServicePackageBuyScreen() {
   const closePhone = useCallback(() => setPhoneOpen(false), [])
 
   const bg = isDark ? colors.background.dark : colors.background.light
-  const textColor = isDark ? colors.gray[50] : colors.gray[900]
   const subColor = isDark ? colors.gray[400] : colors.gray[500]
-  const cardBg = isDark ? colors.card.dark : colors.card.light
-  const border = isDark ? colors.border.dark : colors.border.light
-
-  const xuDetail =
-    balance === undefined ? (
-      coin.isError ? (
-        <Text style={[s.methodSub, { color: subColor }]}>—</Text>
-      ) : (
-        <ActivityIndicator
-          testID="xu-balance-loading"
-          size="small"
-          color={subColor}
-          style={s.methodLoading}
-        />
-      )
-    ) : (
-      <>
-        <Text style={[s.methodSub, { color: subColor }]}>
-          {t('profile.servicePackage.buy.xuBalance', {
-            value: formatPoints(balance),
-          })}
-        </Text>
-        {!canUseXu && (
-          <Text
-            style={[
-              s.methodSub,
-              {
-                color: isDark
-                  ? colors.destructive.dark
-                  : colors.destructive.light,
-              },
-            ]}
-          >
-            {t('profile.servicePackage.buy.xuShort', {
-              value: formatPoints(price - balance),
-            })}
-          </Text>
-        )}
-      </>
-    )
-
-  const methodRow = (
-    value: ServicePackageBuyMethod,
-    label: string,
-    detail?: React.ReactNode,
-  ) => {
-    const isSelected = method === value
-    const unavailable = value === 'point' && !canUseXu
-    const disabled = unavailable || isBuying
-    return (
-      <Pressable
-        testID={`method-${value}`}
-        accessibilityRole="radio"
-        accessibilityState={{ selected: isSelected, disabled }}
-        disabled={disabled}
-        onPress={() => setPicked(value)}
-      >
-        <View
-          style={[
-            s.method,
-            {
-              backgroundColor: cardBg,
-              borderColor: isSelected ? primaryColor : border,
-            },
-            unavailable && s.dimmed,
-          ]}
-        >
-          <View style={s.methodText}>
-            <Text style={[s.methodLabel, { color: textColor }]}>{label}</Text>
-            {detail}
-          </View>
-          {isSelected && <Check size={20} color={primaryColor} />}
-        </View>
-      </Pressable>
-    )
-  }
 
   let content: React.ReactNode
   if (template) {
@@ -230,20 +153,15 @@ export default function ServicePackageBuyScreen() {
             {t('profile.servicePackage.emptyHint')}
           </Text>
         ) : (
-          <View style={s.methods}>
-            <Text style={[s.methodTitle, { color: textColor }]}>
-              {t('profile.servicePackage.buy.methodTitle')}
-            </Text>
-            {methodRow(
-              'point',
-              t('profile.servicePackage.buy.methodXu'),
-              xuDetail,
-            )}
-            {methodRow(
-              'bank-transfer',
-              t('profile.servicePackage.buy.methodQr'),
-            )}
-          </View>
+          <PackagePayMethods
+            method={method}
+            onPick={setPicked}
+            price={price}
+            balance={balance}
+            isBalanceError={coin.isError}
+            disabled={isBuying}
+            primaryColor={primaryColor}
+          />
         )}
       </>
     )
@@ -332,22 +250,6 @@ const s = StyleSheet.create({
   skeleton: { height: 360, borderRadius: 24 },
   description: { fontSize: 14, lineHeight: 20 },
   hint: { fontSize: 14, textAlign: 'center' },
-  methods: { gap: 10 },
-  methodTitle: { fontSize: 15, fontWeight: '700' },
-  method: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: 56,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  methodText: { flex: 1, gap: 2 },
-  methodLabel: { fontSize: 15, fontWeight: '600' },
-  methodSub: { fontSize: 13 },
-  methodLoading: { alignSelf: 'flex-start' },
   dimmed: { opacity: 0.5 },
   bar: { paddingHorizontal: 16, paddingTop: 12 },
   buy: {

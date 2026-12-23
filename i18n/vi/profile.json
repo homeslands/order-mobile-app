@@ -553,6 +553,8 @@
         "xuBalance": "Số dư: {{value}} xu",
         "xuShort": "Thiếu {{value}} xu",
         "buyButton": "Mua gói · {{price}}",
+        "payXu": "Trả {{value}} xu",
+        "payXuNote": "Nếu bạn đã chuyển khoản, đừng trả thêm bằng xu. Chờ vài phút để hệ thống xác nhận.",
         "phoneTitle": "Cần số điện thoại để mua gói",
         "phoneDescription": "Tài khoản của bạn chưa có số điện thoại. Vui lòng liên hệ nhân viên để được hỗ trợ.",
         "phoneConfirm": "Đã hiểu",

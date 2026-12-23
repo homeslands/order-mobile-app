@@ -42,6 +42,7 @@ jest.mock('react-native-safe-area-context', () => ({
 }))
 jest.mock('expo-image', () => ({ Image: require('react-native').View }))
 jest.mock('lucide-react-native', () => ({
+  Check: () => null,
   Download: () => null,
   WifiOff: () => null,
 }))
@@ -68,11 +69,29 @@ jest.mock('@/components/dialog/confirmation-dialog', () => {
       ) : null,
   }
 })
+jest.mock('@/app/payment/payment-point-confirm-dialog', () => {
+  const { Text } = require('react-native')
+  return {
+    PointConfirmDialog: (p: {
+      visible: boolean
+      orderSubtotal: number
+      onConfirm: () => void
+    }) =>
+      p.visible ? (
+        <Text onPress={p.onConfirm}>{`confirm-xu-${p.orderSubtotal}`}</Text>
+      ) : null,
+  }
+})
+let mockCoin: { balance: number; hasData: boolean; isError: boolean }
+jest.mock('@/hooks/use-coin-balance', () => ({
+  useCoinBalance: () => mockCoin,
+}))
 jest.mock('@/api', () => ({
   getMyServicePackageOrder: jest.fn(),
   payMyServicePackageOrder: jest.fn(),
   cancelMyServicePackageOrder: jest.fn(),
   createMyServicePackageOrder: jest.fn(),
+  getMyServicePackageOrders: jest.fn(),
 }))
 jest.mock('@/hooks/use-gift-card-order-payment', () => ({
   useCardOrderPolling: jest.fn(),
@@ -142,6 +161,7 @@ beforeAll(async () => {
 beforeEach(() => {
   jest.clearAllMocks()
   mockIsFocused = true
+  mockCoin = { balance: 600000, hasData: true, isError: false }
   client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity } },
   })
@@ -156,6 +176,13 @@ beforeEach(() => {
 })
 
 afterEach(() => client.clear())
+
+afterEach(() => {
+  // Đọc trước global lười của jest-expo khi môi trường test còn mở.
+  const g = globalThis as Record<string, unknown>
+  void g.__ExpoImportMetaRegistry
+  void g.structuredClone
+})
 
 test('đơn chờ chưa có QR: tạo QR bank-transfer đúng một lần rồi hiện QR + tiền', async () => {
   current = order()
@@ -374,4 +401,91 @@ test('tải đơn lỗi: màn lỗi có thử lại', async () => {
   renderScreen()
   fireEvent.press(await screen.findByText('Thử lại'))
   expect(await screen.findByTestId('package-qr-image')).toBeTruthy()
+})
+
+describe('đổi sang trả bằng xu khi đơn đang chờ', () => {
+  /** Chọn xu rồi mở hộp xác nhận. */
+  async function chooseXu() {
+    renderScreen()
+    await screen.findByTestId('package-qr-image')
+    fireEvent.press(screen.getByTestId('method-point'))
+    expect(screen.queryByTestId('package-qr-image')).toBeNull()
+    fireEvent.press(screen.getByText('Trả 500.000 xu'))
+  }
+  const confirmXu = () =>
+    act(async () => fireEvent.press(screen.getByText('confirm-xu-500000')))
+
+  test('mặc định QR; chọn xu, xác nhận ⇒ trả point trên chính đơn này, báo và về một lần', async () => {
+    await chooseXu()
+    expect(pay).not.toHaveBeenCalled()
+    pay.mockImplementation(() => {
+      current = order({ status: ServicePackageOrderStatus.COMPLETED })
+      return Promise.resolve({ result: current })
+    })
+    await confirmXu()
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith(LIST))
+    await refetchOrder()
+    expect(pay).toHaveBeenCalledTimes(1)
+    expect(pay).toHaveBeenCalledWith('ord-1', 'point')
+    expect(createMyServicePackageOrder).not.toHaveBeenCalled()
+    expect(mockDismissTo).toHaveBeenCalledTimes(1)
+    expect(showToast).toHaveBeenCalledTimes(1)
+    expect(showToast).toHaveBeenCalledWith('Đã mua gói', 'success')
+  })
+
+  test('đổi lại chuyển khoản: hiện lại đúng QR cũ, không gọi trả tiền', async () => {
+    renderScreen()
+    await screen.findByTestId('package-qr-image')
+    fireEvent.press(screen.getByTestId('method-point'))
+    fireEvent.press(screen.getByTestId('method-bank-transfer'))
+    expect(screen.getByTestId('package-qr-image')).toBeTruthy()
+    expect(pay).not.toHaveBeenCalled()
+  })
+
+  test('không đủ xu: dòng xu bị khoá, vẫn hiện QR', async () => {
+    mockCoin = { balance: 100000, hasData: true, isError: false }
+    renderScreen()
+    await screen.findByTestId('package-qr-image')
+    expect(screen.getByText('Thiếu 400.000 xu')).toBeTruthy()
+    expect(screen.getByTestId('method-point')).toBeDisabled()
+  })
+
+  test('tiền chuyển khoản vừa tới: không trừ xu, hiện đang xử lý', async () => {
+    await chooseXu()
+    current = order({ payment: { qrCode: QR, statusCode: 'completed' } })
+    await confirmXu()
+    expect(await screen.findByText('Đã nhận tiền, đang xử lý')).toBeTruthy()
+    expect(pay).not.toHaveBeenCalled()
+  })
+
+  test('BE từ chối, QR cũ đã huỷ: báo lỗi, KHÔNG huỷ đơn, không hiện QR chết', async () => {
+    await chooseXu()
+    pay.mockImplementation(() => {
+      current = order({ payment: { qrCode: QR, statusCode: 'cancelled' } })
+      return Promise.reject(
+        Object.assign(new Error('x'), {
+          response: { data: { statusCode: 158205 } },
+        }),
+      )
+    })
+    await confirmXu()
+    await waitFor(() => expect(showErrorToast).toHaveBeenCalledWith(158205))
+    await refetchOrder()
+    expect(cancel).not.toHaveBeenCalled()
+    expect(mockDismissTo).not.toHaveBeenCalled()
+    fireEvent.press(screen.getByTestId('method-bank-transfer'))
+    expect(pay).toHaveBeenLastCalledWith('ord-1', 'bank-transfer')
+  })
+
+  test('đang trả xu: khoá đổi cách trả và huỷ đơn', async () => {
+    let done: (v: unknown) => void = () => {}
+    await chooseXu()
+    pay.mockReturnValue(new Promise((r) => (done = r)))
+    await confirmXu()
+    expect(screen.getByTestId('package-order-spinner')).toBeTruthy()
+    expect(screen.getByTestId('method-bank-transfer')).toBeDisabled()
+    fireEvent.press(screen.getByText('Huỷ đơn'))
+    expect(screen.queryByText('confirm-cancel')).toBeNull()
+    await act(async () => done({ result: {} }))
+  })
 })

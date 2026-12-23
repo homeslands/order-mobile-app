@@ -555,6 +555,8 @@
         "xuBalance": "Balance: {{value}} coins",
         "xuShort": "{{value}} coins short",
         "buyButton": "Buy package · {{price}}",
+        "payXu": "Pay {{value}} coins",
+        "payXuNote": "If you have already transferred, do not pay again with coins. Wait a few minutes for confirmation.",
         "phoneTitle": "A phone number is required to buy a package",
         "phoneDescription": "Your account has no phone number yet. Please contact our staff for help.",
         "phoneConfirm": "Got it",

@@ -365,3 +365,56 @@ it('lỗi không có mã: toast chung', async () => {
   })
   expect(mockToast).toHaveBeenCalledWith('toast.requestFailed', 'error')
 })
+
+describe('payPendingWithXu — đơn đang chờ đổi sang trả xu', () => {
+  /** Trả một lượt với giờ giả, tua hết các lần hỏi lại. */
+  async function payPending(result: {
+    current: ReturnType<typeof usePackagePurchase>
+  }) {
+    jest.useFakeTimers()
+    let r: unknown
+    await act(async () => {
+      void result.current.payPendingWithXu('ord-1').then((v) => (r = v))
+      await jest.advanceTimersByTimeAsync(10_000)
+    })
+    return r
+  }
+
+  it('lỗi phản hồi nhưng đơn đã hoàn tất ⇒ paid, báo đã mua', async () => {
+    const { result } = setup()
+    mockGet
+      .mockResolvedValueOnce(orderIs('pending'))
+      .mockResolvedValue(orderIs('completed'))
+    mockPay.mockRejectedValue(timeoutError())
+    expect(await payPending(result)).toEqual({ kind: 'paid' })
+    expect(mockCreate).not.toHaveBeenCalled()
+    expect(mockCancel).not.toHaveBeenCalled()
+  })
+
+  it('hết giờ, đơn vẫn chờ ⇒ chưa xác nhận được, không huỷ', async () => {
+    const { result } = setup()
+    mockPay.mockRejectedValue(timeoutError())
+    expect(await payPending(result)).toEqual({ kind: 'failed' })
+    expect(mockCancel).not.toHaveBeenCalled()
+    expect(mockToast).toHaveBeenCalledWith(UNCONFIRMED, 'warning')
+  })
+
+  it('không hỏi được đơn trước khi trả ⇒ không trừ xu', async () => {
+    const { result } = setup()
+    mockGet.mockRejectedValue(new Error('net'))
+    expect(await payPending(result)).toEqual({ kind: 'failed' })
+    expect(mockPay).not.toHaveBeenCalled()
+  })
+
+  it('bấm hai lần ⇒ một lần trừ xu', async () => {
+    const { result } = setup()
+    await act(async () => {
+      await Promise.all([
+        result.current.payPendingWithXu('ord-1'),
+        result.current.payPendingWithXu('ord-1'),
+      ])
+    })
+    expect(mockPay).toHaveBeenCalledTimes(1)
+    expect(mockPay).toHaveBeenCalledWith('ord-1', 'point')
+  })
+})

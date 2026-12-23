@@ -1,9 +1,10 @@
 /**
- * Đơn mua gói đang chờ chuyển khoản
+ * Đơn mua gói đang chờ thanh toán
  * Route: /profile/service-package/order/[slug]
  *
  * Đơn chờ chưa có QR thì tạo một lần (BE trả lại đúng QR đó khi còn chờ), rồi
- * hỏi trạng thái định kỳ tới khi hoàn tất / bị huỷ.
+ * hỏi trạng thái định kỳ tới khi hoàn tất / bị huỷ. Khách đổi được sang trả
+ * bằng xu ngay tại đây.
  */
 import { useFocusEffect, useIsFocused } from '@react-navigation/native'
 import { useQueryClient } from '@tanstack/react-query'
@@ -21,8 +22,10 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { payMyServicePackageOrder } from '@/api'
+import { PointConfirmDialog } from '@/app/payment/payment-point-confirm-dialog'
 import { ConfirmationDialog } from '@/components/dialog/confirmation-dialog'
 import { FloatingHeader } from '@/components/navigation/floating-header'
+import { PackagePayMethods } from '@/components/service-package/package-pay-methods'
 import { PackageQrSection } from '@/components/service-package/package-qr-section'
 import {
   QueryErrorState,
@@ -30,9 +33,11 @@ import {
 } from '@/components/ui/query-error-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
-import { colors, QUERYKEY } from '@/constants'
+import { colors, paymentStatus, QUERYKEY } from '@/constants'
 import { STATIC_TOP_INSET } from '@/constants/status-bar'
+import { useCoinBalance } from '@/hooks/use-coin-balance'
 import { useCardOrderPolling } from '@/hooks/use-gift-card-order-payment'
+import { usePackagePurchase } from '@/hooks/use-package-purchase'
 import { usePrimaryColor } from '@/hooks/use-primary-color'
 import { useServicePackageOrder } from '@/hooks/use-service-package-buy'
 import {
@@ -42,6 +47,8 @@ import {
 } from '@/lib/service-package-buy'
 import { useUserStore } from '@/stores/user.store'
 import { ServicePackageOrderStatus } from '@/types'
+import type { ServicePackageBuyMethod } from '@/types'
+import { formatPoints } from '@/utils/format'
 import { showToast } from '@/utils/toast'
 
 // dismissTo: về đúng màn "Gói của tôi" đang có trong stack (gỡ cả màn mua),
@@ -65,7 +72,11 @@ export default function ServicePackageOrderScreen() {
   const isCancelled =
     status === ServicePackageOrderStatus.CANCELLED ||
     status === ServicePackageOrderStatus.FAIL
-  const qrCode = order?.payment?.qrCode
+  // QR đã huỷ (vd. trả xu không thành) thì không được hiện lại
+  const qrCode =
+    order?.payment?.statusCode === paymentStatus.CANCELLED
+      ? undefined
+      : order?.payment?.qrCode
   // Tiền đã tới nhưng đơn chưa hoàn tất: không trả thêm, không huỷ, chỉ chờ
   const isReceived = isPending && isPackagePaymentReceived(order)
 
@@ -75,6 +86,17 @@ export default function ServicePackageOrderScreen() {
       void refetch()
     }, [refetch]),
   )
+
+  // Cách trả: mặc định QR; khách đổi sang xu được khi đủ số dư
+  const coin = useCoinBalance()
+  const balance = coin.hasData ? coin.balance : undefined
+  const price = order?.price ?? 0
+  const [picked, setPicked] = useState<ServicePackageBuyMethod>('bank-transfer')
+  const method: ServicePackageBuyMethod =
+    picked === 'point' && balance !== undefined && balance >= price
+      ? 'point'
+      : 'bank-transfer'
+  const { payPendingWithXu, isBuying: isPayingXu } = usePackagePurchase()
 
   const [isPaying, setIsPaying] = useState(false)
   const createQr = useCallback(async () => {
@@ -89,8 +111,9 @@ export default function ServicePackageOrderScreen() {
     const { data: latest } = await refetch()
     if (
       payError &&
-      latest?.status !== ServicePackageOrderStatus.COMPLETED &&
-      !latest?.payment?.qrCode
+      latest?.status === ServicePackageOrderStatus.PENDING &&
+      !isPackagePaymentReceived(latest) &&
+      !latest.payment?.qrCode
     ) {
       toastPackageBuyError(payError, queryClient)
     }
@@ -102,11 +125,13 @@ export default function ServicePackageOrderScreen() {
   useEffect(() => {
     if (!isPending || isReceived || qrCode || autoPaidRef.current === slug)
       return
+    // Đang trả / định trả bằng xu: tạo QR lúc này có thể đè lên đơn vừa trả
+    if (method !== 'bank-transfer' || isPayingXu) return
     autoPaidRef.current = slug
     // Gọi mạng một lần mỗi đơn, setState chỉ để hiện spinner của lần gọi đó
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void createQr()
-  }, [isPending, isReceived, qrCode, slug, createQr])
+  }, [isPending, isReceived, qrCode, slug, createQr, method, isPayingXu])
 
   const invalidatePackages = useCallback(() => {
     void queryClient.invalidateQueries({
@@ -127,11 +152,34 @@ export default function ServicePackageOrderScreen() {
 
   const completedRef = useRef(false)
   useEffect(() => {
-    if (!isCompleted || !isFocused || completedRef.current) return
+    // Đang trả xu: đợi kết quả lượt trả, nơi đó tự báo và rời màn
+    if (!isCompleted || !isFocused || isPayingXu || completedRef.current) return
     completedRef.current = true
     showToast(t('profile.servicePackage.buy.bought'), 'success')
     goToList()
-  }, [isCompleted, isFocused, t])
+  }, [isCompleted, isFocused, isPayingXu, t])
+
+  const [xuConfirmOpen, setXuConfirmOpen] = useState(false)
+  const closeXuConfirm = useCallback(() => setXuConfirmOpen(false), [])
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+  // Đã trả xong, đang rời màn: giữ spinner, không nháy lại nút trả / QR cũ
+  const [isLeaving, setIsLeaving] = useState(false)
+  const handlePayXu = useCallback(async () => {
+    setXuConfirmOpen(false)
+    const result = await payPendingWithXu(slug)
+    // Hook đã báo kết quả; lỗi thì ở lại, đơn tự tải lại
+    if (result.kind !== 'paid' || !mountedRef.current) return
+    if (completedRef.current) return
+    completedRef.current = true
+    setIsLeaving(true)
+    goToList()
+  }, [payPendingWithXu, slug])
 
   const [confirmOpen, setConfirmOpen] = useState(false)
   const cancellingRef = useRef(false)
@@ -154,8 +202,12 @@ export default function ServicePackageOrderScreen() {
     setIsCancelling(false)
   }, [slug, queryClient, invalidatePackages, refetch])
 
+  // Một việc tiền bạc mỗi lúc: tạo QR, trả xu và huỷ không chạy chồng nhau
+  const isBusy = isCancelling || isPaying || isPayingXu || isLeaving
+
   const bg = isDark ? colors.background.dark : colors.background.light
   const textColor = isDark ? colors.gray[50] : colors.gray[900]
+  const subColor = isDark ? colors.gray[400] : colors.gray[500]
 
   let content: React.ReactNode
   if (shouldShowQueryError({ isError, hasData: !!order })) {
@@ -198,12 +250,40 @@ export default function ServicePackageOrderScreen() {
         <Text style={[s.title, { color: textColor }]}>
           {order.servicePackageName}
         </Text>
-        {isCancelling || (isPaying && !qrCode) ? (
+        <PackagePayMethods
+          method={method}
+          onPick={setPicked}
+          price={price}
+          balance={balance}
+          isBalanceError={coin.isError}
+          disabled={isBusy}
+          primaryColor={primaryColor}
+        />
+        {isCancelling || isPayingXu || isLeaving || (isPaying && !qrCode) ? (
           <ActivityIndicator
             testID="package-order-spinner"
             color={primaryColor}
             style={s.spinner}
           />
+        ) : method === 'point' ? (
+          <>
+            <Pressable
+              testID="pay-xu-button"
+              accessibilityRole="button"
+              onPress={() => setXuConfirmOpen(true)}
+            >
+              <View style={[s.payXu, { backgroundColor: primaryColor }]}>
+                <Text className="font-sans-semibold" style={s.payXuText}>
+                  {t('profile.servicePackage.buy.payXu', {
+                    value: formatPoints(price),
+                  })}
+                </Text>
+              </View>
+            </Pressable>
+            <Text style={[s.note, { color: subColor }]}>
+              {t('profile.servicePackage.buy.payXuNote')}
+            </Text>
+          </>
         ) : qrCode ? (
           <PackageQrSection
             qrCode={qrCode}
@@ -224,9 +304,9 @@ export default function ServicePackageOrderScreen() {
         )}
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ disabled: isCancelling }}
-          disabled={isCancelling}
-          style={[s.cancel, isCancelling && s.dimmed]}
+          accessibilityState={{ disabled: isBusy }}
+          disabled={isBusy}
+          style={[s.cancel, isBusy && s.dimmed]}
           onPress={() => setConfirmOpen(true)}
         >
           <Text
@@ -255,6 +335,18 @@ export default function ServicePackageOrderScreen() {
       >
         {content}
       </ScrollView>
+      <PointConfirmDialog
+        visible={
+          xuConfirmOpen && method === 'point' && isPending && !isReceived
+        }
+        onClose={closeXuConfirm}
+        onConfirm={() => void handlePayXu()}
+        isBusy={isPayingXu}
+        orderSubtotal={price}
+        coinBalance={balance ?? 0}
+        primaryColor={primaryColor}
+        isDark={isDark}
+      />
       <ConfirmationDialog
         isOpen={confirmOpen && isPending && !isReceived}
         onOpenChange={setConfirmOpen}
@@ -290,4 +382,13 @@ const s = StyleSheet.create({
   buttonText: { fontSize: 15, fontWeight: '600' },
   cancel: { alignSelf: 'center', minHeight: 44, justifyContent: 'center' },
   dimmed: { opacity: 0.5 },
+  payXu: {
+    minHeight: 50,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  payXuText: { fontSize: 15, color: colors.white.light },
+  note: { fontSize: 13, lineHeight: 18, textAlign: 'center' },
 })
