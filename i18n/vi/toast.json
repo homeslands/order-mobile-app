@@ -471,7 +471,9 @@
       "alreadyHasActive": "Bạn đang có gói còn hiệu lực",
       "phoneRequired": "Cần số điện thoại để mua gói",
       "methodNotAllowed": "Cách thanh toán này không dùng được",
-      "hasPendingOrder": "Bạn đang có đơn mua gói chờ thanh toán"
+      "hasPendingOrder": "Bạn đang có đơn mua gói chờ thanh toán",
+      "saleLocked": "Tính năng mua gói đang tạm khoá",
+      "unconfirmed": "Chưa xác nhận được thanh toán. Vui lòng xem lại trong Gói của tôi trước khi mua lại."
     }
   }
 }

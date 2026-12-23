@@ -82,12 +82,13 @@ describe('getMyServicePackageOrder', () => {
 })
 
 describe('payMyServicePackageOrder', () => {
-  it('POST .../{slug}/payment kèm paymentMethod', async () => {
+  it('POST .../{slug}/payment kèm paymentMethod, chờ tối đa 30 giây', async () => {
     mockPost.mockResolvedValue({ data: { result: { slug: 'o1' } } })
     await payMyServicePackageOrder('o1', 'point')
     expect(mockPost).toHaveBeenCalledWith(
       '/service-package-order/me/o1/payment',
       { paymentMethod: 'point' },
+      { timeout: 30000 },
     )
   })
 })

@@ -473,7 +473,9 @@
       "alreadyHasActive": "You already have an active package",
       "phoneRequired": "A phone number is required to buy a package",
       "methodNotAllowed": "This payment method is not available",
-      "hasPendingOrder": "You have a package order awaiting payment"
+      "hasPendingOrder": "You have a package order awaiting payment",
+      "saleLocked": "Buying packages is temporarily unavailable",
+      "unconfirmed": "We couldn't confirm your payment. Please check My packages before buying again."
     }
   }
 }

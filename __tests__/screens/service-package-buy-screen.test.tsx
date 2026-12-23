@@ -305,6 +305,20 @@ test('số dư chưa tải: không tính "Thiếu"; có số dư rồi mới ch�
   expect(selected('point')).toBe(true)
 })
 
+test('số dư đang tải: khoá nút mua; khách tự chọn QR thì mua được ngay', async () => {
+  mockCoin = loadingBalance
+  mockBuy.mockResolvedValue({ kind: 'failed' })
+  renderScreen()
+  fireEvent.press(await buyButton())
+  expect(mockBuy).not.toHaveBeenCalled()
+  expect(
+    screen.getByTestId('buy-button').props.accessibilityState.disabled,
+  ).toBe(true)
+  fireEvent.press(radio('bank-transfer'))
+  await act(async () => fireEvent.press(await buyButton()))
+  expect(mockBuy).toHaveBeenCalledWith('tpl-1', 'bank-transfer')
+})
+
 test('số dư về sau không ghi đè lựa chọn của khách', async () => {
   mockCoin = loadingBalance
   const { again } = renderScreen()

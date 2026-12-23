@@ -120,7 +120,10 @@ export async function getMyServicePackageOrder(
   return response.data
 }
 
-/** Trả đơn mua gói: `point` = xu, `bank-transfer` = QR. */
+/**
+ * Trả đơn mua gói: `point` = xu, `bank-transfer` = QR. Tạo QR phải chờ ngân
+ * hàng nên cho 30 giây thay vì 10 giây chung.
+ */
 export async function payMyServicePackageOrder(
   slug: string,
   paymentMethod: ServicePackageBuyMethod,
@@ -128,6 +131,7 @@ export async function payMyServicePackageOrder(
   const response = await http.post<IApiResponse<IServicePackageOrder>>(
     `/service-package-order/me/${encodeURIComponent(slug)}/payment`,
     { paymentMethod },
+    { timeout: 30000 },
   )
   return response.data
 }

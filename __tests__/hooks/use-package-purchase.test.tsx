@@ -3,18 +3,20 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook } from '@testing-library/react-native'
 import type { ReactNode } from 'react'
 
-import { QUERYKEY } from '@/constants'
+import { QUERYKEY, SystemLockFeatureGroup } from '@/constants'
 import { usePackagePurchase } from '@/hooks/use-package-purchase'
 
 const mockCreate = jest.fn()
 const mockPay = jest.fn()
 const mockCancel = jest.fn()
 const mockList = jest.fn()
+const mockGet = jest.fn()
 jest.mock('@/api', () => ({
   createMyServicePackageOrder: (...a: unknown[]) => mockCreate(...a),
   payMyServicePackageOrder: (...a: unknown[]) => mockPay(...a),
   cancelMyServicePackageOrder: (...a: unknown[]) => mockCancel(...a),
   getMyServicePackageOrders: (...a: unknown[]) => mockList(...a),
+  getMyServicePackageOrder: (...a: unknown[]) => mockGet(...a),
 }))
 const mockToast = jest.fn()
 const mockToastCode = jest.fn()
@@ -33,6 +35,31 @@ jest.mock('@/stores/user.store', () => ({
 const apiError = (code: number) =>
   Object.assign(new Error('x'), { response: { data: { statusCode: code } } })
 
+/** Lỗi không mang mã nghiệp vụ: hết giờ chờ, hoặc 5xx trần (statusCode 500). */
+const timeoutError = () => new Error('timeout of 10000ms exceeded')
+const orderIs = (status: string, payment: unknown = null) => ({
+  result: { slug: 'ord-1', status, payment },
+})
+const UNCONFIRMED = 'toast.servicePackageBuy.unconfirmed'
+
+/** Chạy một lượt mua với giờ giả, tua hết các lần hỏi lại. */
+async function buyWithTimers(
+  result: { current: ReturnType<typeof usePackagePurchase> },
+  method: 'point' | 'bank-transfer' = 'point',
+) {
+  jest.useFakeTimers()
+  let r: unknown
+  await act(async () => {
+    void result.current.buy('tpl', method).then((v) => (r = v))
+    await jest.advanceTimersByTimeAsync(10_000)
+  })
+  return r
+}
+
+const BALANCE = { queryKey: [QUERYKEY.profile, 'balance', 'u1'] }
+const PACKAGES = { queryKey: [QUERYKEY.servicePackages] }
+const POINT_TX = { queryKey: [QUERYKEY.pointTransactions] }
+
 const setup = () => {
   const client = new QueryClient()
   const invalidate = jest.spyOn(client, 'invalidateQueries')
@@ -48,7 +75,10 @@ beforeEach(() => {
   mockCreate.mockResolvedValue({ result: { slug: 'ord-1' } })
   mockPay.mockResolvedValue({ result: { slug: 'ord-1' } })
   mockCancel.mockResolvedValue({})
+  mockGet.mockReset()
+  mockGet.mockResolvedValue(orderIs('pending'))
 })
+afterEach(() => jest.useRealTimers())
 
 it('xu thành công: tạo một đơn, trả point, làm mới gói + số dư, báo đã mua', async () => {
   const { result, invalidate } = setup()
@@ -66,10 +96,103 @@ it('xu thành công: tạo một đơn, trả point, làm mới gói + số dư,
   expect(invalidate).toHaveBeenCalledWith({
     queryKey: [QUERYKEY.profile, 'balance', 'u1'],
   })
+  expect(invalidate).toHaveBeenCalledWith(POINT_TX)
   expect(mockToast).toHaveBeenCalledWith(
     'profile.servicePackage.buy.bought',
     'success',
   )
+})
+
+describe('trả xu báo lỗi: hỏi lại đơn trước khi kết luận', () => {
+  const expectRefreshed = (invalidate: jest.SpyInstance) => {
+    expect(invalidate).toHaveBeenCalledWith(PACKAGES)
+    expect(invalidate).toHaveBeenCalledWith(BALANCE)
+    expect(invalidate).toHaveBeenCalledWith(POINT_TX)
+  }
+  const expectPaidQuietly = (r: unknown) => {
+    expect(r).toEqual({ kind: 'paid' })
+    expect(mockToastCode).not.toHaveBeenCalled()
+    expect(mockToast.mock.calls).toEqual([
+      ['profile.servicePackage.buy.bought', 'success'],
+    ])
+  }
+  const expectUnconfirmed = (r: unknown) => {
+    expect(r).toEqual({ kind: 'failed' })
+    expect(mockCancel).not.toHaveBeenCalled()
+    expect(mockToastCode).not.toHaveBeenCalled()
+    expect(mockToast.mock.calls).toEqual([[UNCONFIRMED, 'warning']])
+  }
+
+  it.each([
+    ['hết giờ chờ', timeoutError()],
+    ['mã nghiệp vụ', apiError(158205)],
+  ])('%s nhưng đơn đã completed ⇒ paid, không huỷ', async (_n, error) => {
+    mockPay.mockRejectedValue(error)
+    mockGet.mockResolvedValue(orderIs('completed'))
+    const { result, invalidate } = setup()
+    const r = await buyWithTimers(result)
+    expect(mockGet).toHaveBeenCalledTimes(1)
+    expect(mockGet).toHaveBeenCalledWith('ord-1')
+    expectPaidQuietly(r)
+    expect(mockCancel).not.toHaveBeenCalled()
+    expectRefreshed(invalidate)
+  })
+
+  it('158205 + còn chờ ⇒ báo mã, huỷ, failed; vẫn làm mới', async () => {
+    mockPay.mockRejectedValue(apiError(158205))
+    const { result, invalidate } = setup()
+    const r = await buyWithTimers(result)
+    expect(mockGet).toHaveBeenCalledTimes(1)
+    expect(mockToastCode.mock.calls).toEqual([[158205]])
+    expect(mockCancel).toHaveBeenCalledWith('ord-1')
+    expect(r).toEqual({ kind: 'failed' })
+    expectRefreshed(invalidate)
+  })
+
+  it('huỷ lỗi mà đơn đã completed ⇒ paid, không toast lỗi', async () => {
+    mockPay.mockRejectedValue(apiError(158205))
+    mockCancel.mockRejectedValue(apiError(161102))
+    mockGet
+      .mockResolvedValueOnce(orderIs('pending'))
+      .mockResolvedValueOnce(orderIs('completed'))
+    const { result } = setup()
+    expectPaidQuietly(await buyWithTimers(result))
+  })
+
+  it('hết giờ chờ, hỏi lại lần hai thấy completed ⇒ paid, không huỷ', async () => {
+    mockPay.mockRejectedValue(timeoutError())
+    mockGet
+      .mockResolvedValueOnce(orderIs('pending'))
+      .mockResolvedValueOnce(orderIs('pending'))
+      .mockResolvedValueOnce(orderIs('completed'))
+    const { result } = setup()
+    expectPaidQuietly(await buyWithTimers(result))
+    expect(mockGet).toHaveBeenCalledTimes(3)
+    expect(mockCancel).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['hết giờ chờ', timeoutError()],
+    ['500 trần', apiError(500)],
+  ])('%s và luôn còn chờ ⇒ không huỷ, chưa xác nhận', async (_n, error) => {
+    mockPay.mockRejectedValue(error)
+    const { result, invalidate } = setup()
+    expectUnconfirmed(await buyWithTimers(result))
+    // Một lần ngay, rồi tối đa ba lần cách nhau 2 giây
+    expect(mockGet).toHaveBeenCalledTimes(4)
+    expectRefreshed(invalidate)
+  })
+
+  it.each([
+    ['hết giờ chờ', timeoutError()],
+    ['mã nghiệp vụ', apiError(158205)],
+  ])('%s, hỏi lại đơn cũng lỗi ⇒ không huỷ, chưa xác nhận', async (_n, e) => {
+    mockPay.mockRejectedValue(e)
+    mockGet.mockRejectedValue(new Error('net'))
+    const { result, invalidate } = setup()
+    expectUnconfirmed(await buyWithTimers(result))
+    expectRefreshed(invalidate)
+  })
 })
 
 it('bấm hai lần liên tiếp chỉ tạo một đơn', async () => {
@@ -84,18 +207,6 @@ it('bấm hai lần liên tiếp chỉ tạo một đơn', async () => {
   expect(a).toEqual(b)
 })
 
-it('trả xu thiếu số dư (158205): báo, huỷ đơn vừa tạo, failed', async () => {
-  mockPay.mockRejectedValue(apiError(158205))
-  const { result } = setup()
-  let r
-  await act(async () => {
-    r = await result.current.buy('tpl', 'point')
-  })
-  expect(mockToastCode).toHaveBeenCalledWith(158205)
-  expect(mockCancel).toHaveBeenCalledWith('ord-1')
-  expect(r).toEqual({ kind: 'failed' })
-})
-
 it('huỷ đơn lỗi vẫn trả failed', async () => {
   mockPay.mockRejectedValue(apiError(158205))
   mockCancel.mockRejectedValue(new Error('x'))
@@ -108,7 +219,7 @@ it('huỷ đơn lỗi vẫn trả failed', async () => {
 })
 
 it('QR thành công: trả qr kèm slug đơn, không toast', async () => {
-  const { result } = setup()
+  const { result, invalidate } = setup()
   let r
   await act(async () => {
     r = await result.current.buy('tpl', 'bank-transfer')
@@ -116,6 +227,68 @@ it('QR thành công: trả qr kèm slug đơn, không toast', async () => {
   expect(mockPay).toHaveBeenCalledWith('ord-1', 'bank-transfer')
   expect(r).toEqual({ kind: 'qr', orderSlug: 'ord-1' })
   expect(mockToast).not.toHaveBeenCalled()
+  expect(invalidate).toHaveBeenCalledWith(PACKAGES)
+})
+
+it('tạo QR hết giờ nhưng đơn đã có QR: mở đơn, không toast lỗi', async () => {
+  mockPay.mockRejectedValue(timeoutError())
+  mockGet.mockResolvedValue(orderIs('pending', { qrCode: 'QR' }))
+  const { result, invalidate } = setup()
+  const r = await buyWithTimers(result, 'bank-transfer')
+  expect(r).toEqual({ kind: 'qr', orderSlug: 'ord-1' })
+  expect(mockToast).not.toHaveBeenCalled()
+  expect(mockToastCode).not.toHaveBeenCalled()
+  expect(invalidate).toHaveBeenCalledWith(PACKAGES)
+})
+
+it('tạo QR lỗi nhưng đơn đã completed: paid', async () => {
+  mockPay.mockRejectedValue(apiError(161102))
+  mockGet.mockResolvedValue(orderIs('completed'))
+  const { result } = setup()
+  expect(await buyWithTimers(result, 'bank-transfer')).toEqual({ kind: 'paid' })
+  expect(mockToastCode).not.toHaveBeenCalled()
+})
+
+it('tạo QR lỗi, hỏi lại cũng lỗi: báo lỗi, không huỷ, failed', async () => {
+  mockPay.mockRejectedValue(timeoutError())
+  mockGet.mockRejectedValue(new Error('net'))
+  const { result, invalidate } = setup()
+  expect(await buyWithTimers(result, 'bank-transfer')).toEqual({
+    kind: 'failed',
+  })
+  expect(mockToast.mock.calls).toEqual([['toast.requestFailed', 'error']])
+  expect(mockCancel).not.toHaveBeenCalled()
+  expect(invalidate).toHaveBeenCalledWith(PACKAGES)
+})
+
+describe('cờ SALE khoá (1010040): lời riêng cho mua gói, tải lại cờ', () => {
+  const expectSaleLocked = (invalidate: jest.SpyInstance) => {
+    expect(mockToast.mock.calls).toEqual([
+      ['toast.servicePackageBuy.saleLocked', 'error'],
+    ])
+    expect(mockToastCode).not.toHaveBeenCalled()
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: [
+        QUERYKEY.systemFeatureFlagsByGroup,
+        SystemLockFeatureGroup.SERVICE_PACKAGE,
+      ],
+    })
+  }
+
+  it('khi tạo đơn', async () => {
+    mockCreate.mockRejectedValue(apiError(1010040))
+    const { result, invalidate } = setup()
+    expect(await buyWithTimers(result)).toEqual({ kind: 'failed' })
+    expectSaleLocked(invalidate)
+  })
+
+  it('khi trả tiền', async () => {
+    mockPay.mockRejectedValue(apiError(1010040))
+    const { result, invalidate } = setup()
+    expect(await buyWithTimers(result)).toEqual({ kind: 'failed' })
+    expectSaleLocked(invalidate)
+    expect(mockCancel).toHaveBeenCalledWith('ord-1')
+  })
 })
 
 it('QR trả lỗi: báo, giữ đơn chờ (không huỷ), failed', async () => {
@@ -130,7 +303,7 @@ it('QR trả lỗi: báo, giữ đơn chờ (không huỷ), failed', async () =>
   expect(r).toEqual({ kind: 'failed' })
 })
 
-it('đã có đơn chờ (161106): mở đơn chờ tìm được', async () => {
+it('đã có đơn chờ (161106): báo rồi mở đơn chờ tìm được', async () => {
   mockCreate.mockRejectedValue(apiError(161106))
   mockList.mockResolvedValue({ result: { items: [{ slug: 'ord-9' }] } })
   const { result } = setup()
@@ -140,6 +313,7 @@ it('đã có đơn chờ (161106): mở đơn chờ tìm được', async () => 
   })
   expect(mockList).toHaveBeenCalledWith({ status: 'pending', page: 1, size: 1 })
   expect(r).toEqual({ kind: 'openPending', orderSlug: 'ord-9' })
+  expect(mockToastCode.mock.calls).toEqual([[161106]])
 })
 
 it('161106 nhưng không thấy đơn chờ: báo theo mã, failed', async () => {
@@ -154,17 +328,20 @@ it('161106 nhưng không thấy đơn chờ: báo theo mã, failed', async () =>
   expect(r).toEqual({ kind: 'failed' })
 })
 
-it('thiếu số điện thoại (161104): needPhone, không toast', async () => {
-  mockCreate.mockRejectedValue(apiError(161104))
-  const { result } = setup()
-  let r
-  await act(async () => {
-    r = await result.current.buy('tpl', 'point')
-  })
-  expect(r).toEqual({ kind: 'needPhone' })
-  expect(mockToastCode).not.toHaveBeenCalled()
-  expect(mockToast).not.toHaveBeenCalled()
-})
+it.each([161104, 119040])(
+  'thiếu số điện thoại (%s): needPhone, không toast',
+  async (code) => {
+    mockCreate.mockRejectedValue(apiError(code))
+    const { result } = setup()
+    let r
+    await act(async () => {
+      r = await result.current.buy('tpl', 'point')
+    })
+    expect(r).toEqual({ kind: 'needPhone' })
+    expect(mockToastCode).not.toHaveBeenCalled()
+    expect(mockToast).not.toHaveBeenCalled()
+  },
+)
 
 it('đã có gói đang dùng (161103): làm mới, báo, failed', async () => {
   mockCreate.mockRejectedValue(apiError(161103))

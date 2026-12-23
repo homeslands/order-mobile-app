@@ -37,6 +37,19 @@ describe('mã lỗi mua gói', () => {
     },
   )
 
+  it('lời riêng của luồng mua: chưa xác nhận được, khoá bán', () => {
+    expect(vi.toast.servicePackageBuy.unconfirmed).toBe(
+      'Chưa xác nhận được thanh toán. Vui lòng xem lại trong Gói của tôi trước khi mua lại.',
+    )
+    expect(vi.toast.servicePackageBuy.saleLocked).toBe(
+      'Tính năng mua gói đang tạm khoá',
+    )
+    expect(en.toast.servicePackageBuy.unconfirmed).toBeTruthy()
+    expect(en.toast.servicePackageBuy.saleLocked).toBeTruthy()
+    // Mã 1010040 toàn cục vẫn là lời của luồng DÙNG gói
+    expect(errorCodes[1010040]).toBe('toast.servicePackage.useLocked')
+  })
+
   it('158205 vẫn là toast.insufficientBalance', () => {
     expect(errorCodes[158205]).toBe('toast.insufficientBalance')
   })

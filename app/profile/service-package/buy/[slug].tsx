@@ -69,6 +69,9 @@ export default function ServicePackageBuyScreen() {
   const method: ServicePackageBuyMethod =
     canUseXu && picked !== 'bank-transfer' ? 'point' : 'bank-transfer'
 
+  // Chưa biết đủ xu hay không: chờ số dư, trừ khi khách đã tự chọn cách trả
+  const buyDisabled = isBuying || (coin.isLoading && picked === null)
+
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [phoneOpen, setPhoneOpen] = useState(false)
 
@@ -270,15 +273,15 @@ export default function ServicePackageBuyScreen() {
           <Pressable
             testID="buy-button"
             accessibilityRole="button"
-            accessibilityState={{ disabled: isBuying }}
-            disabled={isBuying}
+            accessibilityState={{ disabled: buyDisabled }}
+            disabled={buyDisabled}
             onPress={handleBuy}
           >
             <View
               style={[
                 s.buy,
                 { backgroundColor: primaryColor },
-                isBuying && s.dimmed,
+                buyDisabled && s.dimmed,
               ]}
             >
               {isBuying ? (
