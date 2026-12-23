@@ -45,3 +45,20 @@ export function useServicePackageUse() {
 
   return { pkg, enabled: !!userSlug && !!pkg && !useLocked, useLocked }
 }
+
+/**
+ * Cờ SERVICE_PACKAGE/SALE khoá thì ẩn mục "Gói đang bán" và thẻ đơn chờ.
+ * Chưa tải được cờ ⇒ coi như không khoá; BE vẫn chặn khi tạo đơn.
+ */
+export function useServicePackageSale(): { saleLocked: boolean } {
+  const userSlug = useUserStore((s) => s.userInfo?.slug)
+  const { data: flagsResponse } = useGetSystemFeatureFlagsByGroup(
+    SystemLockFeatureGroup.SERVICE_PACKAGE,
+    { enabled: !!userSlug },
+  )
+  return {
+    saleLocked:
+      findFlag(flagsResponse?.result, ServicePackageFeature.SALE)?.isLocked ===
+      true,
+  }
+}
