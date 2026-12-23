@@ -68,7 +68,10 @@ jest.mock('@/components/navigation/floating-header', () => ({
 jest.mock('@/components/ui/text', () => ({
   Text: require('react-native').Text,
 }))
-jest.mock('@/components/ui/skeleton', () => ({ Skeleton: () => null }))
+jest.mock('@/components/service-package/package-buy-skeleton', () => {
+  const { View } = require('react-native')
+  return { PackageBuySkeleton: () => <View testID="buy-skeleton" /> }
+})
 jest.mock('@/app/payment/payment-point-confirm-dialog', () => {
   const { Text } = require('react-native')
   return {

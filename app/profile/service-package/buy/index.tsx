@@ -2,8 +2,8 @@
  * Mua gói: các gói đang bán. Vào từ ô "Mua gói" ở Trang chủ và "Gói của tôi".
  * Route: /profile/service-package/buy
  *
- * Đang có đơn mua chờ thì chỉ hiện đơn đó (BE không cho tạo đơn thứ hai). Đang
- * có gói còn hiệu lực thì vẫn xem được gói bán, kèm lời báo chưa mua thêm được.
+ * Luôn hiện danh sách gói bán. Đơn mua đang chờ, hoặc lời báo đang có gói nên
+ * chưa mua thêm được, ghim ở đáy: tra xong mới hiện mà không đẩy danh sách.
  */
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -40,19 +40,9 @@ export default function PackageShopScreen() {
   const [ready, setReady] = useState(false)
   useRunAfterTransition(() => setReady(true), [])
 
-  const {
-    active,
-    isLoading,
-    isError,
-    packages,
-    saleLocked,
-    pendingOrder,
-    pendingFetched,
-    refresh,
-  } = usePackageBuyState(ready)
-  // Chờ tra đơn chờ xong mới tải gói bán, để danh sách không nháy trước thẻ đơn
-  const canList =
-    !!packages && !saleLocked && (!!active || (pendingFetched && !pendingOrder))
+  const { active, saleLocked, pendingOrder, refresh } =
+    usePackageBuyState(ready)
+  const canList = ready && !saleLocked
   const {
     data: forSale,
     isError: forSaleError,
@@ -80,27 +70,14 @@ export default function PackageShopScreen() {
   let content: React.ReactNode
   if (saleLocked) {
     content = note(t('profile.servicePackage.emptyHint'))
-  } else if (pendingOrder) {
-    content = (
-      <PendingPackageOrderCard
-        order={pendingOrder}
-        isDark={isDark}
-        onCancelFailed={refreshAll}
-      />
-    )
-  } else if ((isError && !packages) || (forSaleError && !forSale)) {
+  } else if (forSaleError && !forSale) {
     content = <QueryErrorState onRetry={() => void refreshAll()} />
-  } else if (isLoading || !forSale) {
+  } else if (!forSale) {
     content = <PackageForSaleSkeleton isDark={isDark} />
   } else if (forSale.length === 0) {
     content = note(t('profile.servicePackage.buy.noneForSale'))
   } else {
-    content = (
-      <>
-        {!!active && note(t('profile.servicePackage.buy.hasActive'))}
-        <PackageForSaleList templates={forSale} isDark={isDark} />
-      </>
-    )
+    content = <PackageForSaleList templates={forSale} isDark={isDark} />
   }
 
   return (
@@ -130,6 +107,19 @@ export default function PackageShopScreen() {
       >
         {content}
       </ScrollView>
+      {pendingOrder ? (
+        <View style={[s.footer, { paddingBottom: bottom + 12 }]}>
+          <PendingPackageOrderCard
+            order={pendingOrder}
+            isDark={isDark}
+            onCancelFailed={refreshAll}
+          />
+        </View>
+      ) : active && !saleLocked ? (
+        <View style={[s.footer, { paddingBottom: bottom + 12 }]}>
+          {note(t('profile.servicePackage.buy.hasActive'))}
+        </View>
+      ) : null}
     </View>
   )
 }
@@ -137,6 +127,7 @@ export default function PackageShopScreen() {
 const s = StyleSheet.create({
   container: { flex: 1 },
   content: { paddingTop: STATIC_TOP_INSET + 84, gap: 16 },
+  footer: { paddingTop: 12 },
   note: {
     marginHorizontal: 24,
     fontSize: 14,

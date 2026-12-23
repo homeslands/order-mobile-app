@@ -27,6 +27,7 @@ import { payMyServicePackageOrder } from '@/api'
 import { PointConfirmDialog } from '@/app/payment/payment-point-confirm-dialog'
 import { ConfirmationDialog } from '@/components/dialog/confirmation-dialog'
 import { FloatingHeader } from '@/components/navigation/floating-header'
+import { PackageBuySkeleton } from '@/components/service-package/package-buy-skeleton'
 import { PackagePayMethods } from '@/components/service-package/package-pay-methods'
 import { PackagePreviewCard } from '@/components/service-package/package-preview-card'
 import { PackageQrSection } from '@/components/service-package/package-qr-section'
@@ -35,7 +36,6 @@ import {
   QueryErrorState,
   shouldShowQueryError,
 } from '@/components/ui/query-error-state'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { colors, QUERYKEY } from '@/constants'
 import { STATIC_TOP_INSET } from '@/constants/status-bar'
@@ -278,6 +278,7 @@ export default function ServicePackageOrderScreen() {
   const subColor = isDark ? colors.gray[400] : colors.gray[500]
 
   let content: React.ReactNode
+  let isLoading = false
   /** Việc của nút chính ở đáy; null = không có nút. */
   let action: 'pay-xu' | 'show-qr' | 'retry-qr' | null = null
   if (shouldShowQueryError({ isError, hasData: !!order }) || isXuUnsure) {
@@ -301,7 +302,14 @@ export default function ServicePackageOrderScreen() {
     )
   } else if (!order || isCompleted) {
     // Hoàn tất: giữ khung chờ trong lúc rời màn
-    content = <Skeleton style={s.skeleton} />
+    isLoading = true
+    content = (
+      <PackageBuySkeleton
+        isDark={isDark}
+        primaryColor={primaryColor}
+        statusLabel={t('profile.servicePackage.buy.awaitingPayment')}
+      />
+    )
   } else if (isReceived) {
     content = (
       <View style={s.center}>
@@ -414,6 +422,13 @@ export default function ServicePackageOrderScreen() {
       >
         {content}
       </ScrollView>
+      {isLoading && (
+        <View style={[s.bar, { paddingBottom: bottom + 12 }]}>
+          <View
+            style={[s.primary, s.dimmed, { backgroundColor: primaryColor }]}
+          />
+        </View>
+      )}
       {action && (
         <View style={[s.bar, { paddingBottom: bottom + 12 }]}>
           <Pressable
@@ -486,7 +501,6 @@ const s = StyleSheet.create({
   },
   center: { paddingTop: 48, alignItems: 'center', gap: 16 },
   title: { fontSize: 16, fontWeight: '700', textAlign: 'center' },
-  skeleton: { height: 360, borderRadius: 16 },
   description: { fontSize: 14, lineHeight: 20 },
   bar: { paddingHorizontal: 16, paddingTop: 12 },
   button: {

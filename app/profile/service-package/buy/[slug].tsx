@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { PointConfirmDialog } from '@/app/payment/payment-point-confirm-dialog'
 import { ConfirmationDialog } from '@/components/dialog/confirmation-dialog'
 import { FloatingHeader } from '@/components/navigation/floating-header'
+import { PackageBuySkeleton } from '@/components/service-package/package-buy-skeleton'
 import { PackagePayMethods } from '@/components/service-package/package-pay-methods'
 import { PackagePreviewCard } from '@/components/service-package/package-preview-card'
 import { PackageInfoCard } from '@/components/service-package/package-summary-card'
@@ -27,7 +28,6 @@ import {
   QueryErrorState,
   shouldShowQueryError,
 } from '@/components/ui/query-error-state'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { colors, QUERYKEY } from '@/constants'
 import { STATIC_TOP_INSET } from '@/constants/status-bar'
@@ -148,6 +148,7 @@ export default function ServicePackageBuyScreen() {
   const subColor = isDark ? colors.gray[400] : colors.gray[500]
 
   let content: React.ReactNode
+  let isLoading = false
   if (template) {
     content = (
       <>
@@ -181,7 +182,8 @@ export default function ServicePackageBuyScreen() {
   ) {
     content = <QueryErrorState onRetry={() => void refetch()} />
   } else {
-    content = <Skeleton style={s.skeleton} />
+    isLoading = true
+    content = <PackageBuySkeleton isDark={isDark} primaryColor={primaryColor} />
   }
 
   return (
@@ -194,6 +196,11 @@ export default function ServicePackageBuyScreen() {
         {content}
       </ScrollView>
 
+      {isLoading && !saleLocked && (
+        <View style={[s.bar, { paddingBottom: bottom + 12 }]}>
+          <View style={[s.buy, s.dimmed, { backgroundColor: primaryColor }]} />
+        </View>
+      )}
       {template && !saleLocked && (
         <View style={[s.bar, { paddingBottom: bottom + 12 }]}>
           <Pressable
@@ -257,7 +264,6 @@ const s = StyleSheet.create({
     paddingHorizontal: 16,
     gap: 16,
   },
-  skeleton: { height: 360, borderRadius: 24 },
   description: { fontSize: 14, lineHeight: 20 },
   hint: { fontSize: 14, textAlign: 'center' },
   dimmed: { opacity: 0.5 },

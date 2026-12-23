@@ -311,10 +311,13 @@ export const PackageInfoCard = memo(function PackageInfoCard({
   isDark,
   onHistoryPress,
   showUnitPrice = true,
+  loading = false,
 }: {
   pkg: Pick<ICustomerServicePackage, 'unitPrice' | 'items'>
   isDark: boolean
   showUnitPrice?: boolean
+  /** Khung chờ: giữ dáng viên món, ẩn chữ. */
+  loading?: boolean
   /** Có thì thêm dòng "Lịch sử dùng" ở cuối khối. */
   onHistoryPress?: () => void
 }) {
@@ -369,7 +372,14 @@ export const PackageInfoCard = memo(function PackageInfoCard({
             <View style={s.chips}>
               {itemLabels.map((label) => (
                 <View key={label} style={[s.chip, { backgroundColor: chipBg }]}>
-                  <Text style={[s.chipText, { color: fg }]}>{label}</Text>
+                  <Text
+                    style={[
+                      s.chipText,
+                      { color: loading ? 'transparent' : fg },
+                    ]}
+                  >
+                    {label}
+                  </Text>
                 </View>
               ))}
             </View>

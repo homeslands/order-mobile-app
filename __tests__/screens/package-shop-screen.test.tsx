@@ -75,7 +75,12 @@ const TEMPLATE = {
   dailyLimit: 2,
 }
 
-function setup({ state = {}, forSale = [TEMPLATE], error = false } = {}) {
+function setup({
+  state = {},
+  forSale = [TEMPLATE],
+  error = false,
+  loading = false,
+} = {}) {
   useState_.mockReturnValue({
     packages: [],
     active: undefined,
@@ -89,7 +94,7 @@ function setup({ state = {}, forSale = [TEMPLATE], error = false } = {}) {
     ...state,
   })
   useForSale.mockImplementation((enabled: boolean) => ({
-    data: enabled && !error ? forSale : undefined,
+    data: enabled && !error && !loading ? forSale : undefined,
     isError: enabled && error,
     refetch: refetchForSale,
   }))
@@ -120,17 +125,23 @@ it('thẻ gói: bốn pill thông số, mỗi pill một dòng; bấm mở chi t
   })
 })
 
-it('có đơn chờ: chỉ hiện đơn, không tải gói bán', () => {
+it('có đơn chờ: vẫn liệt kê gói bán, thẻ đơn nằm dưới danh sách', () => {
   setup({ state: { pendingOrder: { slug: 'o1' } } })
-  expect(screen.getByText('pending-card')).toBeTruthy()
-  expect(screen.queryByText('Gói mẫu')).toBeNull()
-  expect(useForSale).not.toHaveBeenCalledWith(true)
+  const texts = screen
+    .getAllByText(/^(Gói mẫu|pending-card)$/)
+    .map((node) => node.props.children)
+  expect(texts).toEqual(['Gói mẫu', 'pending-card'])
 })
 
-it('đang tra đơn chờ: khung chờ, chưa tải gói bán', () => {
-  setup({ state: { pendingFetched: false } })
+it('đang tra gói và đơn chờ: danh sách không phải đợi', () => {
+  setup({ state: { packages: undefined, canBuy: false } })
+  expect(screen.getByText('Gói mẫu')).toBeTruthy()
+})
+
+it('đang tải gói bán: khung chờ, đã có sẵn tiêu đề', () => {
+  setup({ loading: true })
   expect(screen.getByTestId('package-for-sale-skeleton')).toBeTruthy()
-  expect(useForSale).not.toHaveBeenCalledWith(true)
+  expect(screen.getByText('Gói đang bán')).toBeTruthy()
 })
 
 it('đang có gói: vẫn xem được gói bán, kèm lời báo', () => {

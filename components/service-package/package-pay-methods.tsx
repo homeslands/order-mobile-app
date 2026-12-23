@@ -29,7 +29,8 @@ export const PackagePayMethods = memo(function PackagePayMethods({
   disabled,
   primaryColor,
 }: {
-  method: ServicePackageBuyMethod
+  /** `null`: chưa chọn gì (khung chờ). */
+  method: ServicePackageBuyMethod | null
   onPick: (method: ServicePackageBuyMethod) => void
   price: number
   /** `undefined` khi chưa biết số dư. */

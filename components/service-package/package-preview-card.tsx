@@ -23,6 +23,7 @@ export const PackagePreviewCard = memo(function PackagePreviewCard({
   template,
   isDark,
   statusLabel,
+  loading = false,
 }: {
   template: Pick<
     IServicePackageTemplate,
@@ -31,8 +32,11 @@ export const PackagePreviewCard = memo(function PackagePreviewCard({
   isDark: boolean
   /** Mặc định "Chưa mua". */
   statusLabel?: string
+  /** Khung chờ: cùng bố cục, giá trị chưa có thì che thành vạch xám. */
+  loading?: boolean
 }) {
   const { t } = useTranslation('profile')
+  const ghost = loading && s.ghost
   const columns = [
     {
       label: t('profile.servicePackage.unitPrice'),
@@ -57,7 +61,11 @@ export const PackagePreviewCard = memo(function PackagePreviewCard({
       <CardStamp />
       <View style={s.top}>
         <View style={s.head}>
-          <Text className="font-sans-bold" style={s.name} numberOfLines={2}>
+          <Text
+            className="font-sans-bold"
+            style={[s.name, ghost, loading && s.ghostName]}
+            numberOfLines={2}
+          >
             {template.name}
           </Text>
           <View style={s.pill}>
@@ -68,7 +76,7 @@ export const PackagePreviewCard = memo(function PackagePreviewCard({
         </View>
         <View>
           <View style={s.countLine}>
-            <Text className="font-sans-bold" style={s.count}>
+            <Text className="font-sans-bold" style={[s.count, ghost]}>
               {template.quantity}
             </Text>
             <Text style={s.countUnit}>
@@ -89,7 +97,7 @@ export const PackagePreviewCard = memo(function PackagePreviewCard({
             <Text style={s.colLabel}>{col.label}</Text>
             <Text
               className="font-sans-semibold"
-              style={s.colValue}
+              style={[s.colValue, ghost]}
               numberOfLines={1}
             >
               {col.value}
@@ -145,4 +153,12 @@ const s = StyleSheet.create({
   column: { flex: 1, gap: 4 },
   colLabel: { fontSize: 12, color: CARD_SUB },
   colValue: { fontSize: 15, color: CARD_TEXT },
+  ghost: {
+    color: 'transparent',
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderRadius: 6,
+    overflow: 'hidden',
+    alignSelf: 'flex-start',
+  },
+  ghostName: { flex: 0, marginRight: 'auto' },
 })

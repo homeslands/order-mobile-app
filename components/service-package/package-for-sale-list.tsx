@@ -170,14 +170,16 @@ export const PackageForSaleSkeleton = memo(function PackageForSaleSkeleton({
 }: {
   isDark: boolean
 }) {
+  const { t } = useTranslation('profile')
   const block = {
     backgroundColor: isDark ? colors.border.dark : colors.gray[100],
   }
   return (
     <View testID="package-for-sale-skeleton">
-      <View style={s.skTitle}>
-        <View style={[s.skBar, s.skTitleBar, block]} />
-      </View>
+      <ListTitle
+        title={t('profile.servicePackage.buy.forSaleTitle')}
+        isDark={isDark}
+      />
       <View style={s.rows}>
         {[0, 1, 2].map((i) => (
           <View
@@ -260,14 +262,6 @@ const s = StyleSheet.create({
   },
   pillText: { fontSize: 12, lineHeight: PILL_LINE },
   skBar: { borderRadius: 6 },
-  // Cao bằng một dòng ListTitle (chữ 18)
-  skTitle: {
-    height: 23,
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-    marginBottom: 12,
-  },
-  skTitleBar: { width: 116, height: 16 },
   skName: { height: NAME_LINE, justifyContent: 'center' },
   skNameBar: { width: '75%', height: 14 },
   skPrice: { height: PRICE_LINE, justifyContent: 'center' },
