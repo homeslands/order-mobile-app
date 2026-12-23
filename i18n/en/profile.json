@@ -528,6 +528,9 @@
     "giftCardCodes": "Purchased codes",
     "giftCardOrders": "Card orders",
     "servicePackage": {
+      "buy": {
+        "bought": "Package purchased"
+      },
       "title": "My packages",
       "detailTitle": "Package details",
       "activeTitle": "Current package",

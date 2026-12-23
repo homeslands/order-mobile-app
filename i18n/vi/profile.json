@@ -527,6 +527,9 @@
     "giftCardCodes": "Mã thẻ đã mua",
     "giftCardOrders": "Đơn mua thẻ",
     "servicePackage": {
+      "buy": {
+        "bought": "Đã mua gói"
+      },
       "title": "Gói của tôi",
       "detailTitle": "Chi tiết gói",
       "activeTitle": "Gói đang dùng",
