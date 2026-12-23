@@ -107,13 +107,11 @@ afterEach(() => {
   void g.structuredClone
 })
 
-it('thẻ gói: bốn thông số, mỗi giá trị một dòng; bấm mở chi tiết', () => {
+it('thẻ gói: bốn pill thông số, mỗi pill một dòng; bấm mở chi tiết', () => {
   setup()
   expect(screen.getByText('Gói mẫu')).toBeTruthy()
-  for (const label of ['Số ly', 'Mỗi ly', 'Thời hạn', 'Mỗi ngày'])
-    expect(screen.getByText(label).props.numberOfLines).toBe(1)
-  for (const value of ['20 ly', /^25\.000/, '30 ngày', '2 ly'])
-    expect(screen.getByText(value).props.numberOfLines).toBe(1)
+  for (const pill of ['20 ly', /^25\.000.*\/ly$/, '30 ngày', '2 ly/ngày'])
+    expect(screen.getByText(pill).props.numberOfLines).toBe(1)
 
   fireEvent.press(screen.getByTestId('package-for-sale-0'))
   expect(mockPush).toHaveBeenCalledWith({

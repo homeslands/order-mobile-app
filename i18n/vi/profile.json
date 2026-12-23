@@ -563,9 +563,8 @@
         "forSaleTitle": "Gói đang bán",
         "noneForSale": "Hiện chưa có gói nào đang bán.",
         "hasActive": "Bạn đang có gói còn hiệu lực. Bạn mua được gói mới khi gói này hết ly hoặc hết hạn.",
-        "specCups": "Số ly",
-        "specUnitPrice": "Mỗi ly",
-        "specPerDay": "Mỗi ngày",
+        "pricePerCup": "{{price}}/ly",
+        "cupsPerDay": "{{count}} ly/ngày",
         "pendingTitle": "Đơn mua gói đang chờ thanh toán",
         "payContinue": "Thanh toán tiếp"
       },

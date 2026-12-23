@@ -1,6 +1,6 @@
 /**
  * Danh sách "Gói đang bán" ở màn Mua gói. Chỉ vài gói nên map thẳng, không cần
- * FlashList. Mỗi thẻ: ảnh sát viền + tên + giá, rồi một hàng bốn thông số.
+ * FlashList. Mỗi thẻ: ảnh sát viền + tên + giá, rồi một hàng pill thông số.
  */
 import { Image } from 'expo-image'
 import { router } from 'expo-router'
@@ -75,26 +75,12 @@ const ForSaleRow = memo(function ForSaleRow({
       : `${publicFileURL}/${image.replace(/^\//, '')}`
 
   const specs = [
-    {
-      label: t('profile.servicePackage.buy.specCups'),
-      value: t('profile.servicePackage.buy.cups', { count: template.quantity }),
-    },
-    {
-      label: t('profile.servicePackage.buy.specUnitPrice'),
-      value: formatCurrency(template.unitPrice),
-    },
-    {
-      label: t('profile.servicePackage.buy.duration'),
-      value: t('profile.servicePackage.daysLeft', {
-        count: template.durationDays,
-      }),
-    },
-    {
-      label: t('profile.servicePackage.buy.specPerDay'),
-      value: t('profile.servicePackage.buy.cups', {
-        count: template.dailyLimit,
-      }),
-    },
+    t('profile.servicePackage.buy.cups', { count: template.quantity }),
+    t('profile.servicePackage.buy.pricePerCup', {
+      price: formatCurrency(template.unitPrice),
+    }),
+    t('profile.servicePackage.daysLeft', { count: template.durationDays }),
+    t('profile.servicePackage.buy.cupsPerDay', { count: template.dailyLimit }),
   ]
 
   return (
@@ -147,32 +133,25 @@ const ForSaleRow = memo(function ForSaleRow({
             <ChevronRight size={18} color={subColor} />
           </View>
         </View>
-        <View
-          style={[
-            s.specs,
-            {
-              borderTopColor: isDark
-                ? colors.separator.dark
-                : colors.separator.light,
-            },
-          ]}
-        >
+        <View style={s.specs}>
           {specs.map((spec) => (
-            <View key={spec.label} style={s.spec}>
+            <View
+              key={spec}
+              style={[
+                s.pill,
+                {
+                  backgroundColor: isDark
+                    ? colors.border.dark
+                    : colors.background.light,
+                },
+              ]}
+            >
               <Text
-                style={[s.specLabel, { color: subColor }]}
+                className="font-sans-medium"
+                style={[s.pillText, { color: textColor }]}
                 numberOfLines={1}
               >
-                {spec.label}
-              </Text>
-              <Text
-                className="font-sans-semibold"
-                style={[s.specValue, { color: textColor }]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.8}
-              >
-                {spec.value}
+                {spec}
               </Text>
             </View>
           ))}
@@ -202,21 +181,21 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   image: { width: THUMB, height: THUMB },
-  info: { flex: 1, gap: 6 },
+  // Tên và giá bám cạnh trên, ngang hàng mũi tên
+  info: { flex: 1, alignSelf: 'flex-start', gap: 4, paddingTop: 4 },
   // Mũi tên ở góc trên phải thẻ, không canh giữa theo ảnh
   chevron: { alignSelf: 'flex-start', marginTop: 6 },
   name: { fontSize: 16, lineHeight: 22 },
   price: { fontSize: 18 },
+  // Máy hẹp thì pill cuối xuống hàng, không cắt chữ
   specs: {
     flexDirection: 'row',
-    gap: 8,
+    flexWrap: 'wrap',
+    gap: 6,
     marginTop: 8,
-    marginHorizontal: 6,
-    paddingTop: 10,
-    paddingBottom: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    marginHorizontal: 2,
+    marginBottom: 2,
   },
-  spec: { flex: 1, gap: 2 },
-  specLabel: { fontSize: 11 },
-  specValue: { fontSize: 13 },
+  pill: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 999 },
+  pillText: { fontSize: 12 },
 })
