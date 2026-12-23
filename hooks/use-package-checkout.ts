@@ -1,20 +1,26 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useRef, useState } from 'react'
 
-import { initiatePayment } from '@/api'
+import { getOrderBySlug, initiatePayment } from '@/api'
 import { PaymentMethod } from '@/constants/payment.constant'
 import { QUERYKEY } from '@/constants/query.constant'
 import i18n from '@/i18n'
 import { extractStatusCode } from '@/lib/global-error-gate'
 import { useServicePackageUse } from '@/hooks/use-service-package-use'
-import type { IInitiatePaymentRequest } from '@/types'
+import { OrderStatus, type IInitiatePaymentRequest } from '@/types'
+import {
+  isPackageInvoice,
+  isPaidByPackage,
+} from '@/utils/service-package-order'
 import { showErrorToast, showToast } from '@/utils/toast'
 
 const DAILY_LIMIT_CODE = 161204
 
 /**
  * Trả đơn bằng gói (không QR): initiate `service-package`. Thành công ⇒ làm
- * mới gói + đơn + danh sách đơn, trả `true`; lỗi ⇒ toast theo mã, `false`.
+ * mới gói + đơn + danh sách đơn, trả `true`; lỗi ⇒ hỏi lại đơn: server đã
+ * trả bằng gói (lỗi sau khi ghi, hết giờ chờ…) thì vẫn là thành công; chưa
+ * trả / không hỏi được ⇒ toast theo mã, `false`.
  */
 export function usePackageCheckout() {
   const queryClient = useQueryClient()
@@ -35,20 +41,43 @@ export function usePackageCheckout() {
     (orderSlug: string): Promise<boolean> => {
       if (inFlightRef.current) return inFlightRef.current
       setIsPaying(true)
+      const onPaid = () => {
+        // Key gói là [QUERYKEY.servicePackages, …] ⇒ lọc theo cả mảng
+        void queryClient.invalidateQueries({
+          queryKey: [QUERYKEY.servicePackages],
+        })
+        void queryClient.invalidateQueries({ queryKey: ['order', orderSlug] })
+        void queryClient.invalidateQueries({ queryKey: ['orders'] })
+        return true
+      }
+      // Phản hồi lỗi chưa chắc là chưa trả: hỏi lại đơn (bỏ cache). Hỏi lỗi
+      // ⇒ coi như chưa trả, giữ đường lỗi cũ.
+      const isPaidOnServer = async (): Promise<boolean> => {
+        try {
+          const { result: order } = await queryClient.fetchQuery({
+            queryKey: ['order', orderSlug],
+            queryFn: () => getOrderBySlug(orderSlug),
+            staleTime: 0,
+            // Toast lỗi của lần trả hiện bên dưới — không thêm toast chung
+            meta: { skipGlobalError: true },
+          })
+          return (
+            isPackageInvoice(order) ||
+            (isPaidByPackage(order) && order.status === OrderStatus.PAID)
+          )
+        } catch {
+          return false
+        }
+      }
       const pay = async (): Promise<boolean> => {
         try {
           await initiate({
             paymentMethod: PaymentMethod.SERVICE_PACKAGE,
             orderSlug,
           })
-          // Key gói là [QUERYKEY.servicePackages, …] ⇒ lọc theo cả mảng
-          void queryClient.invalidateQueries({
-            queryKey: [QUERYKEY.servicePackages],
-          })
-          void queryClient.invalidateQueries({ queryKey: ['order', orderSlug] })
-          void queryClient.invalidateQueries({ queryKey: ['orders'] })
-          return true
+          return onPaid()
         } catch (error) {
+          if (await isPaidOnServer()) return onPaid()
           const code = extractStatusCode(error)
           if (code === DAILY_LIMIT_CODE && remainingToday) {
             showToast(

@@ -1,6 +1,7 @@
 // Trả đơn bằng gói (không QR): initiate 'service-package'. Thành công ⇒ làm
 // mới gói + đơn + danh sách đơn; lỗi ⇒ toast theo mã. Hai lần gọi sát nhau
-// chỉ trả một lần (Review Focus 4).
+// chỉ trả một lần (Review Focus 4). Lỗi mà đơn trên server đã trả bằng gói
+// (lỗi sau khi ghi, hết giờ chờ) ⇒ vẫn là thành công, không toast lỗi.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook } from '@testing-library/react-native'
 import type { ReactNode } from 'react'
@@ -10,8 +11,10 @@ import { usePackageCheckout } from '@/hooks/use-package-checkout'
 import { resolveGlobalErrorCode } from '@/lib/global-error-gate'
 
 const mockInitiate = jest.fn()
+const mockGetOrder = jest.fn()
 jest.mock('@/api', () => ({
   initiatePayment: (d: unknown) => mockInitiate(d),
+  getOrderBySlug: (slug: string) => mockGetOrder(slug),
 }))
 let mockRemainingToday = 2
 jest.mock('@/hooks/use-service-package-use', () => ({
@@ -40,6 +43,16 @@ jest.mock('@/i18n', () => ({
 const beError = (code: number) => ({
   response: { data: { statusCode: code } },
 })
+const pendingOrder = {
+  slug: 'o1',
+  status: 'pending',
+  payment: null,
+}
+const paidByPackage = {
+  slug: 'o1',
+  status: 'paid',
+  payment: { paymentMethod: 'service-package', statusCode: 'completed' },
+}
 
 function setup() {
   const queryClient = new QueryClient({
@@ -66,6 +79,8 @@ function setup() {
 
 beforeEach(() => {
   mockInitiate.mockReset()
+  mockGetOrder.mockReset()
+  mockGetOrder.mockResolvedValue({ result: pendingOrder })
   mockShowToast.mockClear()
   mockShowErrorToast.mockClear()
   mockRemainingToday = 2
@@ -177,4 +192,71 @@ it('gọi hai lần liền ⇒ initiate chỉ chạy một lần, cả hai nhậ
   await expect(first).resolves.toBe(true)
   await expect(second).resolves.toBe(true)
   expect(result.current.isPaying).toBe(false)
+})
+
+it('lỗi (không mã / hết giờ chờ) nhưng đơn đã trả bằng gói ⇒ true, làm mới, không toast lỗi', async () => {
+  mockInitiate.mockRejectedValue(new Error('timeout of 30000ms exceeded'))
+  mockGetOrder.mockResolvedValue({ result: paidByPackage })
+  const { result, invalidated, queryClient } = setup()
+
+  let ok: boolean | undefined
+  await act(async () => {
+    ok = await result.current.payWithPackage('o1')
+  })
+
+  expect(ok).toBe(true)
+  // Hỏi lại đơn từ server dù cache còn mới
+  expect(mockGetOrder).toHaveBeenCalledWith('o1')
+  expect(queryClient.getQueryData(['order', 'o1'])).toEqual({
+    result: paidByPackage,
+  })
+  expect(invalidated()).toEqual([true, true, true])
+  expect(mockShowToast).not.toHaveBeenCalled()
+  expect(mockShowErrorToast).not.toHaveBeenCalled()
+})
+
+it('lỗi có mã nhưng đơn đã trả bằng gói (status còn pending, thanh toán xong) ⇒ true', async () => {
+  mockInitiate.mockRejectedValue(beError(500))
+  mockGetOrder.mockResolvedValue({
+    result: { ...paidByPackage, status: 'pending' },
+  })
+  const { result } = setup()
+
+  let ok: boolean | undefined
+  await act(async () => {
+    ok = await result.current.payWithPackage('o1')
+  })
+
+  expect(ok).toBe(true)
+  expect(mockShowErrorToast).not.toHaveBeenCalled()
+})
+
+it('lỗi và đơn vẫn chờ thanh toán ⇒ false, toast lỗi như cũ', async () => {
+  mockInitiate.mockRejectedValue(new Error('timeout of 30000ms exceeded'))
+  const { result, invalidated } = setup()
+
+  let ok: boolean | undefined
+  await act(async () => {
+    ok = await result.current.payWithPackage('o1')
+  })
+
+  expect(ok).toBe(false)
+  expect(mockGetOrder).toHaveBeenCalledWith('o1')
+  expect(mockShowToast).toHaveBeenCalledWith('toast.requestFailed', 'error')
+  expect(invalidated()).toEqual([false, false, false])
+})
+
+it('lỗi và hỏi lại đơn cũng lỗi ⇒ false, toast theo mã của lần trả', async () => {
+  mockInitiate.mockRejectedValue(beError(161207))
+  mockGetOrder.mockRejectedValue(new Error('Network Error'))
+  const { result } = setup()
+
+  let ok: boolean | undefined
+  await act(async () => {
+    ok = await result.current.payWithPackage('o1')
+  })
+
+  expect(ok).toBe(false)
+  expect(mockShowErrorToast).toHaveBeenCalledTimes(1)
+  expect(mockShowErrorToast).toHaveBeenCalledWith(161207)
 })
