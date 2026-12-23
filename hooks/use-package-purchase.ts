@@ -14,6 +14,7 @@ import { extractStatusCode } from '@/lib/global-error-gate'
 import {
   isPackagePaymentReceived,
   toastPackageBuyError,
+  toastPackageQrError,
 } from '@/lib/service-package-buy'
 import { useUserStore } from '@/stores/user.store'
 import { ServicePackageOrderStatus } from '@/types'
@@ -154,7 +155,7 @@ export function usePackagePurchase() {
               return { kind: 'qr', orderSlug }
             }
             // Giữ đơn để "Thanh toán tiếp"
-            toastError(error)
+            toastPackageQrError(error, queryClient)
             return { kind: 'failed' }
           }
         }
@@ -162,7 +163,7 @@ export function usePackagePurchase() {
       showToast(t('profile.servicePackage.buy.bought'), 'success')
       return { kind: 'paid' }
     },
-    [pay, settleFailedXu, toastError, t],
+    [pay, settleFailedXu, queryClient, t],
   )
 
   // Mọi kết cục đều làm mới: lỗi vẫn có thể để lại đơn chờ / đã trừ xu

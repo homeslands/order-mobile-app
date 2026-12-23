@@ -532,6 +532,8 @@
         "orderTitle": "Thanh toán mua gói",
         "saveQr": "Lưu ảnh QR",
         "retryQr": "Tạo lại mã QR",
+        "showQr": "Xem mã QR",
+        "awaitingPayment": "Chờ thanh toán",
         "cancelOrder": "Huỷ đơn",
         "cancelTitle": "Huỷ đơn mua gói?",
         "cancelDescription": "Mã QR của đơn này sẽ không dùng được nữa. Nếu bạn đã chuyển khoản, đừng huỷ. Chờ vài phút để hệ thống xác nhận.",

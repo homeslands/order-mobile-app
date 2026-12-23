@@ -239,7 +239,7 @@ test('không đủ xu: mục xu mờ + "Thiếu", chọn QR; mua → mở đơn 
   expect(mockBuy).toHaveBeenCalledWith('tpl-1', 'bank-transfer')
   expect(mockReplace).toHaveBeenCalledWith({
     pathname: '/profile/service-package/order/[slug]',
-    params: { slug: 'ord-1' },
+    params: { slug: 'ord-1', showQr: '1' },
   })
 })
 

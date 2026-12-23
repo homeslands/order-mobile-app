@@ -120,7 +120,11 @@ export default function ServicePackageBuyScreen() {
     if ('orderSlug' in outcome) {
       router.replace({
         pathname: '/profile/service-package/order/[slug]',
-        params: { slug: outcome.orderSlug },
+        // Vừa tạo QR: cuộn thẳng tới mã
+        params: {
+          slug: outcome.orderSlug,
+          ...(outcome.kind === 'qr' && { showQr: '1' }),
+        },
       })
     } else router.dismissTo('/profile/service-packages')
   }, [outcome, isBuying, isFocused])

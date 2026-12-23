@@ -4,7 +4,8 @@
  *
  * Đơn chờ chưa có QR thì tạo một lần (BE trả lại đúng QR đó khi còn chờ), rồi
  * hỏi trạng thái định kỳ tới khi hoàn tất / bị huỷ. Khách đổi được sang trả
- * bằng xu ngay tại đây.
+ * bằng xu ngay tại đây. Bố cục theo màn mua gói: thẻ gói, mô tả, món áp dụng,
+ * cách trả, nút chính ghim ở đáy.
  */
 import { useFocusEffect, useIsFocused } from '@react-navigation/native'
 import { useQueryClient } from '@tanstack/react-query'
@@ -18,6 +19,7 @@ import {
   StyleSheet,
   useColorScheme,
   View,
+  type LayoutChangeEvent,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -26,7 +28,9 @@ import { PointConfirmDialog } from '@/app/payment/payment-point-confirm-dialog'
 import { ConfirmationDialog } from '@/components/dialog/confirmation-dialog'
 import { FloatingHeader } from '@/components/navigation/floating-header'
 import { PackagePayMethods } from '@/components/service-package/package-pay-methods'
+import { PackagePreviewCard } from '@/components/service-package/package-preview-card'
 import { PackageQrSection } from '@/components/service-package/package-qr-section'
+import { PackageInfoCard } from '@/components/service-package/package-summary-card'
 import {
   QueryErrorState,
   shouldShowQueryError,
@@ -40,11 +44,15 @@ import { useCardOrderPolling } from '@/hooks/use-gift-card-order-payment'
 import { useHoldWhilePaying } from '@/hooks/use-hold-while-paying'
 import { usePackagePurchase } from '@/hooks/use-package-purchase'
 import { usePrimaryColor } from '@/hooks/use-primary-color'
-import { useServicePackageOrder } from '@/hooks/use-service-package-buy'
+import {
+  useServicePackageOfOrder,
+  useServicePackageOrder,
+} from '@/hooks/use-service-package-buy'
 import {
   cancelUnpaidPackageOrder,
   isPackagePaymentReceived,
-  toastPackageBuyError,
+  packageQrErrorText,
+  toastPackageQrError,
 } from '@/lib/service-package-buy'
 import { useUserStore } from '@/stores/user.store'
 import { ServicePackageOrderStatus } from '@/types'
@@ -54,10 +62,16 @@ import { showToast } from '@/utils/toast'
 
 // dismissTo: về đúng màn "Gói của tôi" đang có trong stack (gỡ cả màn mua),
 // không chồng bản thứ hai
+/** Mép trên vùng cuộn, dưới header nổi. */
+const CONTENT_TOP = STATIC_TOP_INSET + 84
+
 const goToList = () => router.dismissTo('/profile/service-packages')
 
 export default function ServicePackageOrderScreen() {
-  const { slug } = useLocalSearchParams<{ slug: string }>()
+  const { slug, showQr } = useLocalSearchParams<{
+    slug: string
+    showQr?: string
+  }>()
   const { t } = useTranslation('profile')
   const isDark = useColorScheme() === 'dark'
   const primaryColor = usePrimaryColor()
@@ -72,6 +86,7 @@ export default function ServicePackageOrderScreen() {
     refetch,
     dataUpdatedAt,
   } = useServicePackageOrder(slug)
+  const template = useServicePackageOfOrder(order)
   const status = order?.status
   const isPending = status === ServicePackageOrderStatus.PENDING
   const isCompleted = status === ServicePackageOrderStatus.COMPLETED
@@ -120,8 +135,11 @@ export default function ServicePackageOrderScreen() {
   const [isCancelling, setIsCancelling] = useState(false)
 
   const [isPaying, setIsPaying] = useState(false)
+  /** Lý do lượt tạo QR gần nhất hỏng; hiện tại chỗ vì toast tự tắt. */
+  const [qrError, setQrError] = useState<string | null>(null)
   const createQr = useCallback(async () => {
     setIsPaying(true)
+    setQrError(null)
     let payError: unknown
     try {
       await payMyServicePackageOrder(slug, 'bank-transfer')
@@ -136,7 +154,8 @@ export default function ServicePackageOrderScreen() {
       !isPackagePaymentReceived(latest) &&
       !latest.payment?.qrCode
     ) {
-      toastPackageBuyError(payError, queryClient)
+      setQrError(packageQrErrorText(payError))
+      toastPackageQrError(payError, queryClient)
     }
     setIsPaying(false)
   }, [slug, refetch, queryClient])
@@ -232,14 +251,38 @@ export default function ServicePackageOrderScreen() {
     setIsCancelling(false)
   }, [slug, queryClient, invalidatePackages, refetch])
 
+  // Vừa mua xong (showQr): giữ mã QR trong tầm nhìn tới khi khách tự cuộn
+  const scrollRef = useRef<ScrollView>(null)
+  const qrTopRef = useRef(0)
+  const followQrRef = useRef(showQr === '1')
+  const scrollToQr = useCallback(() => {
+    scrollRef.current?.scrollTo({
+      y: Math.max(0, qrTopRef.current - CONTENT_TOP),
+      animated: true,
+    })
+  }, [])
+  const handleQrLayout = useCallback(
+    (e: LayoutChangeEvent) => {
+      qrTopRef.current = e.nativeEvent.layout.y
+      if (followQrRef.current) scrollToQr()
+    },
+    [scrollToQr],
+  )
+  const stopFollowingQr = useCallback(() => {
+    followQrRef.current = false
+  }, [])
+
   // Một việc tiền bạc mỗi lúc: tạo QR, trả xu và huỷ không chạy chồng nhau
   const isBusy = isCancelling || isPaying || isXuBusy
+  const isWaiting = isCancelling || isXuBusy || (isPaying && !qrCode)
 
   const bg = isDark ? colors.background.dark : colors.background.light
   const textColor = isDark ? colors.gray[50] : colors.gray[900]
   const subColor = isDark ? colors.gray[400] : colors.gray[500]
 
   let content: React.ReactNode
+  /** Việc của nút chính ở đáy; null = không có nút. */
+  let action: 'pay-xu' | 'show-qr' | 'retry-qr' | null = null
   if (shouldShowQueryError({ isError, hasData: !!order }) || isXuUnsure) {
     content = <QueryErrorState onRetry={() => void refetch()} />
   } else if (isCancelled) {
@@ -275,11 +318,26 @@ export default function ServicePackageOrderScreen() {
       </View>
     )
   } else {
+    action = method === 'point' ? 'pay-xu' : qrCode ? 'show-qr' : 'retry-qr'
     content = (
       <>
-        <Text style={[s.title, { color: textColor }]}>
-          {order.servicePackageName}
-        </Text>
+        <PackagePreviewCard
+          template={{ ...order, name: order.servicePackageName }}
+          isDark={isDark}
+          statusLabel={t('profile.servicePackage.buy.awaitingPayment')}
+        />
+        {!!template?.description && (
+          <Text style={[s.description, { color: subColor }]}>
+            {template.description}
+          </Text>
+        )}
+        {template && (
+          <PackageInfoCard
+            pkg={template}
+            isDark={isDark}
+            showUnitPrice={false}
+          />
+        )}
         <PackagePayMethods
           method={method}
           onPick={setPicked}
@@ -289,49 +347,34 @@ export default function ServicePackageOrderScreen() {
           disabled={isBusy}
           primaryColor={primaryColor}
         />
-        {isCancelling || isXuBusy || (isPaying && !qrCode) ? (
-          <ActivityIndicator
-            testID="package-order-spinner"
-            color={primaryColor}
-            style={s.spinner}
-          />
-        ) : method === 'point' ? (
-          <>
-            <Pressable
-              testID="pay-xu-button"
-              accessibilityRole="button"
-              onPress={() => setXuConfirmOpen(true)}
-            >
-              <View style={[s.payXu, { backgroundColor: primaryColor }]}>
-                <Text className="font-sans-semibold" style={s.payXuText}>
-                  {t('profile.servicePackage.buy.payXu', {
-                    value: formatPoints(price),
-                  })}
-                </Text>
-              </View>
-            </Pressable>
-            <Text style={[s.note, { color: subColor }]}>
-              {t('profile.servicePackage.buy.payXuNote')}
-            </Text>
-          </>
+        {isWaiting ? null : method === 'point' ? (
+          <Text style={[s.note, { color: subColor }]}>
+            {t('profile.servicePackage.buy.payXuNote')}
+          </Text>
         ) : qrCode ? (
-          <PackageQrSection
-            qrCode={qrCode}
-            amount={order.price}
-            primaryColor={primaryColor}
-            isDark={isDark}
-          />
-        ) : (
-          <Pressable
-            accessibilityRole="button"
-            style={[s.button, { borderColor: primaryColor }]}
-            onPress={() => void createQr()}
+          <View testID="package-qr" onLayout={handleQrLayout}>
+            <PackageQrSection
+              qrCode={qrCode}
+              amount={order.price}
+              primaryColor={primaryColor}
+              isDark={isDark}
+            />
+          </View>
+        ) : qrError ? (
+          <Text
+            testID="qr-error"
+            style={[
+              s.note,
+              {
+                color: isDark
+                  ? colors.destructive.dark
+                  : colors.destructive.light,
+              },
+            ]}
           >
-            <Text style={[s.buttonText, { color: primaryColor }]}>
-              {t('profile.servicePackage.buy.retryQr')}
-            </Text>
-          </Pressable>
-        )}
+            {qrError}
+          </Text>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ disabled: isBusy }}
@@ -356,15 +399,62 @@ export default function ServicePackageOrderScreen() {
     )
   }
 
+  const runAction = () => {
+    if (action === 'pay-xu') setXuConfirmOpen(true)
+    else if (action === 'show-qr') scrollToQr()
+    else void createQr()
+  }
+
   return (
     <View style={[s.container, { backgroundColor: bg }]}>
       <FloatingHeader title={t('profile.servicePackage.buy.orderTitle')} />
       <ScrollView
+        ref={scrollRef}
+        testID="package-order-scroll"
+        onScrollBeginDrag={stopFollowingQr}
         contentContainerStyle={[s.content, { paddingBottom: bottom + 24 }]}
         showsVerticalScrollIndicator={false}
       >
         {content}
       </ScrollView>
+      {action && (
+        <View style={[s.bar, { paddingBottom: bottom + 12 }]}>
+          <Pressable
+            testID={`${action}-button`}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: isBusy }}
+            disabled={isBusy}
+            onPress={runAction}
+          >
+            <View
+              style={[
+                s.primary,
+                { backgroundColor: primaryColor },
+                isBusy && s.dimmed,
+              ]}
+            >
+              {isWaiting ? (
+                <ActivityIndicator
+                  testID="package-order-spinner"
+                  color={colors.white.light}
+                />
+              ) : (
+                <Text className="font-sans-semibold" style={s.primaryText}>
+                  {action === 'pay-xu'
+                    ? t('profile.servicePackage.buy.payXu', {
+                        value: formatPoints(price),
+                      })
+                    : t(
+                        action === 'show-qr'
+                          ? 'profile.servicePackage.buy.showQr'
+                          : 'profile.servicePackage.buy.retryQr',
+                      )}
+                </Text>
+              )}
+            </View>
+          </Pressable>
+        </View>
+      )}
       <PointConfirmDialog
         visible={
           xuConfirmOpen && method === 'point' && isPending && !isReceived
@@ -393,14 +483,15 @@ export default function ServicePackageOrderScreen() {
 const s = StyleSheet.create({
   container: { flex: 1 },
   content: {
-    paddingTop: STATIC_TOP_INSET + 84,
+    paddingTop: CONTENT_TOP,
     paddingHorizontal: 16,
     gap: 16,
   },
   center: { paddingTop: 48, alignItems: 'center', gap: 16 },
   title: { fontSize: 16, fontWeight: '700', textAlign: 'center' },
   skeleton: { height: 360, borderRadius: 16 },
-  spinner: { paddingVertical: 48 },
+  description: { fontSize: 14, lineHeight: 20 },
+  bar: { paddingHorizontal: 16, paddingTop: 12 },
   button: {
     alignSelf: 'center',
     minHeight: 44,
@@ -412,13 +503,13 @@ const s = StyleSheet.create({
   buttonText: { fontSize: 15, fontWeight: '600' },
   cancel: { alignSelf: 'center', minHeight: 44, justifyContent: 'center' },
   dimmed: { opacity: 0.5 },
-  payXu: {
+  primary: {
     minHeight: 50,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,
   },
-  payXuText: { fontSize: 15, color: colors.white.light },
+  primaryText: { fontSize: 15, color: colors.white.light },
   note: { fontSize: 13, lineHeight: 18, textAlign: 'center' },
 })

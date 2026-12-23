@@ -148,6 +148,7 @@
     "importMultipleProductsSuccess": "Import sản phẩm thành công",
     "initiatePublicPaymentDenied": "Từ chối khởi tạo thanh toán công khai",
     "initiateQrCodeFail": "Khởi tạo mã QR thất bại",
+    "cancelQrCodeFail": "Huỷ mã QR thất bại",
     "insufficientBalance": "Bạn không đủ số dư để thanh toán đơn hàng",
     "invalidCredentials": "Đăng nhập thất bại. Thông tin đăng nhập không hợp lệ",
     "invalidDataCreateTrackingOrderItem": "Dữ liệu tạo theo dõi đơn hàng không hợp lệ",
@@ -464,6 +465,8 @@
       "orderPlaced": "Đã đặt bằng gói — còn {{count}} ly hôm nay"
     },
     "servicePackageBuy": {
+      "qrFailed": "Khởi tạo mã QR thất bại. Vui lòng thử lại",
+      "qrFailedCode": "Khởi tạo mã QR thất bại (mã {{code}})",
       "unavailable": "Gói này không còn",
       "discontinued": "Gói này đã ngừng bán",
       "paying": "Đang thanh toán, vui lòng chờ trong giây lát",

@@ -9,6 +9,7 @@ import {
 import { QUERYKEY } from '@/constants'
 import { useUserStore } from '@/stores/user.store'
 import { ServicePackageOrderStatus } from '@/types'
+import type { IServicePackageOrder } from '@/types'
 
 const FOR_SALE_PAGE_SIZE = 20
 
@@ -52,6 +53,39 @@ export function usePendingServicePackageOrder(enabled: boolean) {
     select: (data) => data.result.items[0] ?? null,
     enabled: enabled && !!userSlug,
   })
+}
+
+const SNAPSHOT_FIELDS = [
+  'price',
+  'unitPrice',
+  'quantity',
+  'durationDays',
+  'dailyLimit',
+] as const
+
+/**
+ * Gói mẫu của một đơn, để lấy mô tả và món áp dụng. BE không trả slug gói mẫu
+ * trong đơn nên so tên và mọi thông số chụp lại; không khớp đúng một gói (đã
+ * sửa, đã ngừng bán, trùng nhau) thì bỏ, thà thiếu còn hơn hiện nhầm món.
+ */
+export function useServicePackageOfOrder(
+  order: IServicePackageOrder | undefined,
+) {
+  const { data } = useQuery({
+    queryKey: [QUERYKEY.servicePackages, 'forSale'],
+    queryFn: () =>
+      getServicePackagesForSale({ page: 1, size: FOR_SALE_PAGE_SIZE }),
+    enabled: order?.status === ServicePackageOrderStatus.PENDING,
+    // Chỉ là phần thông tin thêm: lỗi thì ẩn, không báo
+    meta: { skipGlobalError: true },
+  })
+  if (!order) return undefined
+  const matches = data?.result.items.filter(
+    (p) =>
+      p.name === order.servicePackageName &&
+      SNAPSHOT_FIELDS.every((field) => p[field] === order[field]),
+  )
+  return matches?.length === 1 ? matches[0] : undefined
 }
 
 /** Một đơn mua gói; trả cả query để nơi gọi dùng `refetch`. */

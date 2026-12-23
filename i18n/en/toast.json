@@ -148,6 +148,7 @@
     "importMultipleProductsSuccess": "Products imported successfully",
     "initiatePublicPaymentDenied": "Public payment initiation denied",
     "initiateQrCodeFail": "Failed to initiate QR code",
+    "cancelQrCodeFail": "Failed to cancel the QR code",
     "insufficientBalance": "You don’t have enough balance to pay for the order",
     "invalidCredentials": "Login failed. Invalid credentials",
     "invalidDataCreateTrackingOrderItem": "Invalid data for tracking order item",
@@ -466,6 +467,8 @@
       "orderPlaced_one": "Ordered with your package — {{count}} drink left today"
     },
     "servicePackageBuy": {
+      "qrFailed": "Failed to create the QR code. Please try again",
+      "qrFailedCode": "Failed to create the QR code (code {{code}})",
       "unavailable": "This package is no longer available",
       "discontinued": "This package is no longer sold",
       "paying": "Payment in progress, please wait a moment",

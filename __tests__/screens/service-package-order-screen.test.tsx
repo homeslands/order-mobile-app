@@ -14,6 +14,7 @@ import {
   cancelMyServicePackageOrder,
   createMyServicePackageOrder,
   getMyServicePackageOrder,
+  getServicePackagesForSale,
   payMyServicePackageOrder,
 } from '@/api'
 import { QUERYKEY, SystemLockFeatureGroup } from '@/constants'
@@ -27,8 +28,9 @@ import { showErrorToast, showToast } from '@/utils/toast'
 const mockDismissTo = jest.fn()
 let mockIsFocused = true
 let mockHeld = false
+let mockParams: { slug: string; showQr?: string } = { slug: 'ord-1' }
 jest.mock('expo-router', () => ({
-  useLocalSearchParams: () => ({ slug: 'ord-1' }),
+  useLocalSearchParams: () => mockParams,
   router: { dismissTo: (href: string) => mockDismissTo(href) },
 }))
 jest.mock('@react-navigation/native', () => {
@@ -47,6 +49,8 @@ jest.mock('react-native-safe-area-context', () => ({
 jest.mock('expo-image', () => ({ Image: require('react-native').View }))
 jest.mock('lucide-react-native', () => ({
   Check: () => null,
+  ChevronRight: () => null,
+  CupSoda: () => null,
   Download: () => null,
   WifiOff: () => null,
 }))
@@ -96,6 +100,7 @@ jest.mock('@/api', () => ({
   cancelMyServicePackageOrder: jest.fn(),
   createMyServicePackageOrder: jest.fn(),
   getMyServicePackageOrders: jest.fn(),
+  getServicePackagesForSale: jest.fn(),
 }))
 jest.mock('@/hooks/use-gift-card-order-payment', () => ({
   useCardOrderPolling: jest.fn(),
@@ -110,6 +115,7 @@ jest.mock('@/stores/user.store', () => ({
 jest.mock('@/utils/toast', () => ({
   showToast: jest.fn(),
   showErrorToast: jest.fn(),
+  errorCodes: { 103009: 'toast.initiateQrCodeFail', 161105: 'x' },
 }))
 jest.mock('@/utils/download-image', () => ({
   downloadAndSaveImage: jest.fn(() => Promise.resolve(true)),
@@ -119,6 +125,7 @@ jest.mock('@/utils/download-image', () => ({
 const getOrder = getMyServicePackageOrder as jest.Mock
 const pay = payMyServicePackageOrder as jest.Mock
 const cancel = cancelMyServicePackageOrder as jest.Mock
+const forSale = getServicePackagesForSale as jest.Mock
 const polling = useCardOrderPolling as jest.Mock
 
 const LIST = '/profile/service-packages'
@@ -130,10 +137,29 @@ const order = (over: Record<string, unknown> = {}) => ({
   status: ServicePackageOrderStatus.PENDING,
   servicePackageName: 'Gói 30 ly',
   price: 500000,
+  unitPrice: 15000,
+  quantity: 30,
+  durationDays: 45,
+  dailyLimit: 2,
   payment: null,
   ...over,
 })
 const withQr = () => order({ payment: { qrCode: QR } })
+
+/** Gói mẫu khớp mọi thông số của đơn. */
+const template = (over: Record<string, unknown> = {}) => ({
+  slug: 'tpl-1',
+  name: 'Gói 30 ly',
+  description: 'Uống dần trong 45 ngày',
+  price: 500000,
+  unitPrice: 15000,
+  quantity: 30,
+  durationDays: 45,
+  dailyLimit: 2,
+  items: [{ slug: 'i1', product: { slug: 'p1', name: 'Cà phê sữa' } }],
+  ...over,
+})
+const saleList = (...items: unknown[]) => Promise.resolve({ result: { items } })
 
 /** BE giả: `current` là đơn hiện tại mà GET trả về. */
 let current: ReturnType<typeof order>
@@ -165,6 +191,8 @@ beforeAll(async () => {
 beforeEach(() => {
   jest.clearAllMocks()
   mockIsFocused = true
+  mockParams = { slug: 'ord-1' }
+  forSale.mockImplementation(() => saleList(template()))
   mockCoin = { balance: 600000, hasData: true, isError: false }
   client = new QueryClient({
     defaultOptions: {
@@ -224,6 +252,79 @@ test('tạo QR lỗi: báo theo mã, không tự lặp, bấm thử lại đư�
   fireEvent.press(retry)
   await screen.findByTestId('package-qr-image')
   expect(pay).toHaveBeenCalledTimes(2)
+})
+
+test.each([
+  [103009, 'Khởi tạo mã QR thất bại'],
+  [500, 'Khởi tạo mã QR thất bại (mã 500)'],
+])('tạo QR lỗi %s: lý do nằm lại trên màn', async (statusCode, text) => {
+  current = order()
+  pay.mockRejectedValue({ response: { data: { statusCode } } })
+  renderScreen()
+  expect((await screen.findByTestId('qr-error')).props.children).toBe(text)
+  expect(showToast).not.toHaveBeenCalledWith('toast.requestFailed', 'error')
+})
+
+describe('đủ thông tin gói như màn mua', () => {
+  test('thẻ gói, mô tả, món áp dụng, cách trả, nút chính', async () => {
+    renderScreen()
+    expect(await screen.findByText('Gói 30 ly')).toBeTruthy()
+    for (const text of ['Chờ thanh toán', '30', '45 ngày', '2 ly'])
+      expect(screen.getByText(text)).toBeTruthy()
+    expect(screen.getByText(/^15\.000/)).toBeTruthy()
+    expect(await screen.findByText('Uống dần trong 45 ngày')).toBeTruthy()
+    expect(screen.getByText('Cà phê sữa')).toBeTruthy()
+    expect(screen.getByTestId('method-point')).toBeTruthy()
+    expect(screen.getByTestId('show-qr-button')).toBeTruthy()
+  })
+
+  test.each([
+    ['gói đã đổi giá', () => saleList(template({ price: 450000 }))],
+    ['hai gói giống hệt', () => saleList(template(), template({ slug: 't2' }))],
+    ['tải gói bán lỗi', () => Promise.reject(new Error('net'))],
+  ])('%s: ẩn món áp dụng, vẫn trả được', async (_name, impl) => {
+    forSale.mockImplementation(impl)
+    renderScreen()
+    await screen.findByTestId('package-qr-image')
+    await act(async () => {})
+    expect(screen.queryByText('Cà phê sữa')).toBeNull()
+    expect(screen.getByText('Gói 30 ly')).toBeTruthy()
+  })
+})
+
+describe('cuộn tới mã QR', () => {
+  const layoutQr = () =>
+    fireEvent(screen.getByTestId('package-qr'), 'layout', {
+      nativeEvent: { layout: { y: 900 } },
+    })
+  let scrollTo: jest.SpyInstance
+  beforeEach(() => {
+    const { ScrollView } =
+      jest.requireActual<typeof import('react-native')>('react-native')
+    scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo')
+    scrollTo.mockImplementation(() => {})
+  })
+  afterEach(() => scrollTo.mockRestore())
+
+  test('mở từ "Thanh toán tiếp": đứng ở đầu trang, bấm nút mới cuộn', async () => {
+    renderScreen()
+    await screen.findByTestId('package-qr-image')
+    layoutQr()
+    expect(scrollTo).not.toHaveBeenCalled()
+    fireEvent.press(screen.getByTestId('show-qr-button'))
+    expect(scrollTo).toHaveBeenCalledTimes(1)
+  })
+
+  test('vừa mua xong: tự cuộn, khách đã kéo thì thôi', async () => {
+    mockParams = { slug: 'ord-1', showQr: '1' }
+    renderScreen()
+    await screen.findByTestId('package-qr-image')
+    layoutQr()
+    expect(scrollTo).toHaveBeenCalledTimes(1)
+    fireEvent(screen.getByTestId('package-order-scroll'), 'scrollBeginDrag')
+    layoutQr()
+    expect(scrollTo).toHaveBeenCalledTimes(1)
+  })
 })
 
 test('chuyển completed rồi render lại: toast + điều hướng đúng một lần', async () => {

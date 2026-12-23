@@ -533,6 +533,8 @@
         "orderTitle": "Package payment",
         "saveQr": "Save QR image",
         "retryQr": "Create QR again",
+        "showQr": "View QR code",
+        "awaitingPayment": "Awaiting payment",
         "cancelOrder": "Cancel order",
         "cancelTitle": "Cancel this package order?",
         "cancelDescription": "The QR code for this order will stop working. If you have already made the transfer, don't cancel. Wait a few minutes for the system to confirm it.",

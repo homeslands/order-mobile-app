@@ -229,6 +229,7 @@ export const errorCodes: { [key: number]: string } = {
   155004: 'toast.onlyUpdateChefOrderItemStatusWhenChefOrderStatusIsAccepted',
   103010: 'toast.acbConnectorConfigCreationFailed',
   103011: 'toast.acbConnectorConfigUpdateFailed',
+  103012: 'toast.cancelQrCodeFail',
   105005: 'toast.errorWhenUpdateBranch',
   105006: 'toast.errorWhenCreateBranch',
   113004: 'toast.menuItemIsLocked',

@@ -2,10 +2,11 @@ import type { QueryClient } from '@tanstack/react-query'
 
 import { cancelMyServicePackageOrder, getMyServicePackageOrder } from '@/api'
 import { paymentStatus, QUERYKEY, SystemLockFeatureGroup } from '@/constants'
+import i18n from '@/i18n'
 import { extractStatusCode } from '@/lib/global-error-gate'
 import { ServicePackageOrderStatus } from '@/types'
 import type { IServicePackageOrder } from '@/types'
-import { showErrorToast, showToast } from '@/utils/toast'
+import { errorCodes, showErrorToast, showToast } from '@/utils/toast'
 
 const ERR_FEATURE_LOCKED = 1010040
 
@@ -33,6 +34,33 @@ export function toastPackageBuyError(
     })
   } else if (code) showErrorToast(code)
   else showToast('toast.requestFailed', 'error')
+}
+
+/**
+ * Lý do không tạo được mã QR: lời riêng của mã lỗi nếu có (103009, 103008…).
+ * Mã lạ thì kèm số mã để tra; không có phản hồi (hết giờ chờ ngân hàng, mất
+ * mạng) thì mời thử lại.
+ */
+export function packageQrErrorText(error: unknown): string {
+  const code = extractStatusCode(error)
+  if (code === ERR_FEATURE_LOCKED) {
+    return i18n.t('toast.servicePackageBuy.saleLocked', { ns: 'toast' })
+  }
+  if (!code) return i18n.t('toast.servicePackageBuy.qrFailed', { ns: 'toast' })
+  return errorCodes[code]
+    ? i18n.t(errorCodes[code], { ns: 'toast' })
+    : i18n.t('toast.servicePackageBuy.qrFailedCode', { ns: 'toast', code })
+}
+
+/** Báo lỗi tạo mã QR — không để rơi về "Yêu cầu thất bại". */
+export function toastPackageQrError(
+  error: unknown,
+  queryClient: QueryClient,
+): void {
+  const code = extractStatusCode(error)
+  if (code && (code === ERR_FEATURE_LOCKED || errorCodes[code])) {
+    toastPackageBuyError(error, queryClient)
+  } else showToast(packageQrErrorText(error), 'error')
 }
 
 /**

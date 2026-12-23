@@ -1,6 +1,7 @@
 /**
  * Thẻ xem trước gói đang bán, cùng dáng thẻ hội viên (PackageSummaryCard) nhưng
- * lấy từ gói mẫu: chưa mua nên không có số ly còn lại hay ngày hết hạn.
+ * lấy từ gói mẫu hoặc đơn mua chờ: chưa mua nên không có số ly còn lại hay ngày
+ * hết hạn.
  */
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -21,9 +22,15 @@ const CARD_SUB = colors.gray[400]
 export const PackagePreviewCard = memo(function PackagePreviewCard({
   template,
   isDark,
+  statusLabel,
 }: {
-  template: IServicePackageTemplate
+  template: Pick<
+    IServicePackageTemplate,
+    'name' | 'unitPrice' | 'quantity' | 'durationDays' | 'dailyLimit'
+  >
   isDark: boolean
+  /** Mặc định "Chưa mua". */
+  statusLabel?: string
 }) {
   const { t } = useTranslation('profile')
   const columns = [
@@ -55,7 +62,7 @@ export const PackagePreviewCard = memo(function PackagePreviewCard({
           </Text>
           <View style={s.pill}>
             <Text style={s.pillText}>
-              {t('profile.servicePackage.buy.notPurchased')}
+              {statusLabel ?? t('profile.servicePackage.buy.notPurchased')}
             </Text>
           </View>
         </View>
