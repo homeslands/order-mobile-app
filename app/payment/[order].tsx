@@ -292,6 +292,7 @@ const PaymentMethodSection = React.memo(function PaymentMethodSection({
   order: NonNullable<ReturnType<typeof useOrderBySlug>['data']>['result']
   primaryColor: string
   isDark: boolean
+  /** null ⇒ radio tự lấy lựa chọn của nó / defaultValue; '' ⇒ không chọn gì. */
   selectedMethod: string | null
   onMethodChange: (method: PaymentMethod, transactionId?: string) => void
   onConflict: (blockedMethod: PaymentMethod) => void
@@ -362,9 +363,7 @@ const PaymentMethodSection = React.memo(function PaymentMethodSection({
       <View style={pSectionStyles.cardBody}>
         <PaymentMethodRadioGroup
           order={order}
-          // '' thay cho null: radio coi null là "không điều khiển" và vẽ lựa
-          // chọn cũ của nó (vd. gói vừa bị bỏ chọn) dù màn đang chưa chọn gì.
-          value={selectedMethod ?? ''}
+          value={selectedMethod}
           defaultValue={order.payment?.paymentMethod || null}
           disabledMethods={disabledMethods}
           disabledReasons={disabledReasons}
@@ -820,6 +819,8 @@ function PaymentPageContent() {
     (
       state: {
         method: PaymentMethod | null
+        /** Màn vừa bỏ chọn gói (mục gói biến mất) — radio phải bỏ chọn theo. */
+        cleared: boolean
         transactionId: string
         qrCode: string | null
       },
@@ -834,17 +835,18 @@ function PaymentPageContent() {
           return {
             ...state,
             method: action.method,
+            cleared: false,
             transactionId: action.transactionId ?? state.transactionId,
           }
         case 'CLEAR_METHOD':
-          return { ...state, method: null }
+          return { ...state, method: null, cleared: true }
         case 'SET_QR':
           return { ...state, qrCode: action.qrCode }
         case 'SET_TRANSACTION_ID':
           return { ...state, transactionId: action.transactionId }
       }
     },
-    { method: null, transactionId: '', qrCode: null },
+    { method: null, cleared: false, transactionId: '', qrCode: null },
   )
   const selectedTransactionId = paymentForm.transactionId
 
@@ -1499,7 +1501,11 @@ function PaymentPageContent() {
               order={order}
               primaryColor={primaryColor}
               isDark={isDark}
-              selectedMethod={selectedPaymentMethod}
+              // Vừa bỏ chọn gói ⇒ '' để radio bỏ chọn theo (null thì radio vẽ
+              // lựa chọn cũ của nó). Còn lại null như cũ: radio lấy defaultValue.
+              selectedMethod={
+                selectedPaymentMethod ?? (paymentForm.cleared ? '' : null)
+              }
               onMethodChange={handleMethodChange}
               onConflict={handlePaymentMethodConflict}
               isInitiating={isInitiatingPayment || isPayingPackage}

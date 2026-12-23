@@ -303,7 +303,8 @@ export const CartFooter = memo(function CartFooter({
               <Text
                 style={[
                   footerStyles.totalLabel,
-                  itemCount > packageCupsTotal
+                  // Gói chưa tải ⇒ chưa biết vượt hay không, không tô cảnh báo
+                  pkg && itemCount > pkg.remainingToday
                     ? ft.overLimitColor
                     : ft.mutedColor,
                 ]}

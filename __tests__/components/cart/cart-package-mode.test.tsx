@@ -39,6 +39,7 @@ jest.mock('react-native-reanimated', () => {
   }
 })
 
+let mockPkgLoaded = true
 const mockPkg = {
   slug: 'pk1',
   status: ServicePackageStatus.ACTIVE,
@@ -48,8 +49,8 @@ const mockPkg = {
 let mockUseLocked = false
 jest.mock('@/hooks/use-service-package-use', () => ({
   useServicePackageUse: () => ({
-    pkg: mockPkg,
-    enabled: !mockUseLocked,
+    pkg: mockPkgLoaded ? mockPkg : undefined,
+    enabled: mockPkgLoaded && !mockUseLocked,
     useLocked: mockUseLocked,
   }),
 }))
@@ -165,6 +166,7 @@ beforeEach(() => {
   store().clearOrderingData()
   useUserStore.setState({ userInfo: null })
   mockUseLocked = false
+  mockPkgLoaded = true
   mockPkg.remainingToday = 2
 })
 
@@ -253,6 +255,16 @@ describe('chân giỏ', () => {
     render(withQuery(<CartFooter isDark={false} primaryColor="#000" />))
     const cups = screen.getByText('cart.packageCupsToday{"used":2,"total":1}')
     expect(cups.props.style).toEqual(
+      expect.arrayContaining([{ color: colors.destructive.light }]),
+    )
+  })
+
+  it('gói chưa tải ⇒ "2/0 ly" không tô màu cảnh báo', () => {
+    mockPkgLoaded = false
+    packageCart()
+    render(withQuery(<CartFooter isDark={false} primaryColor="#000" />))
+    const cups = screen.getByText('cart.packageCupsToday{"used":2,"total":0}')
+    expect(cups.props.style).not.toEqual(
       expect.arrayContaining([{ color: colors.destructive.light }]),
     )
   })

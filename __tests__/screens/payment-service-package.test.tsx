@@ -335,6 +335,24 @@ it('gói bị bỏ chọn rồi đơn đủ điều kiện lại ⇒ radio khôn
   ).toBeTruthy()
 })
 
+it('màn chưa chọn mà không phải vừa bỏ chọn gói ⇒ radio vẫn lấy phương thức của server (defaultValue)', async () => {
+  // Đơn có thanh toán gói cũ trên server, gói không được chào ⇒ màn coi như
+  // chưa chọn (null), không tự chọn — radio phải rơi về defaultValue, không ''
+  mockBlocker.mockReturnValue('voucher')
+  mockOrder = {
+    ...baseOrder,
+    payment: {
+      paymentMethod: PaymentMethod.SERVICE_PACKAGE,
+      statusMessage: OrderStatus.PENDING,
+    },
+  }
+  renderPage()
+  expect(await screen.findByText('loyalty-input')).toBeTruthy()
+  expect(screen.UNSAFE_getByType(RadioGroup).props.value).toBe(
+    PaymentMethod.SERVICE_PACKAGE,
+  )
+})
+
 it('thanh toán gói cũ trên server nhưng đơn không đủ điều kiện ⇒ nút "Chưa chọn phương thức" tắt, không trả bằng gói', async () => {
   mockBlocker.mockReturnValue('voucher')
   mockOrder = {
