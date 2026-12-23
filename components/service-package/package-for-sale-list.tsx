@@ -161,7 +161,64 @@ const ForSaleRow = memo(function ForSaleRow({
   )
 })
 
+/** Bề rộng bốn pill chờ, xấp xỉ "20 ly", "25.000 đ/ly", "30 ngày", "2 ly/ngày". */
+const PILL_WIDTHS = [50, 88, 66, 76]
+
+/** Khung chờ cùng khung thẻ và chiều cao dòng với ForSaleRow. */
+export const PackageForSaleSkeleton = memo(function PackageForSaleSkeleton({
+  isDark,
+}: {
+  isDark: boolean
+}) {
+  const block = {
+    backgroundColor: isDark ? colors.border.dark : colors.gray[100],
+  }
+  return (
+    <View testID="package-for-sale-skeleton">
+      <View style={s.skTitle}>
+        <View style={[s.skBar, s.skTitleBar, block]} />
+      </View>
+      <View style={s.rows}>
+        {[0, 1, 2].map((i) => (
+          <View
+            key={i}
+            style={[
+              s.card,
+              {
+                backgroundColor: isDark ? colors.card.dark : colors.card.light,
+                borderColor: isDark ? colors.border.dark : colors.border.light,
+              },
+            ]}
+          >
+            <View style={s.top}>
+              <View style={[s.thumb, block]} />
+              <View style={s.info}>
+                <View style={s.skName}>
+                  <View style={[s.skBar, s.skNameBar, block]} />
+                </View>
+                <View style={s.skPrice}>
+                  <View style={[s.skBar, s.skPriceBar, block]} />
+                </View>
+              </View>
+            </View>
+            <View style={s.specs}>
+              {PILL_WIDTHS.map((width) => (
+                <View key={width} style={[s.skPill, { width }, block]} />
+              ))}
+            </View>
+          </View>
+        ))}
+      </View>
+    </View>
+  )
+})
+
 const THUMB = 92
+// Dùng chung cho chữ thật và khung chờ, để dữ liệu về không làm thẻ đổi cao
+const NAME_LINE = 22
+const PRICE_LINE = 24
+const PILL_LINE = 16
+const PILL_PAD = 5
 
 const s = StyleSheet.create({
   rows: { marginHorizontal: 16, gap: 12 },
@@ -185,8 +242,8 @@ const s = StyleSheet.create({
   info: { flex: 1, alignSelf: 'flex-start', gap: 4, paddingTop: 4 },
   // Mũi tên ở góc trên phải thẻ, không canh giữa theo ảnh
   chevron: { alignSelf: 'flex-start', marginTop: 6 },
-  name: { fontSize: 16, lineHeight: 22 },
-  price: { fontSize: 18 },
+  name: { fontSize: 16, lineHeight: NAME_LINE },
+  price: { fontSize: 18, lineHeight: PRICE_LINE },
   // Máy hẹp thì pill cuối xuống hàng, không cắt chữ
   specs: {
     flexDirection: 'row',
@@ -196,6 +253,24 @@ const s = StyleSheet.create({
     marginHorizontal: 2,
     marginBottom: 2,
   },
-  pill: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 999 },
-  pillText: { fontSize: 12 },
+  pill: {
+    paddingHorizontal: 9,
+    paddingVertical: PILL_PAD,
+    borderRadius: 999,
+  },
+  pillText: { fontSize: 12, lineHeight: PILL_LINE },
+  skBar: { borderRadius: 6 },
+  // Cao bằng một dòng ListTitle (chữ 18)
+  skTitle: {
+    height: 23,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    marginBottom: 12,
+  },
+  skTitleBar: { width: 116, height: 16 },
+  skName: { height: NAME_LINE, justifyContent: 'center' },
+  skNameBar: { width: '75%', height: 14 },
+  skPrice: { height: PRICE_LINE, justifyContent: 'center' },
+  skPriceBar: { width: '45%', height: 16 },
+  skPill: { height: PILL_LINE + PILL_PAD * 2, borderRadius: 999 },
 })

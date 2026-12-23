@@ -17,10 +17,12 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { FloatingHeader } from '@/components/navigation/floating-header'
-import { PackageForSaleList } from '@/components/service-package/package-for-sale-list'
+import {
+  PackageForSaleList,
+  PackageForSaleSkeleton,
+} from '@/components/service-package/package-for-sale-list'
 import { PendingPackageOrderCard } from '@/components/service-package/pending-package-order-card'
 import { QueryErrorState } from '@/components/ui/query-error-state'
-import { InsetListSkeleton } from '@/components/ui/recent-list-section'
 import { Text } from '@/components/ui/text'
 import { colors } from '@/constants'
 import { STATIC_TOP_INSET } from '@/constants/status-bar'
@@ -89,11 +91,7 @@ export default function PackageShopScreen() {
   } else if ((isError && !packages) || (forSaleError && !forSale)) {
     content = <QueryErrorState onRetry={() => void refreshAll()} />
   } else if (isLoading || !forSale) {
-    content = (
-      <View testID="package-buy-loading">
-        <InsetListSkeleton isDark={isDark} rows={3} />
-      </View>
-    )
+    content = <PackageForSaleSkeleton isDark={isDark} />
   } else if (forSale.length === 0) {
     content = note(t('profile.servicePackage.buy.noneForSale'))
   } else {

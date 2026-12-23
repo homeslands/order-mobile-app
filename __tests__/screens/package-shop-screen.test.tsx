@@ -129,7 +129,7 @@ it('có đơn chờ: chỉ hiện đơn, không tải gói bán', () => {
 
 it('đang tra đơn chờ: khung chờ, chưa tải gói bán', () => {
   setup({ state: { pendingFetched: false } })
-  expect(screen.getByTestId('package-buy-loading')).toBeTruthy()
+  expect(screen.getByTestId('package-for-sale-skeleton')).toBeTruthy()
   expect(useForSale).not.toHaveBeenCalledWith(true)
 })
 
