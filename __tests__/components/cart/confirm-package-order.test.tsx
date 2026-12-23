@@ -1,6 +1,6 @@
 // Sheet xác nhận với giỏ gói: hiện "Trả bằng gói {tên}" và số tiền như hoá
 // đơn (cần trả 0đ), nút "Đặt và trả bằng gói" tạo đơn rồi trả bằng gói ngay.
-// Trả ok ⇒ chi tiết đơn; trả lỗi ⇒ màn thanh toán của đơn; tạo đơn lỗi ⇒ giữ
+// Trả ok ⇒ màn thanh toán thành công; trả lỗi ⇒ màn thanh toán của đơn; tạo đơn lỗi ⇒ giữ
 // giỏ; bấm hai lần ⇒ tạo đơn một lần. Giỏ thường giữ luồng cũ.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
@@ -212,7 +212,7 @@ it('giỏ gói ⇒ dòng "Trả bằng gói {tên}", tiền như hoá đơn, c�
   expect(screen.queryByText('Tổng tiền')).toBeNull()
 })
 
-it('trả ok ⇒ sang chi tiết đơn, giỏ trống, toast còn {n} ly hôm nay', async () => {
+it('trả ok ⇒ sang thẳng màn thanh toán thành công, giỏ trống, toast còn {n} ly hôm nay', async () => {
   packageCart()
   mockCreateAsync.mockResolvedValue({ result: { slug: 'o1' } })
   mockPay.mockResolvedValue(true)
@@ -231,8 +231,8 @@ it('trả ok ⇒ sang chi tiết đơn, giỏ trống, toast còn {n} ly hôm na
   expect(mockPay).toHaveBeenCalledWith('o1')
   expect(mockPush).toHaveBeenCalledTimes(1)
   expect(mockPush).toHaveBeenCalledWith({
-    pathname: '/order/[id]',
-    params: { id: 'o1' },
+    pathname: ROUTE.CLIENT_PAYMENT,
+    params: { order: 'o1', paidBy: 'package' },
   })
   expect(store().orderingData).toBeNull()
   expect(store().paymentData).toBeNull()

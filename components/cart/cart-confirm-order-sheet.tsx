@@ -244,9 +244,10 @@ export const ConfirmOrderSheet = memo(function ConfirmOrderSheet({
             openPayment(orderSlug, false, release)
             return
           }
+          // Đã trả xong ⇒ thẳng màn thanh toán thành công
           navigateNative.push({
-            pathname: ROUTE.CLIENT_ORDER_DETAIL,
-            params: { id: orderSlug },
+            pathname: ROUTE.CLIENT_PAYMENT,
+            params: { order: orderSlug, paidBy: 'package' },
           })
           scheduleTransitionTask(() => {
             useOrderFlowStore.getState().clearOrderingData()

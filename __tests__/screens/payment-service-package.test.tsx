@@ -24,8 +24,9 @@ import { useUserStore } from '@/stores/user.store'
 import { OrderStatus, OrderTypeEnum, type IUserInfo } from '@/types'
 
 /* eslint-disable @typescript-eslint/no-require-imports */
+let mockParams: Record<string, string> = { order: 'o1' }
 jest.mock('expo-router', () => ({
-  useLocalSearchParams: () => ({ order: 'o1' }),
+  useLocalSearchParams: () => mockParams,
 }))
 jest.mock('@react-navigation/native', () => ({ useFocusEffect: () => {} }))
 jest.mock('expo-image', () => {
@@ -124,6 +125,8 @@ const baseOrder = {
 // Đơn đang hiện — đổi object để giả lập đơn tải lại (vd. vừa áp voucher)
 let mockOrder: Record<string, unknown> = baseOrder
 
+let mockPending = false
+let mockTransitioning = false
 const mockInitiate = jest.fn()
 const mockRefetch = jest.fn()
 jest.mock('@/hooks', () => {
@@ -131,8 +134,8 @@ jest.mock('@/hooks', () => {
   return {
     PAID_NOTIFICATION_CODES: new Set<string>(),
     useOrderBySlug: () => ({
-      data: { result: mockOrder },
-      isPending: false,
+      data: mockPending ? undefined : { result: mockOrder },
+      isPending: mockPending,
       isError: false,
       refetch: () => {
         mockRefetch()
@@ -142,7 +145,11 @@ jest.mock('@/hooks', () => {
     useInitiatePayment: () => ({ mutate: mockInitiate, isPending: false }),
     useInitiatePublicPayment: () => ({ mutate: jest.fn(), isPending: false }),
     usePaymentStatusDetector: () => ({ showSuccess: false }),
-    useRunAfterTransition: (fn: () => void) => useEffect(fn, []),
+    // Đang chuyển màn ⇒ chưa chạy
+    useRunAfterTransition: (fn: () => void) =>
+      useEffect(() => {
+        if (!mockTransitioning) fn()
+      }, []),
     useUpdateVoucherInOrder: () => ({ mutate: jest.fn() }),
     useUpdatePublicVoucherInOrder: () => ({ mutate: jest.fn() }),
   }
@@ -167,6 +174,7 @@ jest.mock('@/hooks/use-package-checkout', () => ({
 }))
 const mockBlocker = jest.fn()
 jest.mock('@/utils/service-package-order', () => ({
+  ...jest.requireActual<object>('@/utils/service-package-order'),
   getPackagePayBlocker: (...args: unknown[]) => mockBlocker(...args) as unknown,
 }))
 
@@ -193,6 +201,9 @@ beforeAll(async () => {
 beforeEach(() => {
   jest.clearAllMocks()
   mockOrder = baseOrder
+  mockParams = { order: 'o1' }
+  mockPending = false
+  mockTransitioning = false
   mockBlocker.mockReturnValue(null)
   useUserStore.setState({
     userInfo: {
@@ -399,7 +410,16 @@ it('đơn đã thanh toán (PAID) ⇒ không có nút thanh toán', async () => 
   expect(payActions()).toHaveLength(0)
 })
 
-it('thanh toán gói đã xong mà đơn còn PENDING (chưa cập nhật) ⇒ không có nút thanh toán', async () => {
+it('vừa đặt và trả bằng gói từ giỏ ⇒ thẳng màn thành công, kể cả khi đơn chưa tải xong', () => {
+  mockParams = { order: 'o1', paidBy: 'package' }
+  mockPending = true
+  mockTransitioning = true
+  renderPage()
+  expect(screen.getByText('Thanh toán thành công!')).toBeTruthy()
+  expect(payActions()).toHaveLength(0)
+})
+
+it('thanh toán gói đã xong mà đơn còn PENDING (chưa cập nhật) ⇒ màn thành công, không có nút thanh toán', async () => {
   mockBlocker.mockReturnValue(null)
   mockOrder = {
     ...baseOrder,
@@ -410,6 +430,7 @@ it('thanh toán gói đã xong mà đơn còn PENDING (chưa cập nhật) ⇒ k
     },
   }
   renderPage()
+  expect(await screen.findByText('Thanh toán thành công!')).toBeTruthy()
   await waitFor(() => expect(mockBlocker).toHaveBeenCalled())
   expect(payActions()).toHaveLength(0)
   expect(mockPay).not.toHaveBeenCalled()

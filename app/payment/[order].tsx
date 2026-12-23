@@ -67,7 +67,10 @@ import {
   showErrorToastMessage,
   showToast,
 } from '@/utils'
-import { getPackagePayBlocker } from '@/utils/service-package-order'
+import {
+  getPackagePayBlocker,
+  isPackageInvoice,
+} from '@/utils/service-package-order'
 
 import LoyaltyPointsInput from './loyalty-points-input'
 import VoucherConflictBottomSheet from './voucher-conflict-bottom-sheet'
@@ -607,9 +610,14 @@ function PaymentPageContent() {
   const { t } = useTranslation('menu')
   const { t: tCommon } = useTranslation('common')
   const { t: tPayment } = useTranslation('payment')
-  const { order: orderSlug, from } = useLocalSearchParams<{
+  const {
+    order: orderSlug,
+    from,
+    paidBy,
+  } = useLocalSearchParams<{
     order: string
     from?: string
+    paidBy?: string
   }>()
 
   const getPaymentMethodLabel = useCallback(
@@ -743,7 +751,10 @@ function PaymentPageContent() {
         : undefined,
     [canPayWithPackage, pkg],
   )
-  const [packagePaid, setPackagePaid] = useState(false)
+  // Giỏ gói đặt là trả luôn (paidBy) ⇒ vào thẳng màn thành công. Đơn mở lại mà
+  // gói đã trả cũng vậy: BE trừ ly trước, đổi trạng thái đơn sau một lúc.
+  const [packageJustPaid, setPackagePaid] = useState(paidBy === 'package')
+  const packagePaid = packageJustPaid || (!!order && isPackageInvoice(order))
 
   // ── Merged focus effect ───────────────────────────────────────────────────
   // Replaces 3 separate useFocusEffect calls. On focus:
@@ -1199,7 +1210,7 @@ function PaymentPageContent() {
     executePayment()
   }, [executePayment])
 
-  if (isPending) {
+  if (isPending && !packagePaid) {
     return <PaymentSkeletonShell />
   }
 
@@ -1684,14 +1695,18 @@ const ps = StyleSheet.create({
 })
 
 export default function PaymentPage() {
-  const { order: orderSlug } = useLocalSearchParams<{ order: string }>()
+  const { order: orderSlug, paidBy } = useLocalSearchParams<{
+    order: string
+    paidBy?: string
+  }>()
   const queryClient = useQueryClient()
   // Giỏ hàng / Chi tiết đơn tải trước ['order', slug] trước khi mở màn này —
   // có dữ liệu thì hiện ngay, không chờ chuyển màn xong.
   const [hasCache] = useState(
     () => !!queryClient.getQueryData(['order', orderSlug]),
   )
-  const [ready, setReady] = useState(hasCache)
+  // Đơn vừa trả bằng gói vào thẳng màn thành công, không hiện khung thanh toán
+  const [ready, setReady] = useState(hasCache || paidBy === 'package')
   useRunAfterTransition(() => setReady(true), [], { transitionType: 'stack' })
   if (!ready) return <PaymentSkeletonShell />
   return <PaymentPageContent />
