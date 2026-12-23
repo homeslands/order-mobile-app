@@ -26,6 +26,7 @@ import { showErrorToast, showToast } from '@/utils/toast'
 /* eslint-disable @typescript-eslint/no-require-imports */
 const mockDismissTo = jest.fn()
 let mockIsFocused = true
+let mockHeld = false
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ slug: 'ord-1' }),
   router: { dismissTo: (href: string) => mockDismissTo(href) },
@@ -34,6 +35,9 @@ jest.mock('@react-navigation/native', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react')
   return {
     useIsFocused: () => mockIsFocused,
+    usePreventRemove: (held: boolean) => {
+      mockHeld = held
+    },
     useFocusEffect: (fn: () => void) => useEffect(fn, [fn]),
   }
 })
@@ -405,8 +409,9 @@ test('tải đơn lỗi: màn lỗi có thử lại', async () => {
 
 describe('đổi sang trả bằng xu khi đơn đang chờ', () => {
   /** Chọn xu rồi mở hộp xác nhận. */
+  let renderedAgain: (() => void) | null = null
   async function chooseXu() {
-    renderScreen()
+    renderedAgain = renderScreen().again
     await screen.findByTestId('package-qr-image')
     fireEvent.press(screen.getByTestId('method-point'))
     expect(screen.queryByTestId('package-qr-image')).toBeNull()
@@ -477,15 +482,114 @@ describe('đổi sang trả bằng xu khi đơn đang chờ', () => {
     expect(pay).toHaveBeenLastCalledWith('ord-1', 'bank-transfer')
   })
 
-  test('đang trả xu: khoá đổi cách trả và huỷ đơn', async () => {
+  /** BE huỷ QR rồi từ chối trả xu; `during` chạy ngay lúc bị từ chối. */
+  const rejectXu = (during: () => void) =>
+    pay.mockImplementation(() => {
+      during()
+      return Promise.reject(
+        Object.assign(new Error('x'), {
+          response: { data: { statusCode: 158205 } },
+        }),
+      )
+    })
+
+  test('trả xu không thành, số dư về trước đơn: giữ spinner, không nháy QR cũ', async () => {
+    await chooseXu()
+    let release: () => void = () => {}
+    rejectXu(() => {
+      const dead = order({ payment: { qrCode: QR, statusCode: 'cancelled' } })
+      // Lần hỏi lại của hook trả ngay; các lần tải lại của màn thì treo
+      getOrder.mockResolvedValueOnce({ result: dead }).mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve({ result: dead })
+          }),
+      )
+      mockCoin = { balance: 100000, hasData: true, isError: false }
+    })
+    await confirmXu()
+    await waitFor(() => expect(showErrorToast).toHaveBeenCalledWith(158205))
+    expect(screen.getByTestId('package-order-spinner')).toBeTruthy()
+    expect(screen.queryByTestId('package-qr-image')).toBeNull()
+    expect(mockHeld).toBe(false)
+    await act(async () => release())
+    expect(screen.queryByTestId('package-qr-image')).toBeNull()
+  })
+
+  test('trả xu không thành và tải lại đơn lỗi: không QR cũ, không tạo QR mới, tới khi có đơn mới', async () => {
+    await chooseXu()
+    rejectXu(() => {
+      const dead = order({ payment: { qrCode: QR, statusCode: 'cancelled' } })
+      getOrder
+        .mockResolvedValueOnce({ result: dead })
+        .mockRejectedValue(new Error('net'))
+      mockCoin = { balance: 100000, hasData: true, isError: false }
+    })
+    await confirmXu()
+    const retry = await screen.findByText('Thử lại')
+    expect(screen.queryByTestId('package-qr-image')).toBeNull()
+    expect(screen.queryByText('Huỷ đơn')).toBeNull()
+    expect(pay).toHaveBeenCalledTimes(1)
+    // Hoá ra xu đã trừ: có đơn mới thì chạy đường hoàn tất
+    current = order({ status: ServicePackageOrderStatus.COMPLETED })
+    getOrder.mockImplementation(() => Promise.resolve({ result: current }))
+    await act(async () => fireEvent.press(retry))
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledTimes(1))
+    expect(pay).toHaveBeenCalledTimes(1)
+  })
+
+  test('trả xu xong khi màn không ở trước: đợi về lại màn mới rời, không báo hai lần', async () => {
+    let done: () => void = () => {}
+    await chooseXu()
+    pay.mockReturnValue(
+      new Promise((resolve) => {
+        done = () => {
+          current = order({ status: ServicePackageOrderStatus.COMPLETED })
+          resolve({ result: current })
+        }
+      }),
+    )
+    await confirmXu()
+    mockIsFocused = false
+    renderedAgain!()
+    await act(async () => done())
+    expect(mockDismissTo).not.toHaveBeenCalled()
+    mockIsFocused = true
+    renderedAgain!()
+    expect(mockDismissTo).toHaveBeenCalledTimes(1)
+    expect(showToast).toHaveBeenCalledTimes(1)
+  })
+
+  test('đang trả xu: khoá đổi cách trả và huỷ đơn, giữ khách ở lại màn', async () => {
     let done: (v: unknown) => void = () => {}
     await chooseXu()
     pay.mockReturnValue(new Promise((r) => (done = r)))
     await confirmXu()
     expect(screen.getByTestId('package-order-spinner')).toBeTruthy()
     expect(screen.getByTestId('method-bank-transfer')).toBeDisabled()
+    expect(mockHeld).toBe(true)
     fireEvent.press(screen.getByText('Huỷ đơn'))
     expect(screen.queryByText('confirm-cancel')).toBeNull()
     await act(async () => done({ result: {} }))
+    // Mở khoá trước khi app tự rời màn
+    expect(mockHeld).toBe(false)
+    expect(mockDismissTo).toHaveBeenCalledTimes(1)
+  })
+
+  test('đang hỏi huỷ mà hết đủ xu: không tự tạo QR dưới hộp thoại', async () => {
+    const { again } = renderScreen()
+    await screen.findByTestId('package-qr-image')
+    fireEvent.press(screen.getByTestId('method-point'))
+    current = order()
+    await refetchOrder()
+    fireEvent.press(screen.getByText('Huỷ đơn'))
+    mockCoin = { balance: 100000, hasData: true, isError: false }
+    again()
+    expect(screen.getByText('confirm-cancel')).toBeTruthy()
+    expect(pay).not.toHaveBeenCalled()
+    // Huỷ luôn: vẫn không có QR nào được tạo
+    await act(async () => fireEvent.press(screen.getByText('confirm-cancel')))
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith(LIST))
+    expect(pay).not.toHaveBeenCalled()
   })
 })

@@ -468,6 +468,7 @@
     "servicePackageBuy": {
       "unavailable": "This package is no longer available",
       "discontinued": "This package is no longer sold",
+      "paying": "Payment in progress, please wait a moment",
       "orderNotFound": "Package order not found",
       "orderNotPending": "This package order is no longer awaiting payment",
       "alreadyHasActive": "You already have an active package",

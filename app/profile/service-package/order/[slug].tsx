@@ -37,6 +37,7 @@ import { colors, paymentStatus, QUERYKEY } from '@/constants'
 import { STATIC_TOP_INSET } from '@/constants/status-bar'
 import { useCoinBalance } from '@/hooks/use-coin-balance'
 import { useCardOrderPolling } from '@/hooks/use-gift-card-order-payment'
+import { useHoldWhilePaying } from '@/hooks/use-hold-while-paying'
 import { usePackagePurchase } from '@/hooks/use-package-purchase'
 import { usePrimaryColor } from '@/hooks/use-primary-color'
 import { useServicePackageOrder } from '@/hooks/use-service-package-buy'
@@ -65,7 +66,12 @@ export default function ServicePackageOrderScreen() {
   const queryClient = useQueryClient()
   const isFocused = useIsFocused()
 
-  const { data: order, isError, refetch } = useServicePackageOrder(slug)
+  const {
+    data: order,
+    isError,
+    refetch,
+    dataUpdatedAt,
+  } = useServicePackageOrder(slug)
   const status = order?.status
   const isPending = status === ServicePackageOrderStatus.PENDING
   const isCompleted = status === ServicePackageOrderStatus.COMPLETED
@@ -96,7 +102,22 @@ export default function ServicePackageOrderScreen() {
     picked === 'point' && balance !== undefined && balance >= price
       ? 'point'
       : 'bank-transfer'
-  const { payPendingWithXu, isBuying: isPayingXu } = usePackagePurchase()
+  const { payPendingWithXu } = usePackagePurchase()
+  // paying: đang trừ xu · settling: trả không xong, đang tải lại đơn · paid: xong
+  const [xuStage, setXuStage] = useState<
+    'idle' | 'paying' | 'settling' | 'paid'
+  >('idle')
+  const isXuBusy = xuStage !== 'idle'
+  // Rời màn giữa chừng là huỷ được đơn / tạo QR mới đè lên đơn vừa trả
+  useHoldWhilePaying(xuStage === 'paying')
+  // Trả xu không xong mà chưa tải lại được đơn: đơn trên màn đã cũ, QR của nó có
+  // thể đã huỷ hoặc đơn đã trả. Tự hết khi có đơn mới.
+  const [xuUnsureAt, setXuUnsureAt] = useState<number | null>(null)
+  const isXuUnsure = xuUnsureAt !== null && xuUnsureAt === dataUpdatedAt
+
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const cancellingRef = useRef(false)
+  const [isCancelling, setIsCancelling] = useState(false)
 
   const [isPaying, setIsPaying] = useState(false)
   const createQr = useCallback(async () => {
@@ -126,12 +147,25 @@ export default function ServicePackageOrderScreen() {
     if (!isPending || isReceived || qrCode || autoPaidRef.current === slug)
       return
     // Đang trả / định trả bằng xu: tạo QR lúc này có thể đè lên đơn vừa trả
-    if (method !== 'bank-transfer' || isPayingXu) return
+    if (method !== 'bank-transfer' || isXuBusy || isXuUnsure) return
+    // Đang hỏi huỷ / đang huỷ: QR mới có thể làm đơn đã huỷ thành đơn chờ
+    if (confirmOpen || isCancelling) return
     autoPaidRef.current = slug
     // Gọi mạng một lần mỗi đơn, setState chỉ để hiện spinner của lần gọi đó
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void createQr()
-  }, [isPending, isReceived, qrCode, slug, createQr, method, isPayingXu])
+  }, [
+    isPending,
+    isReceived,
+    qrCode,
+    slug,
+    createQr,
+    method,
+    isXuBusy,
+    isXuUnsure,
+    confirmOpen,
+    isCancelling,
+  ])
 
   const invalidatePackages = useCallback(() => {
     void queryClient.invalidateQueries({
@@ -152,38 +186,34 @@ export default function ServicePackageOrderScreen() {
 
   const completedRef = useRef(false)
   useEffect(() => {
-    // Đang trả xu: đợi kết quả lượt trả, nơi đó tự báo và rời màn
-    if (!isCompleted || !isFocused || isPayingXu || completedRef.current) return
+    // Đang trừ xu: đợi kết quả lượt trả
+    const isDone = xuStage === 'paid' || (isCompleted && xuStage !== 'paying')
+    if (!isDone || !isFocused || completedRef.current) return
     completedRef.current = true
-    showToast(t('profile.servicePackage.buy.bought'), 'success')
+    // Trả xu xong thì hook đã báo
+    if (xuStage !== 'paid') {
+      showToast(t('profile.servicePackage.buy.bought'), 'success')
+    }
     goToList()
-  }, [isCompleted, isFocused, isPayingXu, t])
+  }, [isCompleted, isFocused, xuStage, t])
 
   const [xuConfirmOpen, setXuConfirmOpen] = useState(false)
   const closeXuConfirm = useCallback(() => setXuConfirmOpen(false), [])
-  const mountedRef = useRef(true)
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
-  }, [])
-  // Đã trả xong, đang rời màn: giữ spinner, không nháy lại nút trả / QR cũ
-  const [isLeaving, setIsLeaving] = useState(false)
   const handlePayXu = useCallback(async () => {
     setXuConfirmOpen(false)
+    setXuStage('paying')
     const result = await payPendingWithXu(slug)
-    // Hook đã báo kết quả; lỗi thì ở lại, đơn tự tải lại
-    if (result.kind !== 'paid' || !mountedRef.current) return
-    if (completedRef.current) return
-    completedRef.current = true
-    setIsLeaving(true)
-    goToList()
-  }, [payPendingWithXu, slug])
+    if (result.kind === 'paid') {
+      setXuStage('paid')
+      return
+    }
+    // Hook đã báo lỗi. Tải lại đơn xong mới mở khoá, để QR cũ không hiện lại
+    setXuStage('settling')
+    const latest = await refetch()
+    setXuUnsureAt(latest.isError ? latest.dataUpdatedAt : null)
+    setXuStage('idle')
+  }, [payPendingWithXu, slug, refetch])
 
-  const [confirmOpen, setConfirmOpen] = useState(false)
-  const cancellingRef = useRef(false)
-  const [isCancelling, setIsCancelling] = useState(false)
   const handleCancel = useCallback(async () => {
     setConfirmOpen(false)
     if (cancellingRef.current) return
@@ -203,14 +233,14 @@ export default function ServicePackageOrderScreen() {
   }, [slug, queryClient, invalidatePackages, refetch])
 
   // Một việc tiền bạc mỗi lúc: tạo QR, trả xu và huỷ không chạy chồng nhau
-  const isBusy = isCancelling || isPaying || isPayingXu || isLeaving
+  const isBusy = isCancelling || isPaying || isXuBusy
 
   const bg = isDark ? colors.background.dark : colors.background.light
   const textColor = isDark ? colors.gray[50] : colors.gray[900]
   const subColor = isDark ? colors.gray[400] : colors.gray[500]
 
   let content: React.ReactNode
-  if (shouldShowQueryError({ isError, hasData: !!order })) {
+  if (shouldShowQueryError({ isError, hasData: !!order }) || isXuUnsure) {
     content = <QueryErrorState onRetry={() => void refetch()} />
   } else if (isCancelled) {
     content = (
@@ -259,7 +289,7 @@ export default function ServicePackageOrderScreen() {
           disabled={isBusy}
           primaryColor={primaryColor}
         />
-        {isCancelling || isPayingXu || isLeaving || (isPaying && !qrCode) ? (
+        {isCancelling || isXuBusy || (isPaying && !qrCode) ? (
           <ActivityIndicator
             testID="package-order-spinner"
             color={primaryColor}
@@ -341,14 +371,14 @@ export default function ServicePackageOrderScreen() {
         }
         onClose={closeXuConfirm}
         onConfirm={() => void handlePayXu()}
-        isBusy={isPayingXu}
+        isBusy={isXuBusy}
         orderSubtotal={price}
         coinBalance={balance ?? 0}
         primaryColor={primaryColor}
         isDark={isDark}
       />
       <ConfirmationDialog
-        isOpen={confirmOpen && isPending && !isReceived}
+        isOpen={confirmOpen && isPending && !isReceived && !isBusy}
         onOpenChange={setConfirmOpen}
         title={t('profile.servicePackage.buy.cancelTitle')}
         description={t('profile.servicePackage.buy.cancelDescription')}

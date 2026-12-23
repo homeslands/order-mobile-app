@@ -32,6 +32,16 @@ jest.mock('expo-router', () => ({
     push: (href: string) => mockPush(href),
   },
 }))
+let mockIsFocused = true
+let mockHeld = false
+let mockOnBlocked: () => void = () => {}
+jest.mock('@react-navigation/native', () => ({
+  useIsFocused: () => mockIsFocused,
+  usePreventRemove: (held: boolean, onBlocked: () => void) => {
+    mockHeld = held
+    mockOnBlocked = onBlocked
+  },
+}))
 jest.mock('cart-price-calc', () => ({
   formatCurrencyNative: (v: number, c: string) =>
     `${new Intl.NumberFormat('vi-VN').format(v)}${c ? ` ${c}` : ''}`,
@@ -183,6 +193,7 @@ beforeAll(async () => {
 beforeEach(() => {
   jest.clearAllMocks()
   mockBuying = false
+  mockIsFocused = true
   mockSaleLocked = false
   mockCoin = knownBalance(500000)
   // Cùng cách toast chung như lib/query-client
@@ -279,6 +290,53 @@ test('mua lỗi: ở lại màn', async () => {
   expect(mockBack).not.toHaveBeenCalled()
   expect(mockReplace).not.toHaveBeenCalled()
   expect(showToast).not.toHaveBeenCalled()
+})
+
+test('đang mua: giữ khách ở lại và nhắc chờ; xong thì mở khoá', async () => {
+  const { again } = renderScreen()
+  await buyButton()
+  expect(mockHeld).toBe(false)
+  mockBuying = true
+  again()
+  expect(mockHeld).toBe(true)
+  mockOnBlocked()
+  expect(showToast).toHaveBeenCalledWith(
+    'toast.servicePackageBuy.paying',
+    'info',
+  )
+  mockBuying = false
+  again()
+  expect(mockHeld).toBe(false)
+})
+
+test('mua xong khi màn không ở trước: đợi về lại màn mới điều hướng', async () => {
+  mockIsFocused = false
+  mockBuy.mockResolvedValue({ kind: 'paid' })
+  const { again } = renderScreen()
+  fireEvent.press(await buyButton())
+  await act(async () =>
+    fireEvent.press(screen.getByText('confirm-xu 299000 500000')),
+  )
+  expect(mockBack).not.toHaveBeenCalled()
+  mockIsFocused = true
+  again()
+  expect(mockBack).toHaveBeenCalledTimes(1)
+})
+
+test('gói hết bán trong lúc đang mua: đợi mua xong mới quay lại', async () => {
+  const { again } = renderScreen()
+  await buyButton()
+  mockBuying = true
+  again()
+  getTemplate.mockRejectedValue(apiError(161007))
+  await act(async () => {
+    await client.refetchQueries({ queryKey: TEMPLATE_KEY })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+  expect(mockBack).not.toHaveBeenCalled()
+  mockBuying = false
+  again()
+  expect(mockBack).toHaveBeenCalledTimes(1)
 })
 
 test('đã rời màn khi đang mua: không điều hướng nữa', async () => {

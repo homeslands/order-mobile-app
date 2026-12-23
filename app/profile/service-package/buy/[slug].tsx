@@ -2,6 +2,7 @@
  * Mua gói: xem trước gói đang bán, chọn trả bằng xu hoặc chuyển khoản QR.
  * Route: /profile/service-package/buy/[slug]
  */
+import { useIsFocused } from '@react-navigation/native'
 import { useQueryClient } from '@tanstack/react-query'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -31,7 +32,11 @@ import { Text } from '@/components/ui/text'
 import { colors, QUERYKEY } from '@/constants'
 import { STATIC_TOP_INSET } from '@/constants/status-bar'
 import { useCoinBalance } from '@/hooks/use-coin-balance'
-import { usePackagePurchase } from '@/hooks/use-package-purchase'
+import { useHoldWhilePaying } from '@/hooks/use-hold-while-paying'
+import {
+  usePackagePurchase,
+  type PurchaseResult,
+} from '@/hooks/use-package-purchase'
 import { usePrimaryColor } from '@/hooks/use-primary-color'
 import {
   TEMPLATE_GONE_CODES,
@@ -70,18 +75,15 @@ export default function ServicePackageBuyScreen() {
     canUseXu && picked !== 'bank-transfer' ? 'point' : 'bank-transfer'
 
   // Chưa biết đủ xu hay không: chờ số dư, trừ khi khách đã tự chọn cách trả
-  const buyDisabled = isBuying || (coin.isLoading && picked === null)
+  const [outcome, setOutcome] = useState<PurchaseResult | null>(null)
+  const buyDisabled =
+    isBuying || !!outcome || (coin.isLoading && picked === null)
 
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [phoneOpen, setPhoneOpen] = useState(false)
 
-  const mountedRef = useRef(true)
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
-  }, [])
+  // Rời màn giữa chừng là huỷ được đơn vừa tạo ở "Gói của tôi" trong lúc trừ xu
+  useHoldWhilePaying(isBuying)
   /** Đã điều hướng khỏi màn: không điều hướng lần nữa. */
   const leftRef = useRef(false)
   /** Lượt mua vừa lỗi — hook đã toast, không toast lại khi gói mẫu tải lại lỗi. */
@@ -90,7 +92,8 @@ export default function ServicePackageBuyScreen() {
   const errorCode = isError ? extractStatusCode(error) : null
   useEffect(() => {
     if (!errorCode || !TEMPLATE_GONE_CODES.includes(errorCode)) return
-    if (leftRef.current) return
+    // Đang mua thì màn bị giữ lại: đợi xong mới rời được
+    if (isBuying || leftRef.current) return
     leftRef.current = true
     if (!buyFailedRef.current) showErrorToast(errorCode)
     // Chỉ làm mới danh sách: làm mới cả nhóm sẽ tải lại chính gói đã mất
@@ -98,26 +101,29 @@ export default function ServicePackageBuyScreen() {
       queryKey: [QUERYKEY.servicePackages, 'forSale'],
     })
     router.back()
-  }, [errorCode, queryClient])
+  }, [errorCode, isBuying, queryClient])
 
   const purchase = useCallback(async () => {
     buyFailedRef.current = false
     const result = await buy(slug, method)
-    // Khách đã rời màn thì không kéo họ đi đâu nữa
-    if (!mountedRef.current || leftRef.current) return
     if (result.kind === 'needPhone') setPhoneOpen(true)
     else if (result.kind === 'failed') buyFailedRef.current = true
-    else {
-      leftRef.current = true
-      if (result.kind === 'paid') router.back()
-      else {
-        router.replace({
-          pathname: '/profile/service-package/order/[slug]',
-          params: { slug: result.orderSlug },
-        })
-      }
-    }
+    else setOutcome(result)
   }, [buy, slug, method])
+
+  // Rời màn sau khi đã mở khoá, và chỉ khi màn này ở trước (khách có thể đang
+  // mở màn khác từ thông báo)
+  const isFocused = useIsFocused()
+  useEffect(() => {
+    if (!outcome || isBuying || !isFocused || leftRef.current) return
+    leftRef.current = true
+    if ('orderSlug' in outcome) {
+      router.replace({
+        pathname: '/profile/service-package/order/[slug]',
+        params: { slug: outcome.orderSlug },
+      })
+    } else router.back()
+  }, [outcome, isBuying, isFocused])
 
   const handleBuy = useCallback(() => {
     if (method === 'point') setConfirmOpen(true)

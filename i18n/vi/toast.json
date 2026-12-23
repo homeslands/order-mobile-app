@@ -466,6 +466,7 @@
     "servicePackageBuy": {
       "unavailable": "Gói này không còn",
       "discontinued": "Gói này đã ngừng bán",
+      "paying": "Đang thanh toán, vui lòng chờ trong giây lát",
       "orderNotFound": "Không tìm thấy đơn mua gói",
       "orderNotPending": "Đơn mua gói không còn chờ thanh toán",
       "alreadyHasActive": "Bạn đang có gói còn hiệu lực",
