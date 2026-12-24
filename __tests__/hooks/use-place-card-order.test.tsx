@@ -1,6 +1,6 @@
 // Đặt đơn thẻ (spec 5.4): tạo đơn → tạo luôn mã QR → mở màn thanh toán. Tạo
 // QR lỗi vẫn mở màn thanh toán (ở đó có nút tạo lại). Không đặt trùng khi
-// bấm hai lần.
+// bấm hai lần, kể cả lúc đang chuyển sang màn thanh toán.
 import { act, renderHook } from '@testing-library/react-native'
 
 import { usePlaceCardOrder } from '@/hooks/use-place-card-order'
@@ -10,6 +10,13 @@ const mockInitiate = jest.fn()
 jest.mock('@/hooks/use-card-order', () => ({
   useCreateCardOrder: () => ({ mutateAsync: mockCreate }),
   useInitiateCardOrderPayment: () => ({ mutateAsync: mockInitiate }),
+}))
+// Giữ callback focus để giả lập khách quay lại màn mua
+let mockFocus: () => void = () => {}
+jest.mock('@react-navigation/native', () => ({
+  useFocusEffect: (cb: () => void) => {
+    mockFocus = cb
+  },
 }))
 const mockPush = jest.fn()
 jest.mock('@/lib/navigation', () => ({
@@ -111,4 +118,47 @@ it('bấm hai lần khi đang đặt → chỉ một đơn', async () => {
     await first
   })
   expect(mockCreate).toHaveBeenCalledTimes(1)
+})
+
+it('đặt xong, đang chuyển màn: bấm nữa không ra đơn thứ hai; quay lại mới đặt tiếp được', async () => {
+  mockCreate.mockResolvedValue({ result: { slug: 'co4' } })
+  mockInitiate.mockResolvedValue({})
+  const { result } = setup()
+  await act(() => result.current.place(REQ))
+  expect(result.current.isPending).toBe(true)
+  await act(() => result.current.place(REQ))
+  expect(mockCreate).toHaveBeenCalledTimes(1)
+
+  act(() => mockFocus())
+  expect(result.current.isPending).toBe(false)
+  await act(() => result.current.place(REQ))
+  expect(mockCreate).toHaveBeenCalledTimes(2)
+})
+
+it('rời màn rồi quay lại khi đơn chưa tạo xong → vẫn khoá', async () => {
+  let resolve: (v: unknown) => void = () => {}
+  mockCreate.mockReturnValue(new Promise((r) => (resolve = r)))
+  mockInitiate.mockResolvedValue({})
+  const { result } = setup()
+  let first: Promise<void> = Promise.resolve()
+  act(() => {
+    first = result.current.place(REQ)
+  })
+  act(() => mockFocus())
+  expect(result.current.isPending).toBe(true)
+  act(() => void result.current.place(REQ))
+  await act(async () => {
+    resolve({ result: { slug: 'co5' } })
+    await first
+  })
+  expect(mockCreate).toHaveBeenCalledTimes(1)
+})
+
+it('đặt lỗi → mở khoá ngay để thử lại', async () => {
+  mockCreate.mockRejectedValue(new Error('net'))
+  const { result } = setup()
+  await act(() => result.current.place(REQ))
+  expect(result.current.isPending).toBe(false)
+  await act(() => result.current.place(REQ))
+  expect(mockCreate).toHaveBeenCalledTimes(2)
 })

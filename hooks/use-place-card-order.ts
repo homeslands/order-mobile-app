@@ -1,12 +1,14 @@
 /**
  * Đặt đơn thẻ (spec 5.4): tạo đơn → tạo luôn mã QR chuyển khoản → mở màn
  * thanh toán có sẵn QR. Tạo QR lỗi vẫn mở màn thanh toán — ở đó có nút tạo
- * lại. Chặn đặt trùng khi khách bấm liên tiếp.
+ * lại. Chặn đặt trùng khi khách bấm liên tiếp: đặt xong vẫn khoá trong lúc
+ * chuyển màn, tới khi khách quay lại màn mua mới mở.
  *
  * Lỗi tạo đơn: 158806 (loại đơn bị khoá) → báo + `onTypeLocked` (màn tải lại
  * cờ); 159707 (vượt số dư tối đa) → `onExceedMax` để màn báo tại chỗ; mã
  * khác → toast theo mã; không có mã → lỗi chung.
  */
+import { useFocusEffect } from '@react-navigation/native'
 import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -44,6 +46,20 @@ export function usePlaceCardOrder({
   // Ref chặn ngay trong cùng khung hình — state cập nhật trễ một lượt render
   const busy = useRef(false)
   const [isPending, setPending] = useState(false)
+  /** Đã đặt xong và mở màn thanh toán: giữ khoá tới khi quay lại. */
+  const placed = useRef(false)
+
+  const release = useCallback(() => {
+    placed.current = false
+    busy.current = false
+    setPending(false)
+  }, [])
+  useFocusEffect(
+    useCallback(() => {
+      // Quay lại khi đơn còn đang tạo thì vẫn khoá
+      if (placed.current) release()
+    }, [release]),
+  )
 
   const place = useCallback(
     async (req: ICardOrderRequest) => {
@@ -70,6 +86,7 @@ export function usePlaceCardOrder({
             typeof navigateNative.push
           >[0],
         )
+        placed.current = true
       } catch (error) {
         const code = errorCode(error)
         if (code === TYPE_LOCKED) {
@@ -83,11 +100,10 @@ export function usePlaceCardOrder({
           showErrorToastMessage(t('checkout.error.orderFailed'))
         }
       } finally {
-        busy.current = false
-        setPending(false)
+        if (!placed.current) release()
       }
     },
-    [createOrder, initiatePayment, onTypeLocked, onExceedMax, t],
+    [createOrder, initiatePayment, onTypeLocked, onExceedMax, release, t],
   )
 
   return { place, isPending }

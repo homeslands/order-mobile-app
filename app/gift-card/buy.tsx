@@ -6,7 +6,8 @@
  *   (coin-policy) — mệnh giá vượt trần mờ, bộ đếm dừng ở trần.
  * - Tặng xu: chọn cách tặng — Gửi vào ví người nhận (GIFT, danh sách người
  *   nhận) hoặc Gửi mã thẻ (BUY, số lượng). Đổi cách không xoá lựa chọn.
- * - "Tiếp tục" → sheet xác nhận → đặt đơn + tạo QR → màn thanh toán.
+ * - Nạp xu bấm là đặt; Tặng xu qua sheet xác nhận. Đặt đơn + tạo QR → màn
+ *   thanh toán.
  *
  * Lựa chọn sống trong màn, không lưu bản nháp (đã bỏ giỏ thẻ).
  */
