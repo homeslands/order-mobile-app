@@ -1,4 +1,5 @@
-// Mã lỗi gói (161201–161215, 1010040) phải có key toast ở cả vi và en.
+// Mã lỗi gói (161201–161215) và mã khoá tính năng (1010040) phải có key toast ở
+// cả vi và en.
 import en from '@/i18n/en/toast.json'
 import vi from '@/i18n/vi/toast.json'
 import { errorCodes } from '@/utils/toast'
@@ -23,5 +24,14 @@ describe('mã lỗi gói', () => {
     expect(key).toBeTruthy()
     expect(typeof resolve(vi, key)).toBe('string')
     expect(typeof resolve(en, key)).toBe('string')
+  })
+
+  // BE trả 1010040 cho mọi tính năng bị khoá, kể cả tạo đơn thường / giao hàng
+  it('1010040 là lời chung, không nói về gói', () => {
+    expect(errorCodes[1010040]).toBe('toast.featureLocked')
+    expect(vi.toast.featureLocked).toBe('Tính năng đang tạm khoá')
+    expect(en.toast.featureLocked).toBe(
+      'This feature is temporarily unavailable',
+    )
   })
 })

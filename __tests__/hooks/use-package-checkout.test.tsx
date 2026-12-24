@@ -170,6 +170,23 @@ it('mã khác ⇒ toast theo bảng mã; không mã ⇒ toast lỗi chung', asyn
   expect(mockShowToast).toHaveBeenCalledWith('toast.requestFailed', 'error')
 })
 
+it('lỗi 1010040 ⇒ báo khoá dùng gói, không phải lời khoá chung', async () => {
+  mockInitiate.mockRejectedValue(beError(1010040))
+  const { result } = setup()
+
+  let ok: boolean | undefined
+  await act(async () => {
+    ok = await result.current.payWithPackage('o1')
+  })
+
+  expect(ok).toBe(false)
+  expect(mockShowToast).toHaveBeenCalledWith(
+    'toast.servicePackage.useLocked',
+    'error',
+  )
+  expect(mockShowErrorToast).not.toHaveBeenCalled()
+})
+
 it('gọi hai lần liền ⇒ initiate chỉ chạy một lần, cả hai nhận cùng kết quả', async () => {
   let resolve: (v: unknown) => void = () => {}
   mockInitiate.mockReturnValue(new Promise((r) => (resolve = r)))

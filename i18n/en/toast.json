@@ -255,6 +255,7 @@
     "reprintFailedOrderPrinterJobsPartialSuccess": "Successfully reprinted {{success}}/{{total}} orders!",
     "reprintFailedOrderPrinterJobsError": "Reprint failed",
     "requestFailed": "Request failed",
+    "featureLocked": "This feature is temporarily unavailable",
     "requestOrderItemGreaterOrderItemQuantity": "Requested quantity exceeds order quantity",
     "requestQuantityExcessCurrentQuantity": "Requested quantity exceeds available quantity",
     "requestQuantityMustOtherInfinity": "Request quantity must be other than infinity",

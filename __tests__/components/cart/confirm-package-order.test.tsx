@@ -318,7 +318,7 @@ it.each([
   },
 )
 
-it('cờ dùng gói khoá ⇒ không tạo đơn, toast 1010040, ẩn dòng "Trả bằng gói"', async () => {
+it('cờ dùng gói khoá ⇒ không tạo đơn, báo khoá dùng gói, ẩn dòng "Trả bằng gói"', async () => {
   packageCart()
   mockUseLocked = true
   renderSheet()

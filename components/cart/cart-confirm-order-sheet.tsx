@@ -117,7 +117,7 @@ export const ConfirmOrderSheet = memo(function ConfirmOrderSheet({
     const isPackageCart = !!order.servicePackageSlug
     // Cờ SERVICE_PACKAGE/USE khoá ⇒ không tạo đơn (BE sẽ từ chối trả 1010040)
     if (isPackageCart && useLocked) {
-      showErrorToast(1010040)
+      showToast('toast.servicePackage.useLocked', 'error')
       return
     }
     if (isPackageCart && !cartPkg) {

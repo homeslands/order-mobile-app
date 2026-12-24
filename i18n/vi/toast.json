@@ -255,6 +255,7 @@
     "reprintFailedOrderPrinterJobsPartialSuccess": "Đã in lại thành công {{success}}/{{total}} đơn hàng!",
     "reprintFailedOrderPrinterJobsError": "In lại thất bại",
     "requestFailed": "Yêu cầu thất bại",
+    "featureLocked": "Tính năng đang tạm khoá",
     "requestOrderItemGreaterOrderItemQuantity": "Số lượng yêu cầu lớn hơn số lượng đơn hàng",
     "requestQuantityExcessCurrentQuantity": "Số lượng yêu cầu vượt quá số lượng hiện có",
     "requestQuantityMustOtherInfinity": "Số lượng yêu cầu phải khác vô cực",

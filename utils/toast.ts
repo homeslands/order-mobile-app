@@ -324,6 +324,8 @@ export const errorCodes: { [key: number]: string } = {
   159704: 'toast.policyValueMustBeInteger',
   158006: 'toast.cardPointAlreadyExists',
   158007: 'toast.cardTitleAlreadyExists',
+  // Mọi tính năng bị khoá (đơn thường, giao hàng, gói); luồng gói tự có lời riêng
+  1010040: 'toast.featureLocked',
   // Gói (service package): gói không có hoặc của khách khác
   161210: 'toast.servicePackageNotFound',
   161201: 'toast.servicePackage.noActivePackage',
@@ -340,7 +342,6 @@ export const errorCodes: { [key: number]: string } = {
   161213: 'toast.servicePackage.exceedsDrinksLeft',
   161214: 'toast.servicePackage.orderTypeNotAllowed',
   161215: 'toast.servicePackage.notOrderOwner',
-  1010040: 'toast.servicePackage.useLocked',
   161001: 'toast.servicePackageBuy.unavailable',
   161007: 'toast.servicePackageBuy.discontinued',
   161101: 'toast.servicePackageBuy.orderNotFound',

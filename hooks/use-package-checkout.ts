@@ -15,6 +15,8 @@ import {
 import { showErrorToast, showToast } from '@/utils/toast'
 
 const DAILY_LIMIT_CODE = 161204
+/** Mã khoá chung của BE; ở luồng này là cờ SERVICE_PACKAGE/USE. */
+const FEATURE_LOCKED_CODE = 1010040
 
 /**
  * Trả đơn bằng gói (không QR): initiate `service-package`. Thành công ⇒ làm
@@ -90,6 +92,8 @@ export function usePackageCheckout() {
               }),
               'error',
             )
+          } else if (code === FEATURE_LOCKED_CODE) {
+            showToast('toast.servicePackage.useLocked', 'error')
           } else if (code) {
             showErrorToast(code)
           } else {

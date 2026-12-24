@@ -16,8 +16,8 @@ export const isPackagePaymentReceived = (
 ): boolean => order?.payment?.statusCode === paymentStatus.COMPLETED
 
 /**
- * Báo lỗi của luồng mua gói. 1010040 ở đây là cờ SALE (lời chung của mã này
- * nói về DÙNG gói) ⇒ lời riêng, và tải lại cờ để nút mua tự ẩn.
+ * Báo lỗi của luồng mua gói. 1010040 (mã khoá chung) ở đây là cờ SALE
+ * ⇒ lời riêng, và tải lại cờ để nút mua tự ẩn.
  */
 export function toastPackageBuyError(
   error: unknown,

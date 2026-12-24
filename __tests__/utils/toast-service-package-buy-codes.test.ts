@@ -46,8 +46,6 @@ describe('mã lỗi mua gói', () => {
     )
     expect(en.toast.servicePackageBuy.unconfirmed).toBeTruthy()
     expect(en.toast.servicePackageBuy.saleLocked).toBeTruthy()
-    // Mã 1010040 toàn cục vẫn là lời của luồng DÙNG gói
-    expect(errorCodes[1010040]).toBe('toast.servicePackage.useLocked')
   })
 
   it('158205 vẫn là toast.insufficientBalance', () => {
