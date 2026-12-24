@@ -314,7 +314,8 @@ function SliderRelatedProducts({
       isNewProduct: undefined,
       isTopSell: undefined,
     }))
-    router.navigate(TAB_ROUTES.MENU)
+    // Màn món nằm ở root stack: navigate sẽ dựng thêm một bộ tab
+    router.dismissTo(TAB_ROUTES.MENU)
   }, [catalog, setMenuFilter, router])
 
   const handleItemPress = useCallback((slug: string) => {
