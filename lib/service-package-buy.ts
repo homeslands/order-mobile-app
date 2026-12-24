@@ -4,9 +4,10 @@ import { cancelMyServicePackageOrder, getMyServicePackageOrder } from '@/api'
 import { paymentStatus, QUERYKEY, SystemLockFeatureGroup } from '@/constants'
 import i18n from '@/i18n'
 import { extractStatusCode } from '@/lib/global-error-gate'
+import { qrErrorText } from '@/lib/qr-error'
 import { ServicePackageOrderStatus } from '@/types'
 import type { IServicePackageOrder } from '@/types'
-import { errorCodes, showErrorToast, showToast } from '@/utils/toast'
+import { showErrorToast, showToast } from '@/utils/toast'
 
 const ERR_FEATURE_LOCKED = 1010040
 
@@ -50,27 +51,13 @@ export const livePackageQr = (
  * rỗng đó nên tạo lại cũng vô ích ⇒ mời trả xu hoặc huỷ đơn mua lại.
  */
 export function packageQrErrorText(error: unknown): string {
-  const text = (key: string, code?: number) =>
-    i18n.t(key, { ns: 'toast', code })
-  if (error === null) return text('toast.servicePackageBuy.qrNoImage')
-  const { response, code: networkCode } = error as {
-    response?: { status?: number }
-    code?: string
+  if (error === null) {
+    return i18n.t('toast.servicePackageBuy.qrNoImage', { ns: 'toast' })
   }
-  // Máy chủ trung gian (502, 504…) trả trang HTML, không có mã trong nội dung
-  const code = extractStatusCode(error) ?? response?.status
-  if (code === ERR_FEATURE_LOCKED) {
-    return text('toast.servicePackageBuy.saleLocked')
+  if (extractStatusCode(error) === ERR_FEATURE_LOCKED) {
+    return i18n.t('toast.servicePackageBuy.saleLocked', { ns: 'toast' })
   }
-  if (!code) {
-    return text(
-      networkCode === 'ECONNABORTED' || networkCode === 'ETIMEDOUT'
-        ? 'toast.servicePackageBuy.qrTimeout'
-        : 'toast.servicePackageBuy.qrOffline',
-    )
-  }
-  const reason = text(errorCodes[code] ?? 'toast.initiateQrCodeFail')
-  return `${reason} ${text('toast.servicePackageBuy.errorCode', code)}`
+  return qrErrorText(error)
 }
 
 /** Báo lỗi tạo mã QR — không để rơi về "Yêu cầu thất bại". */

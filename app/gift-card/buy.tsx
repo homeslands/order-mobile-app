@@ -6,7 +6,8 @@
  *   (coin-policy) — mệnh giá vượt trần mờ, bộ đếm dừng ở trần.
  * - Tặng xu: chọn cách tặng — Gửi vào ví người nhận (GIFT, danh sách người
  *   nhận) hoặc Gửi mã thẻ (BUY, số lượng). Đổi cách không xoá lựa chọn.
- * - "Tiếp tục" → sheet xác nhận → đặt đơn + tạo QR → màn thanh toán.
+ * - Nạp xu bấm là đặt; Tặng xu qua sheet xác nhận. Đặt đơn + tạo QR → màn
+ *   thanh toán.
  *
  * Lựa chọn sống trong màn, không lưu bản nháp (đã bỏ giỏ thẻ).
  */
@@ -457,6 +458,13 @@ export default function GiftCardBuyScreen() {
         )}
       </ScrollView>
 
+      {/* Mua cho mình không qua sheet xác nhận — lưu ý phạm vi dùng thẻ hiện
+          ngay trên chân màn trước khi đặt */}
+      {intent === 'self' && (
+        <Text style={[s.disclaimer, { color: subColor }]}>
+          {t('checkout.disclaimer')}
+        </Text>
+      )}
       {!!inlineError && (
         <Text style={[s.inlineError, { color: dangerColor }]}>
           {inlineError}
@@ -467,7 +475,11 @@ export default function GiftCardBuyScreen() {
         summary={summaryText}
         disabled={!canContinue}
         loading={isPending}
-        onContinue={openConfirm}
+        // Mua cho mình: không có người nhận để soát lại, bấm là đặt. Tặng thẻ
+        // giữ sheet xác nhận — nhầm số người nhận thì thẻ nạp nhầm, không đổi
+        // được (đơn thẻ không có endpoint sửa)
+        onContinue={intent === 'self' ? handlePlace : openConfirm}
+        label={intent === 'self' ? t('buy.placeAndPay') : undefined}
         primaryColor={primaryColor}
       />
 
@@ -529,6 +541,13 @@ const s = StyleSheet.create({
   skeletonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   skeletonChip: { width: '30%', flexGrow: 1, height: 46, borderRadius: 12 },
   lockedNote: { fontSize: 14 },
+  disclaimer: {
+    fontSize: 12,
+    lineHeight: 17,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    textAlign: 'center',
+  },
   inlineError: {
     fontSize: 13,
     paddingHorizontal: 16,

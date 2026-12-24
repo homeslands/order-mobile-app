@@ -242,13 +242,15 @@ describe('Nạp xu (intent=self)', () => {
     )
   })
 
-  it('Tiếp tục → xác nhận → đặt đơn SELF', () => {
+  // Mua cho chính mình: không có người nhận để soát lại — bấm là đặt, không
+  // qua sheet xác nhận (tặng thẻ vẫn giữ sheet vì nhầm số người nhận là mất)
+  it('bấm nút chân màn → đặt đơn SELF ngay, không mở sheet xác nhận', () => {
     mockParams = { intent: 'self' }
     render(<BuyScreen />)
     pick('c200')
     fireEvent.press(screen.getByTestId('qty-inc'))
     fireEvent.press(screen.getByTestId('buy-continue'))
-    fireEvent.press(screen.getByTestId('confirm-place'))
+    expect(screen.queryByTestId('confirm-place')).toBeNull()
     expect(mockPlace).toHaveBeenCalledWith({
       customerSlug: 'u1',
       cardSlug: 'c200',
@@ -258,6 +260,17 @@ describe('Nạp xu (intent=self)', () => {
       cardVersion: 1,
       receipients: [],
     })
+  })
+
+  it('nút chân màn ghi "Đặt và lấy mã QR"; lưu ý phạm vi dùng thẻ hiện trên màn', () => {
+    mockParams = { intent: 'self' }
+    render(<BuyScreen />)
+    pick('c200')
+    expect(screen.getByText('Đặt và lấy mã QR')).toBeTruthy()
+    expect(screen.queryByText('Tiếp tục')).toBeNull()
+    expect(
+      screen.getByText(/Không áp dụng cho giao dịch ngoài hệ thống/),
+    ).toBeTruthy()
   })
 
   it('BE báo vượt trần: lỗi ngay trên chân màn', () => {
@@ -354,9 +367,11 @@ describe('Tặng xu (intent=gift)', () => {
 // Đặt xong (đã sang màn thanh toán) mà sheet xác nhận còn mở: quay lại bấm
 // lần nữa là ra đơn thứ hai
 it('đặt xong thì đóng sheet xác nhận', async () => {
-  mockParams = { intent: 'self' }
+  mockParams = { intent: 'gift' }
   render(<BuyScreen />)
   pick('c200')
+  fireEvent.press(screen.getByTestId('list-add'))
+  fireEvent.press(screen.getByTestId('sheet-add'))
   fireEvent.press(screen.getByTestId('buy-continue'))
   await act(async () => {
     fireEvent.press(screen.getByTestId('confirm-place'))

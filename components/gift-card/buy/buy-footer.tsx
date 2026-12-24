@@ -24,6 +24,8 @@ interface BuyFooterProps {
   loading: boolean
   onContinue: () => void
   primaryColor?: string
+  /** Chữ trên nút; mặc định "Tiếp tục". */
+  label?: string
 }
 
 export const BuyFooter = memo(function BuyFooter({
@@ -33,6 +35,7 @@ export const BuyFooter = memo(function BuyFooter({
   loading,
   onContinue,
   primaryColor,
+  label,
 }: BuyFooterProps) {
   const { t } = useTranslation('giftCard')
   const isDark = useColorScheme() === 'dark'
@@ -87,7 +90,7 @@ export const BuyFooter = memo(function BuyFooter({
           <ActivityIndicator color={colors.white.light} />
         ) : (
           <Text className="font-sans-bold" style={s.btnText}>
-            {t('buy.continue')}
+            {label ?? t('buy.continue')}
           </Text>
         )}
       </TouchableOpacity>

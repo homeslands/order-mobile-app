@@ -269,7 +269,7 @@
     "checkStatus": "Check status",
     "reorder": "Reorder",
     "generateQR": "Generate QR code",
-    "initiateError": "Unable to initiate payment. Please try again.",
+    "qrNoImage": "The bank did not return a QR code for this order. Please place a new order.",
     "notPaidYet": "Payment not received yet. If you have already transferred, please wait a few more minutes.",
     "downloadQR": "Save QR code",
     "qrLoadError": "Could not load QR\nTap to try again",

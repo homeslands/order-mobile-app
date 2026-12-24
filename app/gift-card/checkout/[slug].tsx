@@ -61,6 +61,7 @@ import {
   useGiftCardOrderPayment,
 } from '@/hooks/use-gift-card-order-payment'
 import { handleCardOrderExpiry } from '@/lib/gift-card-expiry'
+import { qrErrorText } from '@/lib/qr-error'
 import { useAnimatedCountdown } from '@/hooks/use-animated-countdown'
 import { useCancelCardOrder } from '@/hooks/use-card-order'
 import { usePrimaryColor } from '@/hooks/use-primary-color'
@@ -70,7 +71,6 @@ import {
   downloadAndSaveImage,
   formatCurrency,
   formatPoints,
-  showErrorToastMessage,
   showToast,
 } from '@/utils'
 import { Text } from '@/components/ui/text'
@@ -547,6 +547,10 @@ export default function GiftCardPaymentScreen() {
   const { mutate: cancelOrder } = useCancelCardOrder()
 
   const [qrCode, setQrCode] = useState<string | null>(null)
+  /** Lượt tạo mã gần nhất: BE báo thành công mà không có mã QR. */
+  const [gotNoImage, setGotNoImage] = useState(false)
+  /** Lý do lượt tạo mã gần nhất hỏng; hiện tại chỗ vì toast tự tắt. */
+  const [qrError, setQrError] = useState<string | null>(null)
   const [isExpired, setIsExpired] = useState(false)
 
   const [isRefreshing, setIsRefreshing] = useState(false)
@@ -587,6 +591,14 @@ export default function GiftCardPaymentScreen() {
 
   // UI-thread countdown — starts as soon as order loads, not waiting for QR
   const activeQR = qrCode ?? order?.payment?.qrCode ?? null
+  // Ngân hàng không trả ảnh QR thì BE vẫn lưu thanh toán rỗng và trả lại đúng
+  // nó ở các lần sau ⇒ tạo lại vô ích, mời đặt đơn mới
+  const noQrImage = !activeQR && (gotNoImage || !!order?.payment?.slug)
+  const qrMessage = activeQR
+    ? null
+    : noQrImage
+      ? t('payment.qrNoImage')
+      : qrError
   const secondsShared = useAnimatedCountdown({
     expiresAt: expiryTime,
     enabled: !!order && !isExpired,
@@ -683,6 +695,7 @@ export default function GiftCardPaymentScreen() {
 
   const handleInitiatePayment = useCallback(() => {
     if (!slug) return
+    setQrError(null)
     initiatePayment(
       {
         cardorderSlug: slug,
@@ -692,14 +705,17 @@ export default function GiftCardPaymentScreen() {
         onSuccess: (res) => {
           const code = res.result?.payment?.qrCode
           if (code) setQrCode(code)
+          else setGotNoImage(true)
           void refetch()
         },
-        onError: () => {
-          showErrorToastMessage(t('payment.initiateError'))
+        onError: (error) => {
+          setQrError(qrErrorText(error))
+          // Lỗi vẫn hỏi lại: đơn có thể đã có mã (hết giờ chờ ngân hàng)
+          void refetch()
         },
       },
     )
-  }, [slug, initiatePayment, refetch, t])
+  }, [slug, initiatePayment, refetch])
 
   // Colors
   const bg = isDark ? colors.background.dark : colors.background.light
@@ -894,6 +910,22 @@ export default function GiftCardPaymentScreen() {
                 },
               ]}
             >
+              {!!qrMessage && !isExpired && (
+                <Text
+                  testID="qr-error"
+                  accessibilityRole="alert"
+                  style={[
+                    s.qrError,
+                    {
+                      color: isDark
+                        ? colors.destructive.dark
+                        : colors.destructive.light,
+                    },
+                  ]}
+                >
+                  {qrMessage}
+                </Text>
+              )}
               {activeQR && !isExpired ? (
                 // Already showing QR — refetch button
                 <Pressable
@@ -917,8 +949,8 @@ export default function GiftCardPaymentScreen() {
                     </Text>
                   )}
                 </Pressable>
-              ) : isExpired ? (
-                // Expired — retry by going back to checkout
+              ) : isExpired || noQrImage ? (
+                // Hết hạn / đơn không có mã QR — quay lại để đặt đơn mới
                 <Pressable
                   onPress={() => navigateNative.back()}
                   style={[s.footerBtn, { backgroundColor: primaryColor }]}
@@ -1033,6 +1065,12 @@ const s = StyleSheet.create({
     paddingTop: 12,
     paddingHorizontal: 16,
     borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  qrError: {
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: 'center',
+    marginBottom: 10,
   },
   footerBtn: {
     height: 52,
