@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { colors } from '@/constants'
 import { useDeleteOrder } from '@/hooks'
+import { useAndroidBackDismiss } from '@/hooks/use-android-back-dismiss'
 import { navigateNative } from '@/lib/navigation'
 import type { IOrder } from '@/types'
 import { showToast } from '@/utils'
@@ -25,6 +26,9 @@ import { GlassSheetBackground } from '@/components/ui/glass-sheet-background'
 import { Text } from '@/components/ui/text'
 
 const SNAP_POINTS = ['38%']
+
+/** Đang xử lý: Back bị chặn nhưng không đóng sheet. */
+const ignoreBack = () => {}
 
 interface CancelOrderDialogProps {
   order: IOrder
@@ -41,6 +45,7 @@ function CancelOrderDialogComponent({
   const { t: tCommon } = useTranslation('common')
   const [visible, setVisible] = useState(false)
   const { mutate: deleteOrder, isPending: isDeleting } = useDeleteOrder()
+  useAndroidBackDismiss(isDeleting, ignoreBack)
   const queryClient = useQueryClient()
   const isDark = useColorScheme() === 'dark'
   const { bottom: bottomInset } = useSafeAreaInsets()

@@ -21,10 +21,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { PasswordInputField } from '@/components/input/password-input-field'
 import { colors } from '@/constants'
+import { useAndroidBackDismiss } from '@/hooks/use-android-back-dismiss'
 import { useDeleteAccount } from '@/hooks/use-auth'
 import { showErrorToast, showToast } from '@/utils'
 import { GlassSheetBackground } from '@/components/ui/glass-sheet-background'
 import { Text } from '@/components/ui/text'
+
+/** Đang xử lý: Back bị chặn nhưng không đóng sheet. */
+const ignoreBack = () => {}
 
 interface Props {
   visible: boolean
@@ -51,6 +55,7 @@ export const DeleteAccountSheet = memo(function DeleteAccountSheet({
     confirmText.trim().toUpperCase() === CONFIRM_PHRASE.toUpperCase()
 
   const { mutate: deleteAccount, isPending } = useDeleteAccount()
+  useAndroidBackDismiss(isPending, ignoreBack)
 
   useEffect(() => {
     if (visible) {

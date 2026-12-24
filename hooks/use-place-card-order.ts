@@ -82,7 +82,7 @@ export function usePlaceCardOrder({
           // Màn thanh toán tự hiện nút tạo lại QR khi đơn chưa có QR
         }
         navigateNative.push(
-          `/gift-card/checkout/${slug}` as Parameters<
+          `/gift-card/checkout/${slug}?from=buy` as Parameters<
             typeof navigateNative.push
           >[0],
         )

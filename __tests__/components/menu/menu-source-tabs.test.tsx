@@ -23,9 +23,9 @@ jest.mock('@/stores/order-flow.store', () => ({
   useOrderFlowStore: (sel: (s: unknown) => unknown) =>
     sel({ orderingData: mockOrdering }),
 }))
-const mockNavigate = jest.fn()
-jest.mock('@/lib/navigation', () => ({
-  navigateNative: { navigate: (h: string) => mockNavigate(h) },
+const mockDismissTo = jest.fn()
+jest.mock('expo-router', () => ({
+  router: { dismissTo: (h: string) => mockDismissTo(h) },
 }))
 jest.mock('@/hooks/use-primary-color', () => ({
   usePrimaryColor: () => '#F7A737',
@@ -118,8 +118,8 @@ it('MS6 một viên nền trượt chung, đúng ô đang chọn được báo s
   expect(screen.getAllByTestId('menu-source-thumb')).toHaveLength(1)
 })
 
-it('MS5 nút trên thẻ gói: chọn nguồn gói rồi sang tab Menu', () => {
+it('MS5 nút trên thẻ gói: chọn nguồn gói rồi về bộ tab sẵn có', () => {
   openPackageMenu()
   expect(useMenuSourceStore.getState().source).toBe('package')
-  expect(mockNavigate).toHaveBeenCalledWith('/(tabs)/menu')
+  expect(mockDismissTo).toHaveBeenCalledWith('/(tabs)/menu')
 })

@@ -261,6 +261,7 @@ export const GiftCardOrderDetailSheet = memo(function GiftCardOrderDetailSheet({
       VNPAY: t('paymentMethod.vnpay'),
       MOMO: t('paymentMethod.momo'),
       BANKING: t('paymentMethod.banking'),
+      'BANK-TRANSFER': t('payment.bankTransfer'),
     }),
     [t],
   )

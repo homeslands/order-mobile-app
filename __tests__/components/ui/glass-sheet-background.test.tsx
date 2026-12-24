@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react-native'
-import { StyleSheet } from 'react-native'
+import { BackHandler, Platform, StyleSheet } from 'react-native'
 
 import { GlassSheetBackground } from '@/components/ui/glass-sheet-background'
 
@@ -14,7 +14,33 @@ jest.mock('@/components/ui/glass-surface', () => ({
   },
 }))
 
+const mockClose = jest.fn()
+jest.mock('@gorhom/bottom-sheet', () => ({
+  useBottomSheet: () => ({ close: mockClose }),
+}))
+
 describe('GlassSheetBackground', () => {
+  it('Android: sheet đang mở thì Back đóng sheet, gỡ sheet thì thôi chặn', () => {
+    const osSpy = jest.replaceProperty(Platform, 'OS', 'android')
+    const remove = jest.fn()
+    const add = jest
+      .spyOn(BackHandler, 'addEventListener')
+      .mockReturnValue({ remove })
+    const { unmount } = render(
+      <GlassSheetBackground
+        animatedIndex={{ value: 0 } as never}
+        animatedPosition={{ value: 0 } as never}
+      />,
+    )
+    expect(add).toHaveBeenCalledTimes(1)
+    expect(add.mock.calls[0]?.[1]()).toBe(true)
+    expect(mockClose).toHaveBeenCalledTimes(1)
+    unmount()
+    expect(remove).toHaveBeenCalledTimes(1)
+    osSpy.restore()
+    add.mockRestore()
+  })
+
   it('nền đặc, không dùng kính, bo góc theo quy ước sheet của app', () => {
     render(
       <GlassSheetBackground

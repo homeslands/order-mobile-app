@@ -53,9 +53,9 @@ export const nativeStackScreenOptions: NativeStackNavigationOptions = {
   contentStyle: {
     backgroundColor: _isDark ? colors.background.dark : colors.background.light,
   },
-  // 'dark' = text đen, 'light' = text trắng.
-  // Dark mode cần 'light' để giờ/wifi/pin đọc được trên nền tối.
-  statusBarStyle: _isDark ? 'light' : 'dark',
+  // Không đặt statusBarStyle ở đây: giá trị đọc một lần lúc mở app, đổi sáng /
+  // tối giữa chừng là giờ / pin chìm vào nền. Bỏ trống thì màn lấy theo stack
+  // gốc (stack-with-master-transition.tsx), nơi đổi theo theme.
   statusBarTranslucent: true,
   // Bỏ gesture/shadow options tạm thời — tránh lỗi "expected boolean, had string" trên native bridge
   // gestureEnabled, fullScreenGestureEnabled, animationMatchesGesture, fullScreenGestureShadowEnabled

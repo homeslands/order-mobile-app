@@ -6,6 +6,7 @@
  * Tự đọc giỏ ở đây (không qua màn Menu) để thêm / bớt món chỉ vẽ lại khối nhỏ
  * này, không vẽ lại cả danh sách.
  */
+import { router } from 'expo-router'
 import { memo, useCallback, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -28,7 +29,6 @@ import { colors, SPRING_CONFIGS } from '@/constants'
 import { TAB_ROUTES } from '@/constants/navigation.config'
 import { usePrimaryColor } from '@/hooks/use-primary-color'
 import { useServicePackageUse } from '@/hooks/use-service-package-use'
-import { navigateNative } from '@/lib/navigation'
 import { useMenuSourceStore } from '@/stores/menu-source.store'
 import { useOrderFlowStore } from '@/stores/order-flow.store'
 import { lastUsableDay } from '@/utils/service-package'
@@ -36,10 +36,13 @@ import { countCups } from '@/utils/service-package-order'
 
 const TRACK_PAD = 3
 
-/** Mở tab Menu ở nguồn "Gói của tôi" (nút trên thẻ gói). */
+/**
+ * Mở tab Menu ở nguồn "Gói của tôi" (nút trên thẻ gói). Các màn gói nằm ở root
+ * stack ⇒ dismissTo: navigate từ đó dựng thêm một bộ tab chồng lên bộ cũ.
+ */
 export function openPackageMenu() {
   useMenuSourceStore.getState().setSource('package')
-  navigateNative.navigate(TAB_ROUTES.MENU)
+  router.dismissTo(TAB_ROUTES.MENU)
 }
 
 export const MenuSourceTabs = memo(function MenuSourceTabs() {

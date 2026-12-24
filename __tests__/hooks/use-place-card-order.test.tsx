@@ -64,7 +64,7 @@ it('tạo đơn + tạo QR → mở màn thanh toán của đơn', async () => {
     cardorderSlug: 'co1',
     paymentMethod: 'bank-transfer',
   })
-  expect(mockPush).toHaveBeenCalledWith('/gift-card/checkout/co1')
+  expect(mockPush).toHaveBeenCalledWith('/gift-card/checkout/co1?from=buy')
 })
 
 it('tạo QR lỗi vẫn mở màn thanh toán', async () => {
@@ -72,7 +72,7 @@ it('tạo QR lỗi vẫn mở màn thanh toán', async () => {
   mockInitiate.mockRejectedValue(new Error('qr'))
   const { result } = setup()
   await act(() => result.current.place(REQ))
-  expect(mockPush).toHaveBeenCalledWith('/gift-card/checkout/co2')
+  expect(mockPush).toHaveBeenCalledWith('/gift-card/checkout/co2?from=buy')
 })
 
 it('loại đơn bị khoá (158806): báo, gọi onTypeLocked, không mở màn', async () => {

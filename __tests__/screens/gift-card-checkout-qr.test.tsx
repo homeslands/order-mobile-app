@@ -8,6 +8,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import GiftCardPaymentScreen from '@/app/gift-card/checkout/[slug]'
 import i18n from '@/i18n'
 
+let mockFrom: string | undefined
 const mockInitiate = jest.fn()
 jest.mock('@/api', () => ({
   initiateCardOrderPayment: (d: unknown) => mockInitiate(d),
@@ -38,7 +39,7 @@ jest.mock('@/hooks/use-primary-color', () => ({
   usePrimaryColor: () => 'orange',
 }))
 jest.mock('expo-router', () => ({
-  useLocalSearchParams: () => ({ slug: 'co1' }),
+  useLocalSearchParams: () => ({ slug: 'co1', from: mockFrom }),
   useRouter: () => ({}),
 }))
 jest.mock('@react-navigation/native', () => ({ useFocusEffect: () => {} }))
@@ -64,8 +65,12 @@ jest.mock('@/components/navigation/floating-header', () => ({
 jest.mock('@/components/layout', () => ({ ScreenContainer: () => null }))
 jest.mock('@/components/ui', () => ({ Skeleton: () => null }))
 const mockBack = jest.fn()
+const mockReplace = jest.fn()
 jest.mock('@/lib/navigation', () => ({
-  navigateNative: { back: () => mockBack() },
+  navigateNative: {
+    back: () => mockBack(),
+    replace: (h: string) => mockReplace(h),
+  },
   scheduleTransitionTask: () => {},
 }))
 jest.mock('@/stores', () => ({ useNotificationStore: () => false }))
@@ -107,6 +112,7 @@ const pressGenerate = async () => {
 beforeEach(async () => {
   await i18n.changeLanguage('vi')
   jest.clearAllMocks()
+  mockFrom = 'buy'
   mockOrder = {
     slug: 'co1',
     paymentStatus: 'pending',
@@ -135,6 +141,19 @@ it('BE báo thành công nhưng không có mã QR ⇒ nói rõ, nút thành Đ�
   expect(screen.queryByText(GENERATE)).toBeNull()
   fireEvent.press(screen.getByText('Đặt hàng lại'))
   expect(mockBack).toHaveBeenCalled()
+})
+
+it.each([
+  ['SELF', '/gift-card/buy?intent=self'],
+  ['GIFT', '/gift-card/buy?intent=gift'],
+  ['BUY', '/gift-card/buy?intent=gift&method=code'],
+])('mở từ danh sách đơn, đơn %s: Đặt hàng lại mở màn mua', (type, href) => {
+  mockFrom = undefined
+  mockOrder = { ...withPayment(null), type }
+  setup()
+  fireEvent.press(screen.getByText('Đặt hàng lại'))
+  expect(mockReplace).toHaveBeenCalledWith(href)
+  expect(mockBack).not.toHaveBeenCalled()
 })
 
 it('mở đơn đã có thanh toán rỗng ⇒ báo ngay, không chờ bấm', () => {
