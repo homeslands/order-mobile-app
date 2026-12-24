@@ -54,6 +54,7 @@ import {
   NotificationMessageCode,
   QUERYKEY,
 } from '@/constants'
+import { GiftCardType } from '@/constants/gift-card.constant'
 import { FOOTER_BOTTOM_EXTRA, STATIC_TOP_INSET } from '@/constants/status-bar'
 import { useInitiateCardOrderPayment } from '@/hooks/use-card-order'
 import {
@@ -536,7 +537,10 @@ const suc = StyleSheet.create({
 
 export default function GiftCardPaymentScreen() {
   const { t } = useTranslation('giftCard')
-  const { slug } = useLocalSearchParams<{ slug: string }>()
+  const { slug, from } = useLocalSearchParams<{
+    slug: string
+    from?: string
+  }>()
   const isDark = useColorScheme() === 'dark'
   const primaryColor = usePrimaryColor()
   const { bottom } = useSafeAreaInsets()
@@ -676,6 +680,25 @@ export default function GiftCardPaymentScreen() {
       )
     }
   }, [slug])
+
+  // Từ màn mua: quay lại để giữ lựa chọn cũ. Từ nơi khác (danh sách đơn, Trang
+  // chủ): không có màn mua ở dưới, mở màn mua đúng loại đơn.
+  const orderType = order?.type
+  const handleReorder = useCallback(() => {
+    if (from === 'buy') {
+      navigateNative.back()
+      return
+    }
+    const query =
+      orderType === GiftCardType.GIFT
+        ? 'intent=gift'
+        : orderType === GiftCardType.BUY
+          ? 'intent=gift&method=code'
+          : 'intent=self'
+    navigateNative.replace(
+      `/gift-card/buy?${query}` as Parameters<typeof navigateNative.replace>[0],
+    )
+  }, [from, orderType])
 
   const isCancelled = order?.paymentStatus === CardOrderStatus.CANCELLED
 
@@ -952,7 +975,7 @@ export default function GiftCardPaymentScreen() {
               ) : isExpired || noQrImage ? (
                 // Hết hạn / đơn không có mã QR — quay lại để đặt đơn mới
                 <Pressable
-                  onPress={() => navigateNative.back()}
+                  onPress={handleReorder}
                   style={[s.footerBtn, { backgroundColor: primaryColor }]}
                 >
                   <Text

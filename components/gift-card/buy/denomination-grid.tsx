@@ -201,5 +201,6 @@ const s = StyleSheet.create({
     paddingHorizontal: 6,
   },
   disabled: { opacity: 0.35 },
-  chipText: { fontSize: 15 },
+  // textAlign: Android thu chữ (adjustsFontSizeToFit) thì chữ dồn về bên trái
+  chipText: { fontSize: 15, textAlign: 'center' },
 })
