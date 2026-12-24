@@ -10,7 +10,8 @@ export interface ConfirmationDialogProps {
   description?: string
   content?: React.ReactNode
   confirmLabel: string
-  cancelLabel: string
+  /** Bỏ trống ⇒ hộp chỉ có một nút (báo tin, không hỏi). */
+  cancelLabel?: string
   onConfirm: () => void
   variant?: 'destructive' | 'default'
   icon?: React.ReactNode
@@ -83,9 +84,11 @@ export function ConfirmationDialog({
         {content && <View className="mt-4">{content}</View>}
 
         <Dialog.Footer className={`flex flex-row gap-2 ${buttonAlignment}`}>
-          <Button variant="outline" onPress={handleCancel}>
-            {cancelLabel}
-          </Button>
+          {cancelLabel && (
+            <Button variant="outline" onPress={handleCancel}>
+              {cancelLabel}
+            </Button>
+          )}
           <Button
             variant={variant === 'destructive' ? 'destructive' : 'default'}
             onPress={handleConfirm}

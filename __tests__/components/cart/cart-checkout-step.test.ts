@@ -101,6 +101,8 @@ it('CS9 danh sách giỏ chừa đáy theo chiều cao đo được của thanh 
 it('CS10 nút đặt hàng: khoá khi đang kiểm, nhãn lấy theo thứ còn thiếu', () => {
   const footer = source('components/cart/cart-footer.tsx')
   expect(footer).toMatch(/getCartCheckoutStep\(/)
-  expect(footer).toMatch(/disabled=\{isChecking\}/)
+  // Khoá khi đang kiểm (và khi giỏ gói bị khoá cờ dùng gói)
+  expect(footer).toMatch(/checkoutDisabled = isChecking \|\|/)
+  expect(footer).toMatch(/disabled=\{checkoutDisabled\}/)
   expect(footer).toMatch(/t\(checkoutStep\.labelKey\)/)
 })

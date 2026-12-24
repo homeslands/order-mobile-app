@@ -5,7 +5,9 @@
  *    auth, đóng sheet, chặn chạm trùng đều nằm trong hook) và Nạp xu (màn
  *    mua theo ý định — Trang chủ gộp ví, tab Thẻ quà sẽ bỏ). Nhãn QR dùng
  *    đúng chữ của sheet chọn QR ở Profile — một chức năng không mang hai tên.
- * 2. Mục "Tiện ích" năm ô: Đặt món, Tặng xu, Nhập mã, Lịch sử đơn, Liên hệ.
+ * 2. Mục "Tiện ích" bảy ô, bốn ô mỗi hàng (thẳng cột với tấm QR): Đặt món, Mua
+ *    gói, Gói của tôi, Tặng xu, Nhập mã, Lịch sử đơn, Liên hệ. Gói của tôi
+ *    dùng đúng tên ở trang Tài khoản.
  *
  * Icon vẽ riêng (home-icons.tsx), hiện một màu chữ (foreground) — xem `tone`.
  *
@@ -42,6 +44,7 @@ import { navigateNative } from '@/lib/navigation'
 import { showToast } from '@/utils/toast'
 
 import {
+  BuyPackageIcon,
   CoinPaymentIcon,
   GiftCardIcon,
   HotlineIcon,
@@ -50,6 +53,7 @@ import {
   OrderIcon,
   RedeemGiftIcon,
   ScanPayIcon,
+  ServicePackageIcon,
   TopUpCoinIcon,
   type HomeIconProps,
 } from './home-icons'
@@ -114,7 +118,7 @@ const UtilityItem = memo(function UtilityItem({
 }) {
   const { key, label, Icon, onPress } = action
   return (
-    <NativeGesturePressable onPress={onPress} className="flex-1">
+    <NativeGesturePressable onPress={onPress} className="w-1/4">
       <View
         testID={`home-action-${key}`}
         accessible
@@ -182,6 +186,16 @@ export const HomeActionGrid = memo(function HomeActionGrid({
     )
     navigateNative.push('/profile/history')
   }, [])
+  const openServicePackages = useCallback(() => {
+    navigateNative.push(
+      hasUsableSession() ? '/profile/service-packages' : '/auth/login',
+    )
+  }, [])
+  const openPackageShop = useCallback(() => {
+    navigateNative.push(
+      hasUsableSession() ? '/profile/service-package/buy' : '/auth/login',
+    )
+  }, [])
   const openMenu = useCallback(() => {
     navigateNative.navigate('/(tabs)/menu')
   }, [])
@@ -234,6 +248,18 @@ export const HomeActionGrid = memo(function HomeActionGrid({
         onPress: openMenu,
       },
       {
+        key: 'buyPackage',
+        label: tProfile('profile.servicePackage.buy.detailTitle'),
+        Icon: BuyPackageIcon,
+        onPress: openPackageShop,
+      },
+      {
+        key: 'servicePackage',
+        label: tProfile('profile.servicePackage.title'),
+        Icon: ServicePackageIcon,
+        onPress: openServicePackages,
+      },
+      {
         key: 'gift',
         label: tGift('wallet.gift'),
         Icon: GiftCardIcon,
@@ -265,8 +291,11 @@ export const HomeActionGrid = memo(function HomeActionGrid({
     return list
   }, [
     t,
+    tProfile,
     tGift,
     openMenu,
+    openPackageShop,
+    openServicePackages,
     openGift,
     openGiftCardRedeem,
     openOrderHistory,
@@ -316,7 +345,11 @@ export const HomeActionGrid = memo(function HomeActionGrid({
       >
         {t('utilities')}
       </Text>
-      <View testID="home-utilities" className="flex-row px-2">
+      <View
+        testID="home-utilities"
+        className="flex-row flex-wrap px-2"
+        style={{ rowGap: 16 }}
+      >
         {utilities.map((a) => (
           <UtilityItem
             key={a.key}

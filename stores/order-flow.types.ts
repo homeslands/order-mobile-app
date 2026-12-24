@@ -30,6 +30,9 @@ export enum OrderFlowStep {
 
 // ─── Data Interfaces ─────────────────────────────────────────────────────────
 
+/** Một giỏ chỉ một loại: toàn món thường, hoặc toàn món trong gói. */
+export type CartKind = 'regular' | 'package'
+
 export interface IOrderingData {
   id: string
   slug: string
@@ -55,6 +58,8 @@ export interface IOrderingData {
   deliveryLat?: number
   deliveryLng?: number
   deliveryPlaceId?: string
+  // Đơn trả bằng gói: slug gói của khách
+  servicePackageSlug?: string
 }
 
 // ─── Store Interface ──────────────────────────────────────────────────────────
@@ -74,6 +79,8 @@ export interface IOrderFlowStore {
 
   setCurrentStep: (step: OrderFlowStep) => void
   initializeOrdering: () => void
+  /** Giỏ mới cho một loại: xoá món, về tại bàn, đặt / gỡ slug gói. */
+  startCartKind: (kind: CartKind, packageSlug?: string) => void
   setOrderingData: (data: IOrderingData) => void
 
   // Items

@@ -2,7 +2,7 @@ import i18n from '@/i18n'
 import { showToastInternal } from '@/providers/toast-provider'
 
 // Map error codes from JSON to corresponding toast messages
-const errorCodes: { [key: number]: string } = {
+export const errorCodes: { [key: number]: string } = {
   409: 'toast.conflict',
   1: 'toast.invalidQuery',
   429: 'toast.tooManyRequests',
@@ -229,6 +229,7 @@ const errorCodes: { [key: number]: string } = {
   155004: 'toast.onlyUpdateChefOrderItemStatusWhenChefOrderStatusIsAccepted',
   103010: 'toast.acbConnectorConfigCreationFailed',
   103011: 'toast.acbConnectorConfigUpdateFailed',
+  103012: 'toast.cancelQrCodeFail',
   105005: 'toast.errorWhenUpdateBranch',
   105006: 'toast.errorWhenCreateBranch',
   113004: 'toast.menuItemIsLocked',
@@ -323,6 +324,32 @@ const errorCodes: { [key: number]: string } = {
   159704: 'toast.policyValueMustBeInteger',
   158006: 'toast.cardPointAlreadyExists',
   158007: 'toast.cardTitleAlreadyExists',
+  // Mọi tính năng bị khoá (đơn thường, giao hàng, gói); luồng gói tự có lời riêng
+  1010040: 'toast.featureLocked',
+  // Gói (service package): gói không có hoặc của khách khác
+  161210: 'toast.servicePackageNotFound',
+  161201: 'toast.servicePackage.noActivePackage',
+  161202: 'toast.servicePackage.expired',
+  161203: 'toast.servicePackage.outOfQuantity',
+  161204: 'toast.servicePackage.dailyLimitReached',
+  161205: 'toast.servicePackage.emptyOrder',
+  161206: 'toast.servicePackage.itemNotInPackage',
+  161207: 'toast.servicePackage.orderHasVoucher',
+  161208: 'toast.servicePackage.orderUsesPoints',
+  161209: 'toast.servicePackage.orderAlreadyPaid',
+  161211: 'toast.servicePackage.orderHasDeliveryFee',
+  161212: 'toast.servicePackage.orderCannotChange',
+  161213: 'toast.servicePackage.exceedsDrinksLeft',
+  161214: 'toast.servicePackage.orderTypeNotAllowed',
+  161215: 'toast.servicePackage.notOrderOwner',
+  161001: 'toast.servicePackageBuy.unavailable',
+  161007: 'toast.servicePackageBuy.discontinued',
+  161101: 'toast.servicePackageBuy.orderNotFound',
+  161102: 'toast.servicePackageBuy.orderNotPending',
+  161103: 'toast.servicePackageBuy.alreadyHasActive',
+  161104: 'toast.servicePackageBuy.phoneRequired',
+  161105: 'toast.servicePackageBuy.methodNotAllowed',
+  161106: 'toast.servicePackageBuy.hasPendingOrder',
 }
 
 /**

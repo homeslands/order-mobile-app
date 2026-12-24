@@ -563,6 +563,7 @@ function OrderHistoryPage() {
       },
       itemCount: (n: number) => t('menu.catalogItemCount', { count: n }),
       total: t('order.totalPayment'),
+      servicePackage: t('paymentMethod.servicePackage'),
       formatPrice: formatCurrency,
     }),
     [t, tProfile],

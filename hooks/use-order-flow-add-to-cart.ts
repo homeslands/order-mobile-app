@@ -7,6 +7,7 @@ import dayjs from 'dayjs'
 
 import i18n from '@/i18n'
 import { OrderFlowStep } from '@/constants'
+import { addWithCartKind } from '@/lib/cart-kind-guard'
 import { scheduleStoreUpdate } from '@/lib/navigation'
 import { useOrderFlowStore, useUserStore } from '@/stores'
 import type { IMenuItem, IOrderItem } from '@/types'
@@ -57,16 +58,22 @@ export function useOrderFlowAddToCart() {
       note: '',
     }
 
-    try {
-      scheduleStoreUpdate(() => addOrderingItem(orderItem))
-      showToast(
-        i18n.t('toast.addSuccess', {
-          ns: 'toast',
-          defaultValue: 'Đã thêm vào giỏ hàng',
-        }),
-      )
-    } catch {
-      // Silent fail
-    }
+    addWithCartKind({
+      kind: 'regular',
+      quantity: orderItem.quantity,
+      add: () => {
+        try {
+          scheduleStoreUpdate(() => addOrderingItem(orderItem))
+          showToast(
+            i18n.t('toast.addSuccess', {
+              ns: 'toast',
+              defaultValue: 'Đã thêm vào giỏ hàng',
+            }),
+          )
+        } catch {
+          // Silent fail
+        }
+      },
+    })
   }, [])
 }

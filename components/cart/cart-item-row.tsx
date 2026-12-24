@@ -84,6 +84,7 @@ export const CartItemRow = memo(
     onQuantityChange,
     onNoteChange,
     deletable = true,
+    packageCupsLeft,
   }: {
     item: CartDisplayItem
     primaryColor: string
@@ -97,6 +98,9 @@ export const CartItemRow = memo(
     onNoteChange?: (cartKey: string, note: string) => void
     /** false: không vuốt để xoá (vd. đơn đang sửa chỉ còn một món) */
     deletable?: boolean
+    /** Giỏ gói: số ly còn thêm được hôm nay (trừ ly đã có trong giỏ). Có giá
+     *  trị ⇒ hiện giá niêm yết gạch + nhãn "Gói", hết ly thì khoá nút +. */
+    packageCupsLeft?: number
   }) {
     const { t } = useTranslation('menu')
     // Đơn giá cuối (sau khuyến mãi / voucher) — cùng nguồn với thanh dưới
@@ -127,11 +131,18 @@ export const CartItemRow = memo(
       [item.cartKey, updateQuantity, setPendingQty],
     )
 
+    const isPackage = packageCupsLeft !== undefined
+    // Tính cả số đang chờ ghi (bấm + liên tục trong lúc debounce) để không vượt
+    // số ly còn lại hôm nay.
+    const atCupLimit =
+      isPackage && displayQty - item.quantity >= packageCupsLeft
+
     const handleIncrease = useCallback(() => {
+      if (atCupLimit) return
       const next = displayQty + 1
       setPendingQty(next, SKIP_LIST_LAYOUT)
       scheduleSync(next)
-    }, [displayQty, scheduleSync, setPendingQty])
+    }, [atCupLimit, displayQty, scheduleSync, setPendingQty])
 
     const handleDecrease = useCallback(() => {
       if (displayQty <= 1) return
@@ -250,11 +261,10 @@ export const CartItemRow = memo(
             ) : null}
 
             <View style={rowStyles.bottomRow}>
-              <View style={rowStyles.priceCol}>
-                <Text style={priceStyle}>
-                  {formatCurrencyNative(lineTotal)}
-                </Text>
-                {isDiscounted && (
+              {isPackage ? (
+                // Gói trả cả món: giá niêm yết gạch, nhãn "Gói" thay giá
+                <View style={rowStyles.priceCol}>
+                  <Text style={priceStyle}>{t('cart.packageLabel')}</Text>
                   <Text
                     style={[
                       rowStyles.originalPrice,
@@ -263,8 +273,24 @@ export const CartItemRow = memo(
                   >
                     {formatCurrencyNative(item.originalPrice * displayQty)}
                   </Text>
-                )}
-              </View>
+                </View>
+              ) : (
+                <View style={rowStyles.priceCol}>
+                  <Text style={priceStyle}>
+                    {formatCurrencyNative(lineTotal)}
+                  </Text>
+                  {isDiscounted && (
+                    <Text
+                      style={[
+                        rowStyles.originalPrice,
+                        themeStyles.origPriceColor,
+                      ]}
+                    >
+                      {formatCurrencyNative(item.originalPrice * displayQty)}
+                    </Text>
+                  )}
+                </View>
+              )}
 
               {/* Hai nút tròn riêng − / +, số ở giữa */}
               <View style={rowStyles.stepper}>
@@ -289,10 +315,16 @@ export const CartItemRow = memo(
                 </Text>
                 <Pressable
                   onPress={handleIncrease}
+                  disabled={atCupLimit}
                   hitSlop={6}
                   accessibilityRole="button"
                   accessibilityLabel={t('cart.increaseQty')}
-                  style={[rowStyles.stepBtn, themeStyles.qtyBtnBorder]}
+                  accessibilityState={{ disabled: atCupLimit }}
+                  style={[
+                    rowStyles.stepBtn,
+                    themeStyles.qtyBtnBorder,
+                    atCupLimit && rowStyles.stepBtnDisabled,
+                  ]}
                 >
                   <Plus size={18} color={themeStyles.stepperColor} />
                 </Pressable>
@@ -360,7 +392,8 @@ export const CartItemRow = memo(
     prev.finalPrice === next.finalPrice &&
     prev.onQuantityChange === next.onQuantityChange &&
     prev.onNoteChange === next.onNoteChange &&
-    prev.deletable === next.deletable,
+    prev.deletable === next.deletable &&
+    prev.packageCupsLeft === next.packageCupsLeft,
 )
 
 // Thẻ món cỡ lớn hơn (ảnh 88, chữ 16, nút 34, dòng ghi chú cao 36): ghi chú

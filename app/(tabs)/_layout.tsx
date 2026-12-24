@@ -21,6 +21,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Platform, View, useColorScheme } from 'react-native'
 
+import { CartKindConflictSheet } from '@/components/cart/cart-kind-conflict-sheet'
 import { CustomTabsNavigator } from '@/components/navigation/custom-tabs-navigator'
 import { OrderReadyPickupSheet } from '@/components/notification/order-ready-pickup-sheet'
 import { usePredictivePrefetch } from '@/hooks'
@@ -190,6 +191,7 @@ export default function TabsLayout() {
       )}
 
       <OrderReadyPickupSheet />
+      <CartKindConflictSheet />
       {/* <ProfileNudgePopup /> */}
     </View>
   )

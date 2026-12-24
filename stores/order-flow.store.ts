@@ -39,6 +39,7 @@ export type { IPaymentData } from './payment-flow.store'
 export type { IUpdatingData } from './update-order-flow.store'
 export {
   OrderFlowStep,
+  type CartKind,
   type IOrderFlowStore,
   type IOrderingData,
 } from './order-flow.types'
@@ -132,6 +133,21 @@ export const useOrderFlowStore = create<IOrderFlowStore>()(
           updatingData: null,
           lastModified: timestamp,
         })
+      },
+
+      startCartKind: (kind, packageSlug) => {
+        get().initializeOrdering()
+        const { orderingData } = get()
+        if (!orderingData) return
+        set({
+          orderItemsById: {},
+          orderingData: {
+            ...orderingData,
+            servicePackageSlug: kind === 'package' ? packageSlug : undefined,
+          },
+          lastModified: dayjs().valueOf(),
+        })
+        useCartDisplayStore.getState().resetAfterCartChange(0)
       },
 
       setOrderingData: (data: IOrderingData) => {

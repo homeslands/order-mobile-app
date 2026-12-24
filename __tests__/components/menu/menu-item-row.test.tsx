@@ -37,6 +37,7 @@ function renderRow(
     description: string
     isTopSell: boolean
     isNew: boolean
+    packageLabel: boolean
   }> = {},
 ) {
   render(
@@ -127,4 +128,17 @@ it('tên món căn trên, giá + nút + căn dưới', () => {
     screen.getByTestId('menu-row-content').props.style,
   )
   expect(content.justifyContent).toBe('space-between')
+})
+
+// Nguồn "Gói của tôi": món trong gói không hiện giá mà gắn nhãn "Trong gói".
+it('món trong gói: nhãn "Trong gói" thay cho giá', () => {
+  renderRow(true, jest.fn(), { packageLabel: true })
+  expect(screen.getByText('menu.inPackage')).toBeTruthy()
+  expect(screen.queryByText('45000đ')).toBeNull()
+})
+
+it('món thường: hiện giá, không có nhãn gói', () => {
+  renderRow(true)
+  expect(screen.getByText('45000đ')).toBeTruthy()
+  expect(screen.queryByText('menu.inPackage')).toBeNull()
 })

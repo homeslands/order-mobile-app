@@ -27,6 +27,7 @@ export const OrderOptionsCard = memo(function OrderOptionsCard({
   onOpenTable,
   onOpenDelivery,
   onOpenVoucher,
+  showVoucher = true,
 }: {
   isDark: boolean
   primaryColor: string
@@ -42,6 +43,8 @@ export const OrderOptionsCard = memo(function OrderOptionsCard({
   onOpenTable: () => void
   onOpenDelivery: () => void
   onOpenVoucher: () => void
+  /** false: ẩn dòng voucher (giỏ gói không dùng voucher) */
+  showVoucher?: boolean
 }) {
   const { t } = useTranslation('menu')
 
@@ -110,36 +113,38 @@ export const OrderOptionsCard = memo(function OrderOptionsCard({
 
         {pickupTime}
 
-        <Pressable
-          onPress={onOpenVoucher}
-          accessibilityRole="button"
-          style={[s.voucherRow, { borderTopColor: c.border }]}
-        >
-          <Ticket size={18} color={primaryColor} />
-          <Text style={[s.voucherLabel, { color: c.text }]}>
-            {t('menu.voucher', 'Mã giảm giá')}
-          </Text>
-          {voucherTitle ? (
-            <View style={s.voucherRight}>
-              <Text
-                style={[s.voucherName, { color: primaryColor }]}
-                numberOfLines={1}
-              >
-                {voucherTitle}
-              </Text>
-              {voucherDiscount > 0 && (
-                <Text style={[s.voucherDiscount, { color: primaryColor }]}>
-                  -{formatCurrencyNative(voucherDiscount)}
-                </Text>
-              )}
-            </View>
-          ) : (
-            <Text style={[s.voucherHint, { color: c.muted }]}>
-              {t('menu.selectVoucher')}
+        {showVoucher && (
+          <Pressable
+            onPress={onOpenVoucher}
+            accessibilityRole="button"
+            style={[s.voucherRow, { borderTopColor: c.border }]}
+          >
+            <Ticket size={18} color={primaryColor} />
+            <Text style={[s.voucherLabel, { color: c.text }]}>
+              {t('menu.voucher', 'Mã giảm giá')}
             </Text>
-          )}
-          <ChevronRight size={18} color={c.muted} />
-        </Pressable>
+            {voucherTitle ? (
+              <View style={s.voucherRight}>
+                <Text
+                  style={[s.voucherName, { color: primaryColor }]}
+                  numberOfLines={1}
+                >
+                  {voucherTitle}
+                </Text>
+                {voucherDiscount > 0 && (
+                  <Text style={[s.voucherDiscount, { color: primaryColor }]}>
+                    -{formatCurrencyNative(voucherDiscount)}
+                  </Text>
+                )}
+              </View>
+            ) : (
+              <Text style={[s.voucherHint, { color: c.muted }]}>
+                {t('menu.selectVoucher')}
+              </Text>
+            )}
+            <ChevronRight size={18} color={c.muted} />
+          </Pressable>
+        )}
       </View>
     </View>
   )

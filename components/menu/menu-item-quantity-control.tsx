@@ -10,6 +10,7 @@ import { View } from 'react-native'
 
 import { PressableWithFeedback } from '@/components/navigation'
 import { OrderFlowStep } from '@/constants'
+import { addWithCartKind } from '@/lib/cart-kind-guard'
 import { scheduleStoreUpdate } from '@/lib/navigation'
 import { HIT_SLOP_SMALL } from '@/lib/navigation/constants'
 import { useUserStore } from '@/stores'
@@ -130,12 +131,18 @@ const MenuItemQuantityControlWithStore = React.memo(
         return
       }
       const orderItem = buildOrderItem(item)
-      try {
-        scheduleStoreUpdate(() => addOrderingItem(orderItem))
-        showToast(tToast('toast.addSuccess', 'Đã thêm vào giỏ hàng'))
-      } catch {
-        // Silent fail
-      }
+      addWithCartKind({
+        kind: 'regular',
+        quantity: orderItem.quantity,
+        add: () => {
+          try {
+            scheduleStoreUpdate(() => addOrderingItem(orderItem))
+            showToast(tToast('toast.addSuccess', 'Đã thêm vào giỏ hàng'))
+          } catch {
+            // Silent fail
+          }
+        },
+      })
     }, [
       item,
       isHydrated,

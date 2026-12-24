@@ -9,6 +9,7 @@ import {
 import { useGetSystemFeatureFlagsByGroup } from '@/hooks'
 import { useOrderFlowStore, useUserStore } from '@/stores'
 import { OrderTypeEnum } from '@/types'
+import { PACKAGE_ORDER_TYPES } from '@/utils/service-package-order'
 
 export interface OrderTypeOption {
   label: string
@@ -18,6 +19,27 @@ export interface OrderTypeOption {
 export interface UseOrderTypeOptionsOptions {
   /** Khi false, không fetch feature flags — defer đến khi cần (B2). Trả về fallback AT_TABLE + TAKE_OUT. */
   enabled?: boolean
+}
+
+/**
+ * Giỏ gói chỉ tại bàn / mang đi: loại đơn khác (vd. giao hàng lưu từ trước)
+ * tự về tại bàn. Gắn ở nơi luôn hiện khi mở giỏ (CartOrderOptions) — sheet
+ * loại đơn chỉ dựng khi khách mở. Trả về giỏ có phải giỏ gói.
+ */
+export function usePackageCartOrderType(): boolean {
+  const isPackageCart = useOrderFlowStore(
+    (s) => !!s.orderingData?.servicePackageSlug,
+  )
+  const type = useOrderFlowStore((s) => s.orderingData?.type)
+  const setOrderingType = useOrderFlowStore((s) => s.setOrderingType)
+
+  useEffect(() => {
+    if (isPackageCart && type && !PACKAGE_ORDER_TYPES.includes(type)) {
+      setOrderingType(OrderTypeEnum.AT_TABLE)
+    }
+  }, [isPackageCart, type, setOrderingType])
+
+  return isPackageCart
 }
 
 export function useOrderTypeOptions(options?: UseOrderTypeOptionsOptions) {
@@ -31,6 +53,7 @@ export function useOrderTypeOptions(options?: UseOrderTypeOptionsOptions) {
   )
 
   const cartItems = getCartItems()
+  const isPackageCart = usePackageCartOrderType()
   // Check if user is logged in
   const isUserLoggedIn = useUserStore((s) => !!s.userInfo)
 
@@ -99,15 +122,27 @@ export function useOrderTypeOptions(options?: UseOrderTypeOptionsOptions) {
       }
     }
 
-    // Lọc bỏ các order type bị locked (isLocked = true)
+    // Lọc bỏ các order type bị locked (isLocked = true); giỏ gói chỉ tại bàn
+    // hoặc mang đi
     const availableTypes = allTypes.filter((type) => {
       const featureKey = orderTypeToFeatureMap[type.value]
       const isLocked = orderTypeLockStatus[featureKey] === true
+      if (
+        isPackageCart &&
+        !PACKAGE_ORDER_TYPES.includes(type.value as OrderTypeEnum)
+      )
+        return false
       return !isLocked
     })
 
     return availableTypes
-  }, [t, orderTypeLockStatus, isUserLoggedIn, relevantParentFeature?.children])
+  }, [
+    t,
+    orderTypeLockStatus,
+    isUserLoggedIn,
+    relevantParentFeature?.children,
+    isPackageCart,
+  ])
 
   const selectedType = useMemo(() => {
     if (cartItems?.type) {

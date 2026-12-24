@@ -18,13 +18,16 @@ import {
   FOOTER_BOTTOM_EXTRA,
   STATIC_BOTTOM_INSET,
 } from '@/constants/status-bar'
+import { useAutoPickTable } from '@/hooks/use-auto-pick-table'
 import { useCartValidation } from '@/hooks/use-cart-validation'
+import { useServicePackageUse } from '@/hooks/use-service-package-use'
 import { useSingleFlight } from '@/hooks/use-single-flight'
 import { useOrderFlowStore, useUserStore } from '@/stores'
 import {
   cartActions,
   useCartFinalTotal,
   useCartItemCount,
+  useCartPackageSlug,
   useCartTotal,
 } from '@/stores/cart.store'
 import { useOrderFlowCartFooterData } from '@/stores/selectors/order-flow.selectors'
@@ -90,11 +93,18 @@ export const CartFooter = memo(function CartFooter({
   onLayout?: (e: LayoutChangeEvent) => void
 }) {
   const { t } = useTranslation('menu')
+  const { t: tToast } = useTranslation('toast')
   const bottomInset = STATIC_BOTTOM_INSET
   const queryClient = useQueryClient()
   const hasUser = useUserStore((s) => !!s.userInfo)
   const total = useCartTotal()
   const itemCount = useCartItemCount()
+  // Giỏ gói: gói trả cả đơn (0đ); itemCount = tổng số lượng = số ly
+  const isPackageCart = !!useCartPackageSlug()
+  const { pkg, useLocked } = useServicePackageUse()
+  const packageCupsTotal = pkg?.remainingToday ?? 0
+  // Cờ dùng gói khoá ⇒ không hiện "Trả bằng gói", không cho đặt (BE từ chối)
+  const packageLocked = isPackageCart && useLocked
   const openSheet = useCartSheetStore((s) => s.open)
   const closeSheet = useCartSheetStore((s) => s.close)
   const sheet = useCartSheetStore((s) => s.sheet)
@@ -111,6 +121,8 @@ export const CartFooter = memo(function CartFooter({
     deliveryPhone,
   } = useOrderFlowCartFooterData()
   const branchSlug = useBranchStore((s) => s.branch?.slug ?? '')
+  // Tại bàn mà chưa có bàn: tự chọn bàn trống nhỏ nhất, khách đổi được
+  useAutoPickTable({ orderType, tableName, branchSlug })
 
   const { deliveryFee } = useCalculateDeliveryFee(
     parseKm(deliveryDistance) ?? 0,
@@ -233,6 +245,7 @@ export const CartFooter = memo(function CartFooter({
   // vì validate() trả null khi đang có lượt khác chạy).
   const { run: runCheckout, isRunning: isChecking } =
     useSingleFlight(prepareConfirm)
+  const checkoutDisabled = isChecking || packageLocked
   // Thiếu thông tin thì mở thẳng chỗ cần điền thay vì im lặng.
   const handleCheckoutPress = useCallback(() => {
     if (checkoutStep.sheet === 'table') return openTableSheet()
@@ -255,6 +268,9 @@ export const CartFooter = memo(function CartFooter({
         : colors.mutedForeground.light,
       mutedColor: { color: isDark ? colors.gray[400] : colors.gray[500] },
       mutedColorAlt: { color: isDark ? colors.gray[500] : colors.gray[400] },
+      overLimitColor: {
+        color: isDark ? colors.destructive.dark : colors.destructive.light,
+      },
       chevronColor: isDark ? colors.gray[500] : colors.gray[400],
       primaryColorStyle: { color: primaryColor },
       primaryBorderStyle: { borderColor: primaryColor },
@@ -282,33 +298,76 @@ export const CartFooter = memo(function CartFooter({
         <GlassSurface color={ft.containerBg} style={StyleSheet.absoluteFill} />
         {/* Total + checkout row */}
         <View style={footerStyles.bottomRow}>
-          <View style={footerStyles.totalCol}>
-            <Text style={[footerStyles.totalLabel, ft.mutedColor]}>
-              {t('order.total')} ({itemCount})
-            </Text>
-            <View style={footerStyles.totalRow}>
-              {itemsTotal < total && (
-                <Text style={[footerStyles.totalOriginal, ft.mutedColorAlt]}>
-                  {formatCurrencyNative(total)}
-                </Text>
-              )}
-              <Text style={[footerStyles.totalValue, ft.primaryColorStyle]}>
-                {formatCurrencyNative(finalTotal)}
+          {isPackageCart ? (
+            <View style={footerStyles.totalCol}>
+              <Text
+                style={[
+                  footerStyles.totalLabel,
+                  // Gói chưa tải ⇒ chưa biết vượt hay không, không tô cảnh báo
+                  pkg && itemCount > pkg.remainingToday
+                    ? ft.overLimitColor
+                    : ft.mutedColor,
+                ]}
+              >
+                {t('cart.packageCupsToday', {
+                  used: itemCount,
+                  total: packageCupsTotal,
+                })}
               </Text>
-              {orderType === 'delivery' && (deliveryFee ?? 0) > 0 && (
-                <Text style={[footerStyles.deliveryFeeNote, ft.mutedColor]}>
-                  (+{formatCurrencyNative(deliveryFee ?? 0)} ship)
+              {packageLocked ? (
+                <Text
+                  style={[footerStyles.packagePayLabel, ft.mutedColor]}
+                  numberOfLines={2}
+                >
+                  {tToast('toast.servicePackage.useLocked')}
                 </Text>
+              ) : (
+                <View style={footerStyles.totalRow}>
+                  <Text style={[footerStyles.packagePayLabel, ft.mutedColor]}>
+                    {t('cart.payByPackage')} ·
+                  </Text>
+                  <Text style={[footerStyles.totalValue, ft.primaryColorStyle]}>
+                    {formatCurrencyNative(0)}
+                  </Text>
+                </View>
               )}
             </View>
-          </View>
+          ) : (
+            <View style={footerStyles.totalCol}>
+              <Text style={[footerStyles.totalLabel, ft.mutedColor]}>
+                {t('order.total')} ({itemCount})
+              </Text>
+              <View style={footerStyles.totalRow}>
+                {itemsTotal < total && (
+                  <Text style={[footerStyles.totalOriginal, ft.mutedColorAlt]}>
+                    {formatCurrencyNative(total)}
+                  </Text>
+                )}
+                <Text style={[footerStyles.totalValue, ft.primaryColorStyle]}>
+                  {formatCurrencyNative(finalTotal)}
+                </Text>
+                {orderType === 'delivery' && (deliveryFee ?? 0) > 0 && (
+                  <Text style={[footerStyles.deliveryFeeNote, ft.mutedColor]}>
+                    (+{formatCurrencyNative(deliveryFee ?? 0)} ship)
+                  </Text>
+                )}
+              </View>
+            </View>
+          )}
           <Pressable
             onPress={handleCheckoutPress}
             onPressIn={prefetchOrderFlags}
-            disabled={isChecking}
+            disabled={checkoutDisabled}
             accessibilityRole="button"
-            accessibilityState={{ disabled: isChecking, busy: isChecking }}
-            style={[footerStyles.checkoutBtn, checkoutBtnBg]}
+            accessibilityState={{
+              disabled: checkoutDisabled,
+              busy: isChecking,
+            }}
+            style={[
+              footerStyles.checkoutBtn,
+              checkoutBtnBg,
+              packageLocked && footerStyles.checkoutBtnLocked,
+            ]}
           >
             {isChecking ? (
               <ActivityIndicator size="small" color={colors.white.light} />
@@ -410,6 +469,10 @@ const footerStyles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
   },
+  packagePayLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
   deliveryFeeNote: {
     fontSize: 10,
     marginTop: 1,
@@ -422,6 +485,9 @@ const footerStyles = StyleSheet.create({
     height: 48,
     borderRadius: 9999,
     paddingHorizontal: 20,
+  },
+  checkoutBtnLocked: {
+    opacity: 0.5,
   },
   checkoutText: {
     color: colors.white.light,

@@ -96,6 +96,13 @@ jest.mock('@/constants/navigation.config', () => ({
   TAB_ROUTES: { MENU: '/menu' },
 }))
 jest.mock('@/lib/navigation', () => ({ navigateNative: { push: () => {} } }))
+// Luật loại giỏ có test riêng (cart-kind-guard); ở đây giỏ trống ⇒ thêm thẳng.
+jest.mock('@/lib/cart-kind-guard', () => ({
+  addWithCartKind: ({ add }: { add: () => void }) => {
+    add()
+    return 'added'
+  },
+}))
 jest.mock('@/hooks/use-primary-color', () => ({
   usePrimaryColor: () => '#F7A737',
 }))

@@ -58,6 +58,7 @@ const labels = {
   },
   itemCount: (n: number) => `${n} món`,
   total: 'Tổng',
+  servicePackage: 'Trả bằng gói',
   formatPrice: (n: number) => `${n}đ`,
 }
 
@@ -148,4 +149,27 @@ it('OC6 bốn trạng thái, bốn màu nền khác nhau, không trùng màu gi�
     colors.destructive.light,
   ])
   expect(new Set(all).size).toBe(4)
+})
+
+const byPackage = { paymentMethod: 'service-package', statusCode: 'completed' }
+
+it('OC7 đơn đã trả bằng gói: 0đ + nhãn "Trả bằng gói", không hiện tổng BE ghi', () => {
+  renderCard(order({ subtotal: 15800, payment: byPackage } as Partial<IOrder>))
+  expect(screen.getByText('0đ')).toBeTruthy()
+  expect(screen.getByText('Trả bằng gói')).toBeTruthy()
+  expect(screen.queryByText('15800đ')).toBeNull()
+  expect(screen.queryByText('Tổng')).toBeNull()
+})
+
+it('OC8 đơn chờ có phương thức gói (lần trả hỏng) hiện như thường', () => {
+  renderCard(
+    order({
+      status: 'pending',
+      subtotal: 58000,
+      payment: { paymentMethod: 'service-package', statusCode: 'pending' },
+    } as Partial<IOrder>),
+  )
+  expect(screen.getByText('58000đ')).toBeTruthy()
+  expect(screen.getByText('Tổng')).toBeTruthy()
+  expect(screen.queryByText('Trả bằng gói')).toBeNull()
 })

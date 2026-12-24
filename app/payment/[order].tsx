@@ -48,7 +48,10 @@ import {
 import { CountdownBadge } from '@/components/order/countdown-badge'
 import { useCoinBalance } from '@/hooks/use-coin-balance'
 import { useLoyaltyPoints } from '@/hooks/use-loyalty-point'
+import { usePackageCheckout } from '@/hooks/use-package-checkout'
+import { useServicePackageUse } from '@/hooks/use-service-package-use'
 import { navigateNative } from '@/lib/navigation'
+import { getOrderHistoryStatus } from '@/lib/order-history-status'
 import { hexToRgba } from '@/lib/utils'
 import {
   getBankTransferState,
@@ -64,6 +67,10 @@ import {
   showErrorToastMessage,
   showToast,
 } from '@/utils'
+import {
+  getPackagePayBlocker,
+  isPackageInvoice,
+} from '@/utils/service-package-order'
 
 import LoyaltyPointsInput from './loyalty-points-input'
 import VoucherConflictBottomSheet from './voucher-conflict-bottom-sheet'
@@ -284,10 +291,12 @@ const PaymentMethodSection = React.memo(function PaymentMethodSection({
   qrCode,
   qrStale,
   coinBalance,
+  servicePackage,
 }: {
   order: NonNullable<ReturnType<typeof useOrderBySlug>['data']>['result']
   primaryColor: string
   isDark: boolean
+  /** null ⇒ radio tự lấy lựa chọn của nó / defaultValue; '' ⇒ không chọn gì. */
   selectedMethod: string | null
   onMethodChange: (method: PaymentMethod, transactionId?: string) => void
   onConflict: (blockedMethod: PaymentMethod) => void
@@ -297,6 +306,8 @@ const PaymentMethodSection = React.memo(function PaymentMethodSection({
   /** Tổng tiền đã đổi sau khi tạo QR: ẩn QR, nhắc tạo lại. */
   qrStale: boolean
   coinBalance?: number
+  /** Có khi đơn trả được bằng gói (getPackagePayBlocker = null). */
+  servicePackage?: { name: string; remainingToday: number }
 }) {
   const { t } = useTranslation('menu')
   const { t: tPayment } = useTranslation('payment')
@@ -363,6 +374,7 @@ const PaymentMethodSection = React.memo(function PaymentMethodSection({
           onSelect={onMethodChange}
           onConflict={onConflict}
           coinBalance={coinBalance}
+          servicePackage={servicePackage}
         />
       </View>
       {isInitiating && (
@@ -516,6 +528,7 @@ const BottomActionBar = React.memo(function BottomActionBar({
   isBusy,
   primaryColor,
   onSubmit,
+  payLabel,
   children,
 }: {
   insetBottom: number
@@ -525,6 +538,8 @@ const BottomActionBar = React.memo(function BottomActionBar({
   isBusy: boolean
   primaryColor: string
   onSubmit: () => void
+  /** Chữ nút ở chế độ 'pay' (vd. "Trả bằng gói"); mặc định "Thanh toán". */
+  payLabel?: string
   children?: React.ReactNode
 }) {
   const { t } = useTranslation('menu')
@@ -567,7 +582,7 @@ const BottomActionBar = React.memo(function BottomActionBar({
           ? tPayment('order.checkPayment')
           : mode === 'regenerate'
             ? tPayment('order.regenerateQr')
-            : tCommon('common.checkout')
+            : (payLabel ?? tCommon('common.checkout'))
 
   return (
     <View style={[ps.bottomBar, barStyle]}>
@@ -595,9 +610,14 @@ function PaymentPageContent() {
   const { t } = useTranslation('menu')
   const { t: tCommon } = useTranslation('common')
   const { t: tPayment } = useTranslation('payment')
-  const { order: orderSlug, from } = useLocalSearchParams<{
+  const {
+    order: orderSlug,
+    from,
+    paidBy,
+  } = useLocalSearchParams<{
     order: string
     from?: string
+    paidBy?: string
   }>()
 
   const getPaymentMethodLabel = useCallback(
@@ -609,6 +629,8 @@ function PaymentPageContent() {
         [PaymentMethod.CASH]: 'voucherSheet.paymentMethod.cash',
         [PaymentMethod.POINT]: 'voucherSheet.paymentMethod.point',
         [PaymentMethod.CREDIT_CARD]: 'voucherSheet.paymentMethod.creditCard',
+        [PaymentMethod.SERVICE_PACKAGE]:
+          'voucherSheet.paymentMethod.servicePackage',
       }
       return tPayment(keyMap[method]) ?? method
     },
@@ -711,6 +733,29 @@ function PaymentPageContent() {
   const userTotalPoints = loyaltyData.data?.totalPoints ?? 0
   const refetchLoyalty = loyaltyData.refetch
 
+  // Trả bằng gói: chỉ chào khi đơn đủ điều kiện — mọi lý do chặn đều ẩn mục.
+  const { pkg, useLocked } = useServicePackageUse()
+  const { payWithPackage, isPaying: isPayingPackage } = usePackageCheckout()
+  const userSlug = userInfo?.slug
+  const canPayWithPackage = useMemo(
+    () =>
+      !!order &&
+      getPackagePayBlocker(order, { pkg, userSlug, useLocked }) === null,
+    [order, pkg, userSlug, useLocked],
+  )
+  // Ghi nhớ để PaymentMethodSection / radio không nhận object mới mỗi lần vẽ.
+  const servicePackageOption = useMemo(
+    () =>
+      canPayWithPackage && pkg
+        ? { name: pkg.name, remainingToday: pkg.remainingToday }
+        : undefined,
+    [canPayWithPackage, pkg],
+  )
+  // Giỏ gói đặt là trả luôn (paidBy) ⇒ vào thẳng màn thành công. Đơn mở lại mà
+  // gói đã trả cũng vậy: BE trừ ly trước, đổi trạng thái đơn sau một lúc.
+  const [packageJustPaid, setPackagePaid] = useState(paidBy === 'package')
+  const packagePaid = packageJustPaid || (!!order && isPackageInvoice(order))
+
   // ── Merged focus effect ───────────────────────────────────────────────────
   // Replaces 3 separate useFocusEffect calls. On focus:
   //   - Refetch order + (if logged in) coin balance + loyalty points, but
@@ -786,11 +831,14 @@ function PaymentPageContent() {
     (
       state: {
         method: PaymentMethod | null
+        /** Màn vừa bỏ chọn gói (mục gói biến mất) — radio phải bỏ chọn theo. */
+        cleared: boolean
         transactionId: string
         qrCode: string | null
       },
       action:
         | { type: 'SET_METHOD'; method: PaymentMethod; transactionId?: string }
+        | { type: 'CLEAR_METHOD' }
         | { type: 'SET_QR'; qrCode: string }
         | { type: 'SET_TRANSACTION_ID'; transactionId: string },
     ) => {
@@ -799,15 +847,18 @@ function PaymentPageContent() {
           return {
             ...state,
             method: action.method,
+            cleared: false,
             transactionId: action.transactionId ?? state.transactionId,
           }
+        case 'CLEAR_METHOD':
+          return { ...state, method: null, cleared: true }
         case 'SET_QR':
           return { ...state, qrCode: action.qrCode }
         case 'SET_TRANSACTION_ID':
           return { ...state, transactionId: action.transactionId }
       }
     },
-    { method: null, transactionId: '', qrCode: null },
+    { method: null, cleared: false, transactionId: '', qrCode: null },
   )
   const selectedTransactionId = paymentForm.transactionId
 
@@ -827,6 +878,7 @@ function PaymentPageContent() {
         serverQr: isOrderPending ? order?.payment?.qrCode : undefined,
         qrStale,
         isExpired,
+        packageOffered: !!servicePackageOption,
       }),
     [
       paymentForm.method,
@@ -836,9 +888,26 @@ function PaymentPageContent() {
       order?.payment?.qrCode,
       qrStale,
       isExpired,
+      servicePackageOption,
     ],
   )
   const selectedPaymentMethod = bankTransfer.effectiveMethod
+  // Chỉ tính là đang trả bằng gói khi mục gói đang được chào: phương thức có
+  // thể lấy từ thanh toán cũ trên server dù đơn không còn đủ điều kiện.
+  const isPackageSelected =
+    selectedPaymentMethod === PaymentMethod.SERVICE_PACKAGE &&
+    !!servicePackageOption
+
+  // Đang chọn gói mà đơn hết đủ điều kiện (vd. vừa áp voucher): bỏ chọn —
+  // mục gói đã ẩn, không để nút trả bằng gói còn đó.
+  useEffect(() => {
+    if (
+      paymentForm.method === PaymentMethod.SERVICE_PACKAGE &&
+      !servicePackageOption
+    )
+      dispatchPaymentForm({ type: 'CLEAR_METHOD' })
+  }, [paymentForm.method, servicePackageOption])
+
   // Bản dev chưa có QR thật thì hiện QR mẫu để xem bố cục.
   const shownQr =
     bankTransfer.qr ??
@@ -1095,6 +1164,18 @@ function PaymentPageContent() {
       void refetchOrder()
       return
     }
+    // Trả bằng gói: không QR, không hộp xác nhận xu. Lỗi ⇒ hook đã toast, ở
+    // lại màn này; thành công ⇒ màn thành công như trả bằng xu.
+    // Gói không được chào (vd. phương thức cũ của server) ⇒ không gửi gì.
+    // Lỗi có thể xảy ra sau khi server đã trừ ly ⇒ luôn tải lại đơn.
+    if (selectedPaymentMethod === PaymentMethod.SERVICE_PACKAGE) {
+      if (!servicePackageOption) return
+      void payWithPackage(order.slug).then((ok) => {
+        if (ok) setPackagePaid(true)
+        else void refetchOrder()
+      })
+      return
+    }
     if (
       selectedPaymentMethod === PaymentMethod.CREDIT_CARD &&
       !selectedTransactionId.trim()
@@ -1118,6 +1199,8 @@ function PaymentPageContent() {
     orderSlug,
     order,
     executePayment,
+    payWithPackage,
+    servicePackageOption,
     refetchOrder,
     tPayment,
   ])
@@ -1127,11 +1210,11 @@ function PaymentPageContent() {
     executePayment()
   }, [executePayment])
 
-  if (isPending) {
+  if (isPending && !packagePaid) {
     return <PaymentSkeletonShell />
   }
 
-  if (showSuccess) {
+  if (showSuccess || packagePaid) {
     return (
       <PaymentSuccessScreen
         orderSlug={orderSlug ?? ''}
@@ -1397,20 +1480,22 @@ function PaymentPageContent() {
             )}
 
             {/* Loyalty Points Input — deferred until after navigation transition */}
-            {isLoggedIn && order.status === OrderStatus.PENDING && (
-              <LoyaltyPointsInput
-                orderSlug={orderSlug ?? ''}
-                orderTotal={
-                  (order.subtotal ?? 0) + (order.accumulatedPointsToUse ?? 0)
-                }
-                userTotalPoints={userTotalPoints}
-                currentPointsUsed={order.accumulatedPointsToUse ?? 0}
-                isDark={isDark}
-                primaryColor={primaryColor}
-                onApplied={handleLoyaltyChanged}
-                onCancelled={handleLoyaltyChanged}
-              />
-            )}
+            {isLoggedIn &&
+              order.status === OrderStatus.PENDING &&
+              !isPackageSelected && (
+                <LoyaltyPointsInput
+                  orderSlug={orderSlug ?? ''}
+                  orderTotal={
+                    (order.subtotal ?? 0) + (order.accumulatedPointsToUse ?? 0)
+                  }
+                  userTotalPoints={userTotalPoints}
+                  currentPointsUsed={order.accumulatedPointsToUse ?? 0}
+                  isDark={isDark}
+                  primaryColor={primaryColor}
+                  onApplied={handleLoyaltyChanged}
+                  onCancelled={handleLoyaltyChanged}
+                />
+              )}
 
             {/* Payment Summary — extracted to dedicated memoized component */}
             <PaymentSummaryCard
@@ -1419,6 +1504,7 @@ function PaymentPageContent() {
               coinBalance={coinBalance}
               primaryColor={primaryColor}
               isDark={isDark}
+              payingWithPackage={isPackageSelected}
             />
 
             {/* Phương thức + QR sau cùng: khách chốt số tiền (voucher, điểm) trước
@@ -1427,30 +1513,45 @@ function PaymentPageContent() {
               order={order}
               primaryColor={primaryColor}
               isDark={isDark}
-              selectedMethod={selectedPaymentMethod}
+              // Vừa bỏ chọn gói ⇒ '' để radio bỏ chọn theo (null thì radio vẽ
+              // lựa chọn cũ của nó). Còn lại null như cũ: radio lấy defaultValue.
+              selectedMethod={
+                selectedPaymentMethod ?? (paymentForm.cleared ? '' : null)
+              }
               onMethodChange={handleMethodChange}
               onConflict={handlePaymentMethodConflict}
-              isInitiating={isInitiatingPayment}
+              isInitiating={isInitiatingPayment || isPayingPackage}
               qrCode={shownQr}
               qrStale={qrStale}
               coinBalance={coinBalance}
+              servicePackage={servicePackageOption}
             />
           </View>
         </GestureScrollView>
 
-        {/* Bottom Action Bar */}
-        {order.status === OrderStatus.PENDING && (
-          <BottomActionBar
-            insetBottom={insets.bottom}
-            isDark={isDark}
-            mode={bankTransfer.button}
-            isBusy={
-              isInitiatingPayment || isCheckingPayment || isRefreshingAfterPay
-            }
-            primaryColor={primaryColor}
-            onSubmit={handlePaymentSubmit}
-          ></BottomActionBar>
-        )}
+        {/* Bottom Action Bar — thanh toán đã xong mà đơn chưa kịp cập nhật
+            (vd. trả gói phản hồi lỗi dù server đã trả) cũng không chào trả */}
+        {order.status === OrderStatus.PENDING &&
+          getOrderHistoryStatus(order) === 'unpaid' && (
+            <BottomActionBar
+              insetBottom={insets.bottom}
+              isDark={isDark}
+              mode={bankTransfer.button}
+              isBusy={
+                isInitiatingPayment ||
+                isCheckingPayment ||
+                isRefreshingAfterPay ||
+                isPayingPackage
+              }
+              primaryColor={primaryColor}
+              onSubmit={handlePaymentSubmit}
+              payLabel={
+                isPackageSelected
+                  ? t('paymentMethod.payWithPackage')
+                  : undefined
+              }
+            ></BottomActionBar>
+          )}
         <FloatingHeader
           title={t('menu.payment')}
           onBack={handleBack}
@@ -1594,14 +1695,18 @@ const ps = StyleSheet.create({
 })
 
 export default function PaymentPage() {
-  const { order: orderSlug } = useLocalSearchParams<{ order: string }>()
+  const { order: orderSlug, paidBy } = useLocalSearchParams<{
+    order: string
+    paidBy?: string
+  }>()
   const queryClient = useQueryClient()
   // Giỏ hàng / Chi tiết đơn tải trước ['order', slug] trước khi mở màn này —
   // có dữ liệu thì hiện ngay, không chờ chuyển màn xong.
   const [hasCache] = useState(
     () => !!queryClient.getQueryData(['order', orderSlug]),
   )
-  const [ready, setReady] = useState(hasCache)
+  // Đơn vừa trả bằng gói vào thẳng màn thành công, không hiện khung thanh toán
+  const [ready, setReady] = useState(hasCache || paidBy === 'package')
   useRunAfterTransition(() => setReady(true), [], { transitionType: 'stack' })
   if (!ready) return <PaymentSkeletonShell />
   return <PaymentPageContent />

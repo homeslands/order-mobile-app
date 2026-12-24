@@ -29,6 +29,7 @@ import {
   usePublicSpecificMenu,
   useSpecificMenu,
 } from '@/hooks'
+import { addWithCartKind } from '@/lib/cart-kind-guard'
 import { navigateNative } from '@/lib/navigation'
 import { useOrderFlowStore, useBranchStore, useUserStore } from '@/stores'
 import { useLoginSheetStore } from '@/stores/login-sheet.store'
@@ -413,16 +414,22 @@ function SliderRelatedProducts({
         promotionValue: mi.promotion?.value ?? 0,
         note: '',
       }
-      store.addOrderingItem(orderItem)
-      // Nút + thêm size rẻ nhất — báo rõ size để khách không bất ngờ ở giỏ.
-      showToast(
-        orderItem.size
-          ? t('menu.addedToCartWithSize', {
-              name: orderItem.name,
-              size: orderItem.size,
-            })
-          : t('menu.addedToCart', { name: orderItem.name }),
-      )
+      addWithCartKind({
+        kind: 'regular',
+        quantity: orderItem.quantity,
+        add: () => {
+          store.addOrderingItem(orderItem)
+          // Nút + thêm size rẻ nhất — báo rõ size để khách không bất ngờ ở giỏ.
+          showToast(
+            orderItem.size
+              ? t('menu.addedToCartWithSize', {
+                  name: orderItem.name,
+                  size: orderItem.size,
+                })
+              : t('menu.addedToCart', { name: orderItem.name }),
+          )
+        },
+      })
     },
     [t],
   )

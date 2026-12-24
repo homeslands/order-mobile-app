@@ -3,6 +3,7 @@ export enum PaymentMethod {
   CASH = 'cash',
   POINT = 'point',
   CREDIT_CARD = 'credit-card',
+  SERVICE_PACKAGE = 'service-package',
 }
 
 export enum CardOrderPaymentMethod {

@@ -41,7 +41,7 @@ const textVariants = cva('font-medium', {
       default: 'text-white',
       primary: 'text-primary-foreground',
       secondary: 'text-foreground',
-      outline: 'text-black',
+      outline: 'text-black dark:text-white',
       destructive: 'text-white',
       ghost: 'text-gray-900 dark:text-gray-50',
     },

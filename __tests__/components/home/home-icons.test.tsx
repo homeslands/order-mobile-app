@@ -19,6 +19,7 @@ const NAMES = [
   'RedeemGiftIcon',
   'OrderHistoryIcon',
   'HotlineIcon',
+  'ServicePackageIcon',
 ] as const
 
 afterEach(() => {

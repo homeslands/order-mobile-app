@@ -166,6 +166,46 @@ export const RedeemGiftIcon = memo(function RedeemGiftIcon({
   )
 })
 
+/** Gói của tôi — hộp gói, cùng hình với mục Gói ở trang Tài khoản. */
+export const ServicePackageIcon = memo(function ServicePackageIcon({
+  size,
+  stroke,
+  accent,
+  fill,
+}: HomeIconProps) {
+  return (
+    <Frame size={size}>
+      <Path
+        d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8z"
+        fill={fill}
+        stroke={stroke}
+      />
+      <Path d="M3.3 7 12 12l8.7-5M12 22V12" stroke={stroke} />
+      <Path d="m7.5 4.27 9 5.15" stroke={accent} />
+    </Frame>
+  )
+})
+
+/** Mua gói — hộp gói kèm dấu cộng. */
+export const BuyPackageIcon = memo(function BuyPackageIcon({
+  size,
+  stroke,
+  accent,
+  fill,
+}: HomeIconProps) {
+  return (
+    <Frame size={size}>
+      <Path
+        d="M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14"
+        fill={fill}
+        stroke={stroke}
+      />
+      <Path d="M3.3 7 12 12l8.7-5M12 22V12" stroke={stroke} />
+      <Path d="M16 16h6M19 13v6" stroke={accent} />
+    </Frame>
+  )
+})
+
 /** Lịch sử đơn — bảng kẹp giấy có danh sách. */
 export const OrderHistoryIcon = memo(function OrderHistoryIcon({
   size,

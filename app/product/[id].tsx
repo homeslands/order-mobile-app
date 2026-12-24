@@ -45,6 +45,12 @@ import { OrderFlowStep, colors } from '@/constants'
 import { TAB_ROUTES } from '@/constants/navigation.config'
 import { useSpecificMenuItem } from '@/hooks'
 import { usePrimaryColor } from '@/hooks/use-primary-color'
+import { useServicePackageUse } from '@/hooks/use-service-package-use'
+import { addWithCartKind } from '@/lib/cart-kind-guard'
+import {
+  packageVariantSlugs,
+  pickPackageVariant,
+} from '@/utils/service-package-order'
 import { useOrderFlowStore, useUserStore } from '@/stores'
 import { useProductDetailSelectionStore } from '@/stores/product-detail-selection.store'
 import { useTransientNavStore } from '@/stores/transient-nav.store'
@@ -104,14 +110,24 @@ function ProductDetailContent() {
   const primaryColor = usePrimaryColor()
   const { bottom: bottomInset } = useSafeAreaInsets()
   const { t } = useTranslation('menu')
-  const { id, name, basePrice, promotionValue, imageUrl } =
-    useLocalSearchParams<{
-      id: string
-      name?: string
-      basePrice?: string
-      promotionValue?: string
-      imageUrl?: string
-    }>()
+  const {
+    id,
+    name,
+    basePrice,
+    promotionValue,
+    imageUrl,
+    pkg: pkgParam,
+  } = useLocalSearchParams<{
+    id: string
+    name?: string
+    basePrice?: string
+    promotionValue?: string
+    imageUrl?: string
+    /** '1' = mở từ nguồn "Gói" của Menu: món thêm vào giỏ gói. */
+    pkg?: string
+  }>()
+  const isPackage = pkgParam === '1'
+  const { pkg } = useServicePackageUse()
 
   const shouldClearMemoryCacheOnBlurRef = useRef(false)
   const scrollY = useSharedValue(0)
@@ -166,14 +182,28 @@ function ProductDetailContent() {
         (Number.isFinite(promotionRaw) ? Math.max(0, promotionRaw) : 0),
     }
   }, [productId, name, basePrice, promotionValue, menuItem])
-  const variants = useMemo(() => menuItem?.product?.variants ?? [], [menuItem])
-  const smallestVariant = useMemo(
-    () =>
-      variants.length > 0
-        ? variants.reduce((p, c) => (p.price < c.price ? p : c))
-        : null,
-    [variants],
+  const allVariants = useMemo(
+    () => menuItem?.product?.variants ?? [],
+    [menuItem],
   )
+  // Mở từ nguồn Gói: chỉ các size gói bao phủ. Gói chưa tải xong ⇒ chưa có
+  // size nào, để size ngoài gói không bao giờ được chọn dù chỉ một lần render.
+  const variants = useMemo(() => {
+    if (!isPackage) return allVariants
+    if (!pkg || !menuItem) return []
+    const allowed = packageVariantSlugs(pkg, menuItem.product.slug)
+    return allowed === null
+      ? allVariants
+      : allVariants.filter((v) => allowed.includes(v.slug))
+  }, [isPackage, pkg, menuItem, allVariants])
+  // Giỏ thường giữ cách chọn cũ (giá bằng nhau ⇒ size sau); nguồn Gói chọn
+  // như lúc thêm từ Menu (cart-kind-guard).
+  const smallestVariant = useMemo(() => {
+    if (variants.length === 0) return null
+    if (isPackage) return pickPackageVariant(variants, null) ?? null
+    return variants.reduce((p, c) => (p.price < c.price ? p : c))
+  }, [isPackage, variants])
+  const noPackageVariant = isPackage && !!menuItem && variants.length === 0
   const description = menuItem?.product?.description ?? ''
   // catalogSlug là derived value thuần túy — không cần state, dùng biến để tránh double render
   const catalogSlug = menuItem?.product?.catalog?.slug ?? ''
@@ -275,6 +305,8 @@ function ProductDetailContent() {
     const { selectedVariant: sv, quantity: qty, note: n } = detailState
     if (!sv) return
     if (!hasStock) return
+    if (noPackageVariant) return
+    if (isPackage && !pkg) return
 
     // Read order-flow store at call time
     const store = useOrderFlowStore.getState()
@@ -311,30 +343,41 @@ function ProductDetailContent() {
       note: n.trim(),
     }
 
-    try {
-      store.addOrderingItem(orderItem)
-      showToast(t('menu.addedToCart', { name: product.name }))
-      detailState.setNote('')
-      if (smallestVariant) {
-        setSelection({
-          variant: smallestVariant,
-          size: smallestVariant.size?.name || '',
-          price: smallestVariant.price,
-          quantity: 1,
-        })
-      }
-    } catch {
-      // Silent fail
-    }
+    addWithCartKind({
+      kind: isPackage ? 'package' : 'regular',
+      packageSlug: pkg?.slug,
+      remainingToday: pkg?.remainingToday,
+      quantity: qty,
+      add: () => {
+        try {
+          useOrderFlowStore.getState().addOrderingItem(orderItem)
+          showToast(t('menu.addedToCart', { name: product.name }))
+          detailState.setNote('')
+          if (smallestVariant) {
+            setSelection({
+              variant: smallestVariant,
+              size: smallestVariant.size?.name || '',
+              price: smallestVariant.price,
+              quantity: 1,
+            })
+          }
+        } catch {
+          // Silent fail
+        }
+      },
+    })
   }, [
     menuItem,
     product,
     variants,
     smallestVariant,
     hasStock,
+    noPackageVariant,
     setSelection,
     t,
     router,
+    isPackage,
+    pkg,
   ])
 
   const handleRetryLoad = useCallback(() => {
@@ -410,6 +453,7 @@ function ProductDetailContent() {
             name={product.name}
             basePrice={product.basePrice}
             promotionValue={product.promotionValue}
+            priceLabel={isPackage ? t('menu.inPackage') : undefined}
             description={description}
             isTopSell={menuItem?.product?.isTopSell ?? false}
             isNew={menuItem?.product?.isNew ?? false}
@@ -458,7 +502,8 @@ function ProductDetailContent() {
         retryLabel={t('menu.retry')}
         isLoaded={!!menuItem}
         isError={isMenuItemError}
-        hasStock={hasStock}
+        hasStock={hasStock && !noPackageVariant}
+        priceLabel={isPackage ? t('menu.inPackage') : undefined}
         isLimit={isLimit}
         isLocked={isLocked}
         currentStock={currentStock}

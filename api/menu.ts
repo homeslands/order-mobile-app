@@ -31,6 +31,8 @@ export function buildSpecificMenuRequest(filter: {
   slug?: string
   isNewProduct?: boolean
   isTopSell?: boolean
+  /** Menu gói: chỉ món trong gói của khách. */
+  customerServicePackageSlug?: string
 }): ISpecificMenuRequest {
   const isDefaultRange =
     (filter.minPrice == null || filter.minPrice <= FILTER_VALUE.MIN_PRICE) &&
@@ -50,6 +52,13 @@ export function buildSpecificMenuRequest(filter: {
     slug: filter.slug,
     isNewProduct: filter.isNewProduct,
     isTopSell: filter.isTopSell,
+    // Chỉ thêm khi có gói: request menu thường giữ nguyên khoá cache cũ.
+    ...(filter.customerServicePackageSlug
+      ? {
+          isServicePackageMenu: true,
+          customerServicePackageSlug: filter.customerServicePackageSlug,
+        }
+      : {}),
   }
 }
 

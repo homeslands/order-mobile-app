@@ -11,6 +11,8 @@ type ProductInfoCardProps = {
   name: string
   basePrice: number
   promotionValue: number
+  /** Có nhãn ⇒ hiện nhãn thay cho giá (món trong gói). */
+  priceLabel?: string
   /** Mô tả món; trống thì không hiện gì. */
   description: string
   isTopSell?: boolean
@@ -23,6 +25,7 @@ export function ProductInfoCard({
   name,
   basePrice,
   promotionValue,
+  priceLabel,
   description,
   isTopSell = false,
   isNew = false,
@@ -31,7 +34,7 @@ export function ProductInfoCard({
 }: ProductInfoCardProps) {
   const isDark = useColorScheme() === 'dark'
   const primaryColor = usePrimaryColor()
-  const hasPromotion = promotionValue > 0
+  const hasPromotion = promotionValue > 0 && !priceLabel
   const finalPrice = hasPromotion
     ? Math.max(0, Math.round(basePrice * (1 - promotionValue / 100)))
     : basePrice
@@ -76,7 +79,7 @@ export function ProductInfoCard({
       {/* Price row */}
       <View style={styles.priceRow}>
         <Text style={[styles.finalPrice, { color: primaryColor }]}>
-          {formatCurrencyNative(finalPrice)}
+          {priceLabel ?? formatCurrencyNative(finalPrice)}
         </Text>
         {hasPromotion && (
           <>

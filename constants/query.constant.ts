@@ -53,4 +53,5 @@ export const QUERYKEY = {
   printerEvents: ['printerEvents'],
   giftCardFeatureFlags: ['giftCardFeatureFlags'],
   pointTransactions: ['pointTransactions'],
+  servicePackages: ['servicePackages'],
 }

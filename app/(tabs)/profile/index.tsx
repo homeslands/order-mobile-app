@@ -14,6 +14,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useFocusEffect, useRouter } from 'expo-router'
 import {
   ClipboardList,
+  Package,
   ReceiptText,
   Settings,
   Ticket,
@@ -214,6 +215,11 @@ const ProfileTest = () => {
     router.push('/profile/gift-card-orders')
   }, [router])
 
+  // Gói đang dùng, gói đang bán và lịch sử dùng
+  const openServicePackages = useCallback(() => {
+    router.push('/profile/service-packages')
+  }, [router])
+
   const openOrdersHistory = useCallback(() => {
     // Tải trước trang đầu ngay lúc bấm — màn chỉ tự gọi sau khi chuyển xong.
     void prefetchOrderHistory(
@@ -344,6 +350,20 @@ const ProfileTest = () => {
                 iconColor={ICON_COLORS.purple}
                 title={t('profile.orderHistory.title', 'Lịch sử đơn hàng')}
                 onPress={openOrdersHistory}
+                textColor={theme.text}
+                textMuted={theme.textMuted}
+              />
+              <View
+                style={[
+                  styles.menuItemDivider,
+                  { backgroundColor: theme.divider },
+                ]}
+              />
+              <ProfileMenuItem
+                icon={Package}
+                iconColor={ICON_COLORS.teal}
+                title={t('profile.servicePackage.title')}
+                onPress={openServicePackages}
                 textColor={theme.text}
                 textMuted={theme.textMuted}
               />

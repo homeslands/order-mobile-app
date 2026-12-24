@@ -130,7 +130,8 @@
       "bankTransfer": "Chuyển khoản",
       "cash": "Tiền mặt",
       "point": "Xu",
-      "creditCard": "Thẻ tín dụng"
+      "creditCard": "Thẻ tín dụng",
+      "servicePackage": "Trả bằng gói"
     }
   }
 }

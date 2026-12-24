@@ -8,6 +8,7 @@
  */
 import { useQueryClient } from '@tanstack/react-query'
 import { memo, useCallback, useEffect, useMemo } from 'react'
+import { usePackageCartOrderType } from '@/hooks/use-order-type-options'
 import { tablesQueryOptions } from '@/hooks/use-table'
 import { useBranchStore } from '@/stores'
 import { useCartVoucher, useCartVoucherDiscount } from '@/stores/cart.store'
@@ -27,6 +28,8 @@ export const CartOrderOptions = memo(function CartOrderOptions({
   const open = useCartSheetStore((s) => s.open)
   const voucher = useCartVoucher()
   const voucherDiscount = useCartVoucherDiscount()
+  // Giỏ gói: chỉ tại bàn / mang đi (tự bỏ giao hàng), không voucher
+  const isPackageCart = usePackageCartOrderType()
   const {
     type: orderType,
     tableName,
@@ -69,6 +72,7 @@ export const CartOrderOptions = memo(function CartOrderOptions({
       onOpenTable={openTable}
       onOpenDelivery={openDelivery}
       onOpenVoucher={openVoucher}
+      showVoucher={!isPackageCart}
     />
   )
 })

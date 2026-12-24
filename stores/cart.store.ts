@@ -75,6 +75,10 @@ export const useCartVoucherDiscount = () =>
         .voucherDiscount,
   )
 
+/** Giỏ gói: slug gói trả cho giỏ; giỏ thường ⇒ undefined */
+export const useCartPackageSlug = () =>
+  useOrderFlowStore((s) => s.orderingData?.servicePackageSlug)
+
 /** Hydration flag — true after persisted state is restored */
 export const useCartIsHydrated = () => useOrderFlowStore((s) => s.isHydrated)
 

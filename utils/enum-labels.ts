@@ -45,6 +45,8 @@ export const getPaymentMethodLabel = (method: string): string => {
       return i18next.t('paymentMethod.cash', { ns: 'menu' })
     case PaymentMethod.POINT:
       return i18next.t('paymentMethod.point', { ns: 'menu' })
+    case PaymentMethod.SERVICE_PACKAGE:
+      return i18next.t('paymentMethod.servicePackage', { ns: 'menu' })
     default:
       return i18next.t('paymentMethod.unpaid', { ns: 'menu' })
   }

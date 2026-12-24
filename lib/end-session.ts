@@ -8,7 +8,7 @@
  * trên cùng máy có thể thấy dữ liệu / tạo đơn dưới tên tài khoản trước.
  *
  * Giỏ đặt món (persist): giữ các món, gỡ chủ đơn + voucher, xoá nháp thanh
- * toán / sửa đơn (người dùng chốt). Luồng điền chủ đơn sẵn có chỉ điền khi
+ * toán / sửa đơn (người dùng chốt). Riêng giỏ gói thì bỏ hẳn. Luồng điền chủ đơn sẵn có chỉ điền khi
  * trống nên đăng nhập lại tự lấy tài khoản mới.
  */
 import type { QueryKey } from '@tanstack/react-query'
@@ -34,6 +34,7 @@ export const USER_SCOPED_QUERY_KEYS: readonly QueryKey[] = [
   ['profile'],
   [QUERYKEY.loyaltyPoints],
   [QUERYKEY.pointTransactions],
+  [QUERYKEY.servicePackages],
   [QUERYKEY.cardOrder],
   [QUERYKEY.userGiftCards],
   [QUERYKEY.giftCardDetail],
@@ -65,6 +66,9 @@ export function clearAccountData(opts: { keepUserInfo: boolean }): void {
   }
 
   const order = useOrderFlowStore.getState()
+  // Giỏ gói gắn với gói của tài khoản này — tài khoản sau không trả được, và
+  // hook dọn giỏ gói cũ chỉ chạy khi đã đăng nhập ⇒ bỏ hẳn giỏ.
+  if (order.orderingData?.servicePackageSlug) order.clearOrderingData()
   order.removeOrderingCustomer()
   order.removeOrderingVoucher()
   order.clearPaymentData()

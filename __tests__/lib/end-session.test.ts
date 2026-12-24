@@ -26,6 +26,8 @@ jest.mock('@/utils/http', () => ({ resetHttpState: () => mockResetHttp() }))
 const mockCalls: string[] = []
 const mockOrder = {
   currentStep: OrderFlowStep.PAYMENT as OrderFlowStep,
+  orderingData: null as { servicePackageSlug?: string } | null,
+  clearOrderingData: jest.fn(() => mockCalls.push('clearOrdering')),
   removeOrderingCustomer: jest.fn(() => mockCalls.push('removeCustomer')),
   removeOrderingVoucher: jest.fn(() => mockCalls.push('removeVoucher')),
   clearPaymentData: jest.fn(() => mockCalls.push('clearPayment')),
@@ -55,13 +57,18 @@ jest.mock('@/stores/notification.store', () => ({
   useNotificationStore: { getState: () => mockNotif },
 }))
 
-import { USER_SCOPED_QUERY_KEYS, endSession } from '@/lib/end-session'
+import {
+  USER_SCOPED_QUERY_KEYS,
+  clearAccountData,
+  endSession,
+} from '@/lib/end-session'
 
 beforeEach(() => {
   jest.clearAllMocks()
   mockCalls.length = 0
   mockUser.deviceToken = 'tok-A'
   mockOrder.currentStep = OrderFlowStep.PAYMENT
+  mockOrder.orderingData = null
   mockCleanup.mockResolvedValue(undefined)
   mockClient.clear()
 })
@@ -103,6 +110,27 @@ it('giỏ: giữ món — gỡ chủ đơn + voucher, xoá nháp, bước về O
   expect(mockOrder.clearUpdatingData).toHaveBeenCalled()
   expect(mockOrder.setCurrentStep).toHaveBeenCalledWith(OrderFlowStep.ORDERING)
   expect(mockOrder.clearAllData).not.toHaveBeenCalled()
+})
+
+it('giỏ thường ⇒ giữ món (không dọn giỏ)', async () => {
+  mockOrder.orderingData = {}
+  await endSession({ awaitFcm: true })
+  expect(mockOrder.clearOrderingData).not.toHaveBeenCalled()
+})
+
+// Giỏ gói gắn với gói của tài khoản — hook dọn giỏ gói cũ không chạy khi chưa
+// đăng nhập, nên đăng xuất / hết phiên phải bỏ hẳn giỏ
+it('giỏ gói ⇒ bỏ hẳn giỏ', async () => {
+  mockOrder.orderingData = { servicePackageSlug: 'pk1' }
+  await endSession({ awaitFcm: true })
+  expect(mockOrder.clearOrderingData).toHaveBeenCalledTimes(1)
+})
+
+it('hết phiên (clearAccountData giữ userInfo) cũng bỏ giỏ gói', () => {
+  mockOrder.orderingData = { servicePackageSlug: 'pk1' }
+  clearAccountData({ keepUserInfo: true })
+  expect(mockOrder.clearOrderingData).toHaveBeenCalledTimes(1)
+  expect(mockUser.removeUserInfo).not.toHaveBeenCalled()
 })
 
 it('đang ở bước đặt món: không đổi bước', async () => {
