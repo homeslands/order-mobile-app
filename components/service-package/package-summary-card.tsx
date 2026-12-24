@@ -409,6 +409,9 @@ export const PackageInfoCard = memo(function PackageInfoCard({
 const s = StyleSheet.create({
   card: { borderRadius: 24, overflow: 'hidden' },
   cardShadow: {
+    // Ghi rõ 0: đổi tối → sáng mà bỏ trống, Android nhận NaN và cắt mất cả
+    // nội dung thẻ (overflow hidden)
+    borderWidth: 0,
     shadowColor: colors.gray[900],
     shadowOpacity: 0.22,
     shadowRadius: 14,

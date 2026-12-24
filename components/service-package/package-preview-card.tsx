@@ -116,6 +116,9 @@ const s = StyleSheet.create({
     backgroundColor: colors.card.dark,
   },
   cardShadow: {
+    // Ghi rõ 0: đổi tối → sáng mà bỏ trống, Android nhận NaN và cắt mất cả
+    // nội dung thẻ (overflow hidden)
+    borderWidth: 0,
     shadowColor: colors.gray[900],
     shadowOpacity: 0.22,
     shadowRadius: 14,
