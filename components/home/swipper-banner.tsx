@@ -110,10 +110,16 @@ const SlideItem = React.memo(function SlideItem({
   onImageAspect,
 }: SlideItemProps) {
   const source = getBannerSource(banner)
+  const [ratio, setRatio] = useState<number | null>(null)
+  // Bỏ qua sai số làm tròn chiều cao khung
+  const hasGap =
+    ratio !== null && Math.abs((ratio * slideHeight) / slideWidth - 1) > 0.02
   const handleLoad = useCallback(
     (e: { source: { width: number; height: number } }) => {
       const { width, height } = e.source
-      if (width > 0 && height > 0) onImageAspect?.(width / height)
+      if (width <= 0 || height <= 0) return
+      setRatio(width / height)
+      onImageAspect?.(width / height)
     },
     [onImageAspect],
   )
@@ -123,12 +129,20 @@ const SlideItem = React.memo(function SlideItem({
       onPress={() => onPress(banner)}
       style={{ width: slideWidth, height: slideHeight, overflow: 'hidden' }}
     >
+      {hasGap && (
+        <Image
+          source={source}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          blurRadius={30}
+          cachePolicy="memory-disk"
+        />
+      )}
       <Image
         source={source}
         style={StyleSheet.absoluteFill}
-        // Hiện ĐỦ, không cắt: khung Home theo tỉ lệ 16:9 của ảnh admin. Ảnh
-        // đúng 16:9 vừa khít (giống cover); ảnh lệch tỉ lệ (vd. 21:9) hiện đủ
-        // với dải trống thay vì bị cắt chữ âm thầm.
+        // Hiện ĐỦ, không cắt chữ: ảnh lệch tỉ lệ khung (21:9, ảnh dọc) để lại
+        // khoảng trống, lấp bằng chính ảnh làm mờ ở trên.
         contentFit="contain"
         contentPosition="center"
         cachePolicy="memory-disk"
@@ -146,7 +160,7 @@ interface SwiperBannerProps {
   height: number
   /** Bề ngang slide và bước phân trang; mặc định bề ngang màn hình. */
   width?: number
-  /** Báo tỉ lệ thật (rộng / cao) của ảnh khi tải xong — khung theo ảnh. */
+  /** Báo tỉ lệ thật (rộng / cao) của ảnh đầu tiên khi tải xong. */
   onImageAspect?: (ratio: number) => void
 }
 
@@ -199,13 +213,13 @@ const SwiperBanner = React.memo(function SwiperBanner({
   }, [])
 
   const renderItem = useCallback(
-    ({ item: banner }: { item: IBanner }) => (
+    ({ item: banner, index }: { item: IBanner; index: number }) => (
       <SlideItem
         banner={banner}
         slideHeight={slideHeight}
         slideWidth={slideWidth}
         onPress={handleBannerPress}
-        onImageAspect={onImageAspect}
+        onImageAspect={index === 0 ? onImageAspect : undefined}
       />
     ),
     [slideHeight, slideWidth, handleBannerPress, onImageAspect],
