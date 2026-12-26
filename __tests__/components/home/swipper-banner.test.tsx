@@ -1,7 +1,7 @@
 // Ảnh banner hiện ĐỦ, không bị cắt: khung theo tỉ lệ 16:9 của ảnh admin, ảnh
 // dùng contentFit "contain". Ảnh đúng 16:9 vừa khít (giống cover); ảnh lệch tỉ
 // lệ (vd. 21:9) hiện đủ với dải trống thay vì bị cắt chữ âm thầm.
-import { render } from '@testing-library/react-native'
+import { act, render } from '@testing-library/react-native'
 import { Dimensions, StyleSheet, type ViewStyle } from 'react-native'
 
 import SwiperBanner from '@/components/home/swipper-banner'
@@ -131,4 +131,32 @@ it('SB4 báo tỉ lệ thật của ảnh khi tải xong (rộng / cao)', () => 
   const onLoad = mockImageProps[0].onLoad as (e: unknown) => void
   onLoad({ source: { width: 2000, height: 1000 } })
   expect(onImageAspect).toHaveBeenCalledWith(2)
+})
+
+describe('ảnh lệch tỉ lệ khung', () => {
+  const banner = (slug: string) =>
+    ({ slug, url: '', image: `banner/${slug}.jpg`, page: 'home' }) as never
+  const load = (width: number, height: number) => {
+    const onLoad = mockImageProps.at(-1)!.onLoad as (e: unknown) => void
+    mockImageProps.length = 0
+    act(() => onLoad({ source: { width, height } }))
+  }
+  const blurred = () => mockImageProps.filter((p) => p.blurRadius)
+
+  beforeEach(() => {
+    mockImageProps.length = 0
+  })
+
+  it('SB5 ảnh dọc: phần trống được lấp bằng chính ảnh làm mờ', () => {
+    render(<SwiperBanner height={200} width={300} bannerData={[banner('a')]} />)
+    load(323, 830)
+    expect(blurred()).toHaveLength(1)
+    expect(blurred()[0].contentFit).toBe('cover')
+  })
+
+  it('SB6 ảnh vừa khung: không dựng lớp mờ', () => {
+    render(<SwiperBanner height={200} width={300} bannerData={[banner('a')]} />)
+    load(1500, 1000)
+    expect(blurred()).toHaveLength(0)
+  })
 })
