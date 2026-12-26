@@ -91,4 +91,16 @@ describe('HomeBannerCard', () => {
     expect(card.height).toBe(h2)
     expect(screen.getByTestId('swiper').props.children).toBe(`${W}x${h2}`)
   })
+
+  // Staging có banner 323×830: khung theo đúng tỉ lệ ảnh cao hơn cả màn hình.
+  it('HB6 ảnh dọc quá 4:5: khung dừng ở 4:5', () => {
+    render(
+      <HomeBannerCard banners={[{ slug: 'b' } as never]} loading={false} />,
+    )
+    act(() => mockSwiper.onImageAspect?.(323 / 830))
+    const card = StyleSheet.flatten(
+      screen.getByTestId('home-banner-card').props.style,
+    )
+    expect(card.height).toBe(Math.round((W * 5) / 4))
+  })
 })
